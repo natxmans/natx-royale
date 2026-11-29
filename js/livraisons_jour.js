@@ -511,5 +511,90 @@ export const LIVRAISONS_JOUR = [
     "fichier": "jour/2026-11-28_deltaplane.glb"
    }
   ]
+ },
+ {
+  "date": "2026-11-29",
+  "objets": [
+   {
+    "cat": "chapeau",
+    "id": "bob_de_campeur",
+    "nom": "Bob de Campeur",
+    "rarete": "commun",
+    "desc": "Le bob vert des grandes randos. Il protège du soleil et des pommes de pin.",
+    "fichier": "jour/2026-11-29_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "lampe_frontale",
+    "nom": "Lampe Frontale",
+    "rarete": "rare",
+    "desc": "Pour retrouver sa tente la nuit. Ou le paquet de biscuits.",
+    "fichier": "jour/2026-11-29_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "tente_canadienne",
+    "nom": "Tente Canadienne",
+    "rarete": "epique",
+    "desc": "Une mini tente plantée sur ta tête. Montée en deux secondes, promis !",
+    "fichier": "jour/2026-11-29_chapeau.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "sac_de_couchage",
+    "nom": "Sac de Couchage",
+    "rarete": "commun",
+    "desc": "Bien roulé, avec l'oreiller et la tasse. La sieste n'est jamais loin.",
+    "fichier": "jour/2026-11-29_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "gourde_de_rando",
+    "nom": "Gourde de Rando",
+    "rarete": "rare",
+    "desc": "Une gourde géante et son gobelet. Assez d'eau pour traverser toute la carte.",
+    "fichier": "jour/2026-11-29_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "feu_de_camp",
+    "nom": "Feu de Camp Portable",
+    "rarete": "epique",
+    "desc": "Un petit feu de camp qui te suit partout. Il ne manque que les chansons !",
+    "fichier": "jour/2026-11-29_dos.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "brochette_de_guimauves",
+    "nom": "Brochette de Guimauves",
+    "rarete": "commun",
+    "desc": "Trois guimauves géantes sur un bâton. La dernière est grillée à point.",
+    "fichier": "jour/2026-11-29_pioche.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "poele_de_camping",
+    "nom": "Poêle de Camping",
+    "rarete": "rare",
+    "desc": "Une poêle avec son œuf au plat. Ça fait « dong » sur les cailloux.",
+    "fichier": "jour/2026-11-29_pioche.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "toile_de_tente",
+    "nom": "Toile de Tente",
+    "rarete": "rare",
+    "desc": "Le vent a emporté la tente... et toi avec ! Les piquets pendent encore.",
+    "fichier": "jour/2026-11-29_deltaplane.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "nuit_a_la_belle_etoile",
+    "nom": "Nuit à la Belle Étoile",
+    "rarete": "legendaire",
+    "desc": "Un morceau de ciel de nuit avec sa lune et ses étoiles qui brillent pour de vrai.",
+    "fichier": "jour/2026-11-29_deltaplane.glb"
+   }
+  ]
  }
 ];
