@@ -596,5 +596,90 @@ export const LIVRAISONS_JOUR = [
     "fichier": "jour/2026-11-29_deltaplane.glb"
    }
   ]
+ },
+ {
+  "date": "2026-12-02",
+  "objets": [
+   {
+    "cat": "chapeau",
+    "id": "bonnet_a_pompon",
+    "nom": "Bonnet de Ski",
+    "rarete": "commun",
+    "desc": "Un gros bonnet rouge bien chaud. Le pompon rebondit quand tu cours.",
+    "fichier": "jour/2026-12-02_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "cache_oreilles",
+    "nom": "Cache-Oreilles Tout Doux",
+    "rarete": "rare",
+    "desc": "Deux boules de fourrure sur les oreilles. Tu n'entends plus le froid.",
+    "fichier": "jour/2026-12-02_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "bonhomme_de_neige",
+    "nom": "Bonhomme de Neige",
+    "rarete": "epique",
+    "desc": "Un petit bonhomme de neige qui voyage sur ta tête. Il ne fond jamais !",
+    "fichier": "jour/2026-12-02_chapeau.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "luge_en_bois",
+    "nom": "Luge en Bois",
+    "rarete": "commun",
+    "desc": "Toujours prête pour la prochaine descente. Il ne manque que la neige.",
+    "fichier": "jour/2026-12-02_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "paire_de_skis",
+    "nom": "Paire de Skis",
+    "rarete": "rare",
+    "desc": "Deux skis croisés et leurs bâtons. Tout schuss jusqu'à la zone !",
+    "fichier": "jour/2026-12-02_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "chocolat_chaud",
+    "nom": "Chocolat Chaud Géant",
+    "rarete": "epique",
+    "desc": "Une tasse énorme avec chantilly et guimauves. Attention, ça déborde !",
+    "fichier": "jour/2026-12-02_dos.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "pelle_a_neige",
+    "nom": "Pelle à Neige",
+    "rarete": "commun",
+    "desc": "Elle déblaie l'allée, les murs et les coffres. Livrée avec sa neige.",
+    "fichier": "jour/2026-12-02_pioche.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "crosse_de_hockey",
+    "nom": "Crosse de Hockey",
+    "rarete": "rare",
+    "desc": "Une crosse bleue et son palet collé dessus. Et c'est le but !",
+    "fichier": "jour/2026-12-02_pioche.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "echarpe_volante",
+    "nom": "Écharpe Volante",
+    "rarete": "rare",
+    "desc": "Une écharpe tricotée tellement longue qu'elle te porte dans le vent.",
+    "fichier": "jour/2026-12-02_deltaplane.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "flocon_geant",
+    "nom": "Flocon Géant",
+    "rarete": "legendaire",
+    "desc": "Un flocon de neige immense qui brille dans le ciel. Chaque branche est unique.",
+    "fichier": "jour/2026-12-02_deltaplane.glb"
+   }
+  ]
  }
 ];
