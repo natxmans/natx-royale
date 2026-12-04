@@ -681,5 +681,90 @@ export const LIVRAISONS_JOUR = [
     "fichier": "jour/2026-12-02_deltaplane.glb"
    }
   ]
+ },
+ {
+  "date": "2026-12-04",
+  "objets": [
+   {
+    "cat": "chapeau",
+    "id": "tambourin_coiffe",
+    "nom": "Tambourin Coiffé",
+    "rarete": "commun",
+    "desc": "Secoue la tête pour faire de la musique. Gling gling !",
+    "fichier": "jour/2026-12-04_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "metronome_presse",
+    "nom": "Métronome Pressé",
+    "rarete": "rare",
+    "desc": "Tic, tac, tic, tac… Impossible d'être en retard avec ça.",
+    "fichier": "jour/2026-12-04_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "gramophone_coiffe",
+    "nom": "Gramophone Coiffé",
+    "rarete": "epique",
+    "desc": "Un vieux tourne-disque et son grand pavillon doré sur la tête.",
+    "fichier": "jour/2026-12-04_chapeau.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "xylophone_arc_en_ciel",
+    "nom": "Xylophone Arc-en-ciel",
+    "rarete": "commun",
+    "desc": "Sept lames, sept couleurs, et deux baguettes pour taper dessus.",
+    "fichier": "jour/2026-12-04_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "accordeon_musette",
+    "nom": "Accordéon Musette",
+    "rarete": "rare",
+    "desc": "Il se plie, il se déplie, et il met l'ambiance au bal.",
+    "fichier": "jour/2026-12-04_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "harpe_doree",
+    "nom": "Harpe Dorée",
+    "rarete": "epique",
+    "desc": "Très classe dans le dos. Un peu moins pratique dans les portes.",
+    "fichier": "jour/2026-12-04_dos.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "maraca_geante",
+    "nom": "Maraca Géante",
+    "rarete": "commun",
+    "desc": "Tchik tchik tchik ! Chaque coup de pioche fait danser.",
+    "fichier": "jour/2026-12-04_pioche.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "trompette_de_fanfare",
+    "nom": "Trompette de Fanfare",
+    "rarete": "rare",
+    "desc": "Pouêt ! Elle récolte en fanfare, avec son petit fanion.",
+    "fichier": "jour/2026-12-04_pioche.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "partition_volante",
+    "nom": "Partition Volante",
+    "rarete": "rare",
+    "desc": "Une page de musique géante. Les notes s'accrochent comme elles peuvent.",
+    "fichier": "jour/2026-12-04_deltaplane.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "clavier_arc_en_ciel",
+    "nom": "Clavier Arc-en-ciel",
+    "rarete": "legendaire",
+    "desc": "Un piano géant qui plane, avec des touches qui s'allument de toutes les couleurs.",
+    "fichier": "jour/2026-12-04_deltaplane.glb"
+   }
+  ]
  }
 ];
