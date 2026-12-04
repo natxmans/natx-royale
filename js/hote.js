@@ -6,6 +6,7 @@ import { rayonBoite, DEMI, CASE } from './monde.js';
 import { creerPlanZone, etatZone, creerDirigeable, posDirigeable, cibleConstruction, PV_CONSTR, memeEquipe, posRavito, MODES, modeValide, VITESSES_ZONE, DEFIS_ENTRAINEMENT, posCargaison, CARGO } from './partage.js';
 import { nettoyerLook, lookAuHasard, LOOK_DEFAUT, lookAStaff, retirerStaffDuLook } from './boutique.js';
 import { URL_API, verifierStaff, niveauxEsprits } from './retours.js';
+import { VERSION_REGLES } from './regles.js';
 // rareté de collection de chaque esprit (aspect seulement) et référence publique (signalements) : vérifiées ici
 const RARETES_OK = new Set(['commun', 'rare', 'epique', 'legendaire']);
 function nettoyerEsp(e) {
@@ -91,6 +92,14 @@ export class Hote {
   recevoir(de, m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'bonjour') {
+      // règles obligatoires : un joueur qui ne les a pas acceptées (ou dont le jeu est trop vieux) n'entre pas dans le salon
+      if (!(Number(m.regles) >= VERSION_REGLES)) {
+        if (de !== this.reseau.monId) {
+          this.reseau.envoyerA(de, { t: 'reglesRequises', version: VERSION_REGLES });
+          setTimeout(() => this.reseau.exclure(de), 200);
+        }
+        return;
+      }
       let nom = propre(m.nom, 16) || 'Joueur';
       // deux joueurs avec le même pseudo : on ajoute un numéro
       const pris = new Set([...this.salon.values()].filter(p => p.id !== de).map(p => p.nom));

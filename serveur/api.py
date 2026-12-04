@@ -55,6 +55,9 @@ CATEGORIES = {
 }
 STATUTS = ['nouveau', 'a_etudier', 'en_cours', 'accepte', 'refuse', 'corrige']
 MODES = {'br', 'solo', 'duo', 'trio', 'escouade', 'eclair', 'melee', 'tireurs', 'lune', 'entrainement'}
+# Version des règles du jeu (= VERSION_REGLES de js/regles.js, un test le vérifie). À augmenter EN MÊME TEMPS que celle
+# du jeu, et déployer le serveur AVANT le jeu : sinon les acceptations de la nouvelle version sont refusées.
+VERSION_REGLES = 1
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS joueurs (id TEXT PRIMARY KEY, cree_le INTEGER NOT NULL, ip_hash TEXT);
@@ -156,6 +159,8 @@ CREATE TABLE IF NOT EXISTS eclats_parties (
   joueur_id TEXT NOT NULL, partie_id TEXT NOT NULL, gagnes INTEGER NOT NULL, cree_le INTEGER NOT NULL, maj_le INTEGER NOT NULL,
   PRIMARY KEY (joueur_id, partie_id));
 CREATE INDEX IF NOT EXISTS eclats_parties_jour ON eclats_parties(joueur_id, cree_le);
+CREATE TABLE IF NOT EXISTS regles_acceptees (
+  joueur_id TEXT NOT NULL, version INTEGER NOT NULL, accepte_le INTEGER NOT NULL, ip_hash TEXT, PRIMARY KEY (joueur_id, version));
 CREATE TABLE IF NOT EXISTS esprits_perdus (
   joueur_id TEXT NOT NULL, type TEXT NOT NULL, partie_id TEXT NOT NULL, perdu_le INTEGER NOT NULL, PRIMARY KEY (joueur_id, type));
 CREATE TABLE IF NOT EXISTS esprits_niveaux (

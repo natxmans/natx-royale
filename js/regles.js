@@ -1,6 +1,8 @@
-// Règles de NATX ROYALE (montrées dans le jeu : bouton 📜 Règles, et une fois au premier lancement).
+// Règles de NATX ROYALE. OBLIGATOIRES : avant la 1re partie, il faut les lire jusqu'en bas et les accepter (js/jeu.js, exigerRegles).
 // Le robot modérateur du serveur (serveur/robot.py) cite les mêmes numéros : garder les deux listes pareilles
-// (un test le vérifie : .claude/tests/test_robot.py).
+// (un test le vérifie : .claude/tests/test_gestion.py).
+// Changer une règle = augmenter VERSION_REGLES ici ET api.VERSION_REGLES dans serveur/api.py (même test), déployer le
+// serveur AVANT le jeu : tout le monde devra relire et accepter la nouvelle version.
 export const VERSION_REGLES = 1;
 
 export const REGLES = [

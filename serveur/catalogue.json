@@ -3469,6 +3469,906 @@
    "desc": "Une pose finale qui dessine un arc-en-ciel avec les bras.",
    "gratuit": false,
    "nouveau250": true
+  },
+  {
+   "cle": "chapeau:cupcake_geant",
+   "cat": "chapeau",
+   "id": "cupcake_geant",
+   "nom": "Cupcake Géant",
+   "rarete": "commun",
+   "desc": "Un cupcake rose posé sur la tête. La cerise est en bonus.",
+   "gratuit": false,
+   "jour": "2026-11-22"
+  },
+  {
+   "cle": "chapeau:couronne_de_macarons",
+   "cat": "chapeau",
+   "id": "couronne_de_macarons",
+   "nom": "Couronne de Macarons",
+   "rarete": "rare",
+   "desc": "Huit macarons pastel en couronne. Interdit de les grignoter en pleine partie.",
+   "gratuit": false,
+   "jour": "2026-11-22"
+  },
+  {
+   "cle": "chapeau:chantilly_royale",
+   "cat": "chapeau",
+   "id": "chantilly_royale",
+   "nom": "Chantilly Royale",
+   "rarete": "epique",
+   "desc": "Une tour de chantilly avec une fraise au sommet. Tenir droit, surtout !",
+   "gratuit": false,
+   "jour": "2026-11-22"
+  },
+  {
+   "cle": "dos:sac_croissant",
+   "cat": "dos",
+   "id": "sac_croissant",
+   "nom": "Sac Croissant",
+   "rarete": "commun",
+   "desc": "Un croissant tout doré à porter sur le dos. Ça sent bon le matin.",
+   "gratuit": false,
+   "jour": "2026-11-22"
+  },
+  {
+   "cle": "dos:gateau_a_etages",
+   "cat": "dos",
+   "id": "gateau_a_etages",
+   "nom": "Gâteau à Étages",
+   "rarete": "rare",
+   "desc": "Trois étages de gâteau et une bougie. C'est l'anniversaire de qui ?",
+   "gratuit": false,
+   "jour": "2026-11-22"
+  },
+  {
+   "cle": "dos:pot_de_confiture",
+   "cat": "dos",
+   "id": "pot_de_confiture",
+   "nom": "Pot de Confiture",
+   "rarete": "epique",
+   "desc": "Un pot géant de confiture qui brille. La cuillère est déjà dedans.",
+   "gratuit": false,
+   "jour": "2026-11-22"
+  },
+  {
+   "cle": "pioche:rouleau_patissier",
+   "cat": "pioche",
+   "id": "rouleau_patissier",
+   "nom": "Rouleau Pâtissier",
+   "rarete": "commun",
+   "desc": "Pour aplatir la pâte… et le décor. Encore un peu de farine dessus.",
+   "gratuit": false,
+   "jour": "2026-11-22"
+  },
+  {
+   "cle": "pioche:sucette_tourbillon",
+   "cat": "pioche",
+   "id": "sucette_tourbillon",
+   "nom": "Sucette Tourbillon",
+   "rarete": "rare",
+   "desc": "Une sucette géante qui donne le tournis rien qu'à la regarder.",
+   "gratuit": false,
+   "jour": "2026-11-22"
+  },
+  {
+   "cle": "deltaplane:gaufre_volante",
+   "cat": "deltaplane",
+   "id": "gaufre_volante",
+   "nom": "Gaufre Volante",
+   "rarete": "rare",
+   "desc": "Une gaufre croustillante avec un carré de beurre. Planer n'a jamais été aussi bon.",
+   "gratuit": false,
+   "jour": "2026-11-22"
+  },
+  {
+   "cle": "deltaplane:crepe_etoilee",
+   "cat": "deltaplane",
+   "id": "crepe_etoilee",
+   "nom": "Crêpe Étoilée",
+   "rarete": "legendaire",
+   "desc": "Une crêpe dorée nappée de chocolat, pleine d'étoiles en sucre qui brillent.",
+   "gratuit": false,
+   "jour": "2026-11-22"
+  },
+  {
+   "cle": "chapeau:seau_de_pop_corn",
+   "cat": "chapeau",
+   "id": "seau_de_pop_corn",
+   "nom": "Seau de Pop-corn",
+   "rarete": "commun",
+   "desc": "Un seau rayé rempli de pop-corn tout chaud. Attention aux miettes !",
+   "gratuit": false,
+   "jour": "2026-11-24"
+  },
+  {
+   "cle": "chapeau:toit_de_carrousel",
+   "cat": "chapeau",
+   "id": "toit_de_carrousel",
+   "nom": "Toit de Carrousel",
+   "rarete": "rare",
+   "desc": "Le toit d'un manège avec ses fanions. On tourne, on tourne…",
+   "gratuit": false,
+   "jour": "2026-11-24"
+  },
+  {
+   "cle": "chapeau:barbe_a_papa",
+   "cat": "chapeau",
+   "id": "barbe_a_papa",
+   "nom": "Barbe à Papa",
+   "rarete": "epique",
+   "desc": "Un gros nuage de sucre rose posé sur la tête. Ça colle aux cheveux.",
+   "gratuit": false,
+   "jour": "2026-11-24"
+  },
+  {
+   "cle": "dos:nounours_de_foire",
+   "cat": "dos",
+   "id": "nounours_de_foire",
+   "nom": "Nounours de Foire",
+   "rarete": "commun",
+   "desc": "Gagné au chamboule-tout ! Il fait le voyage sur ton dos.",
+   "gratuit": false,
+   "jour": "2026-11-24"
+  },
+  {
+   "cle": "dos:rouleau_de_tickets",
+   "cat": "dos",
+   "id": "rouleau_de_tickets",
+   "nom": "Rouleau de Tickets",
+   "rarete": "rare",
+   "desc": "Assez de tickets pour faire tous les manèges. Deux fois.",
+   "gratuit": false,
+   "jour": "2026-11-24"
+  },
+  {
+   "cle": "dos:mini_grande_roue",
+   "cat": "dos",
+   "id": "mini_grande_roue",
+   "nom": "Mini Grande Roue",
+   "rarete": "epique",
+   "desc": "Une grande roue miniature avec ses cabines de couleur. Les ampoules brillent.",
+   "gratuit": false,
+   "jour": "2026-11-24"
+  },
+  {
+   "cle": "pioche:pomme_d_amour",
+   "cat": "pioche",
+   "id": "pomme_d_amour",
+   "nom": "Pomme d'Amour",
+   "rarete": "commun",
+   "desc": "Une pomme rouge et brillante en bout de bâton. Croquante et collante.",
+   "gratuit": false,
+   "jour": "2026-11-24"
+  },
+  {
+   "cle": "pioche:maillet_de_force",
+   "cat": "pioche",
+   "id": "maillet_de_force",
+   "nom": "Maillet de Force",
+   "rarete": "rare",
+   "desc": "Le gros maillet du jeu de force. Fais sonner la cloche tout en haut !",
+   "gratuit": false,
+   "jour": "2026-11-24"
+  },
+  {
+   "cle": "deltaplane:chapiteau_volant",
+   "cat": "deltaplane",
+   "id": "chapiteau_volant",
+   "nom": "Chapiteau Volant",
+   "rarete": "rare",
+   "desc": "Une toile rayée rouge et blanc avec ses fanions. Le spectacle continue en l'air.",
+   "gratuit": false,
+   "jour": "2026-11-24"
+  },
+  {
+   "cle": "deltaplane:nuit_de_foire",
+   "cat": "deltaplane",
+   "id": "nuit_de_foire",
+   "nom": "Nuit de Foire",
+   "rarete": "legendaire",
+   "desc": "Une voile bleu nuit couverte de guirlandes d'ampoules qui s'allument comme à la fête.",
+   "gratuit": false,
+   "jour": "2026-11-24"
+  },
+  {
+   "cle": "chapeau:citrouille_douillette",
+   "cat": "chapeau",
+   "id": "citrouille_douillette",
+   "nom": "Citrouille Douillette",
+   "rarete": "commun",
+   "desc": "Une demi-citrouille bien orange avec sa tige. Parfait pour l'automne.",
+   "gratuit": false,
+   "jour": "2026-11-25"
+  },
+  {
+   "cle": "chapeau:paille_du_potager",
+   "cat": "chapeau",
+   "id": "paille_du_potager",
+   "nom": "Paille du Potager",
+   "rarete": "rare",
+   "desc": "Le chapeau de paille du jardinier, avec une carotte et un radis glissés dans le ruban.",
+   "gratuit": false,
+   "jour": "2026-11-25"
+  },
+  {
+   "cle": "chapeau:bonnet_radis",
+   "cat": "chapeau",
+   "id": "bonnet_radis",
+   "nom": "Bonnet Radis",
+   "rarete": "epique",
+   "desc": "Un bonnet rose en forme de radis, avec ses grandes feuilles qui gigotent.",
+   "gratuit": false,
+   "jour": "2026-11-25"
+  },
+  {
+   "cle": "dos:carotte_geante",
+   "cat": "dos",
+   "id": "carotte_geante",
+   "nom": "Carotte Géante",
+   "rarete": "commun",
+   "desc": "Une carotte si grosse qu'il faut la porter sur le dos. Les lapins sont jaloux.",
+   "gratuit": false,
+   "jour": "2026-11-25"
+  },
+  {
+   "cle": "dos:cagette_de_legumes",
+   "cat": "dos",
+   "id": "cagette_de_legumes",
+   "nom": "Cagette de Légumes",
+   "rarete": "rare",
+   "desc": "Une cagette en bois pleine de tomates, de choux et de carottes du jour.",
+   "gratuit": false,
+   "jour": "2026-11-25"
+  },
+  {
+   "cle": "dos:arrosoir_voyageur",
+   "cat": "dos",
+   "id": "arrosoir_voyageur",
+   "nom": "Arrosoir Voyageur",
+   "rarete": "epique",
+   "desc": "Un arrosoir vert qui part avec toi en balade. Les plantes te disent merci.",
+   "gratuit": false,
+   "jour": "2026-11-25"
+  },
+  {
+   "cle": "pioche:rateau_potager",
+   "cat": "pioche",
+   "id": "rateau_potager",
+   "nom": "Râteau Potager",
+   "rarete": "commun",
+   "desc": "Un râteau en bois pour ratisser les feuilles… et la victoire.",
+   "gratuit": false,
+   "jour": "2026-11-25"
+  },
+  {
+   "cle": "pioche:poireau_geant",
+   "cat": "pioche",
+   "id": "poireau_geant",
+   "nom": "Poireau Géant",
+   "rarete": "rare",
+   "desc": "Un poireau énorme, blanc et vert. Il sent un peu la soupe.",
+   "gratuit": false,
+   "jour": "2026-11-25"
+  },
+  {
+   "cle": "deltaplane:feuille_de_chou",
+   "cat": "deltaplane",
+   "id": "feuille_de_chou",
+   "nom": "Feuille de Chou",
+   "rarete": "rare",
+   "desc": "Une grande feuille de chou bien verte et nervurée pour planer en douceur.",
+   "gratuit": false,
+   "jour": "2026-11-25"
+  },
+  {
+   "cle": "deltaplane:tournesol_solaire",
+   "cat": "deltaplane",
+   "id": "tournesol_solaire",
+   "nom": "Tournesol Solaire",
+   "rarete": "legendaire",
+   "desc": "Un tournesol géant aux pétales qui brillent comme le soleil. Il suit la lumière !",
+   "gratuit": false,
+   "jour": "2026-11-25"
+  },
+  {
+   "cle": "chapeau:seau_de_plage",
+   "cat": "chapeau",
+   "id": "seau_de_plage",
+   "nom": "Seau de Plage",
+   "rarete": "commun",
+   "desc": "Un seau rouge retourné sur la tête, avec une étoile de mer collée devant.",
+   "gratuit": false,
+   "jour": "2026-11-26"
+  },
+  {
+   "cle": "chapeau:chapeau_parasol",
+   "cat": "chapeau",
+   "id": "chapeau_parasol",
+   "nom": "Chapeau Parasol",
+   "rarete": "rare",
+   "desc": "Ton ombre portative ! Un petit parasol rayé planté sur une casquette.",
+   "gratuit": false,
+   "jour": "2026-11-26"
+  },
+  {
+   "cle": "chapeau:chateau_de_sable",
+   "cat": "chapeau",
+   "id": "chateau_de_sable",
+   "nom": "Château de Sable",
+   "rarete": "epique",
+   "desc": "Quatre tours, un donjon et un drapeau. Attention à la marée haute !",
+   "gratuit": false,
+   "jour": "2026-11-26"
+  },
+  {
+   "cle": "dos:bouee_canard",
+   "cat": "dos",
+   "id": "bouee_canard",
+   "nom": "Bouée Canard",
+   "rarete": "commun",
+   "desc": "Une bouée jaune avec une tête de canard. Coin coin, on y va !",
+   "gratuit": false,
+   "jour": "2026-11-26"
+  },
+  {
+   "cle": "dos:planche_de_surf",
+   "cat": "dos",
+   "id": "planche_de_surf",
+   "nom": "Planche de Surf",
+   "rarete": "rare",
+   "desc": "Une planche turquoise à bandes et à fleur, prête pour la prochaine vague.",
+   "gratuit": false,
+   "jour": "2026-11-26"
+  },
+  {
+   "cle": "dos:glaciere_a_glaces",
+   "cat": "dos",
+   "id": "glaciere_a_glaces",
+   "nom": "Glacière à Glaces",
+   "rarete": "epique",
+   "desc": "Le couvercle s'ouvre tout seul : trois glaces à l'eau te disent bonjour.",
+   "gratuit": false,
+   "jour": "2026-11-26"
+  },
+  {
+   "cle": "pioche:pelle_de_plage",
+   "cat": "pioche",
+   "id": "pelle_de_plage",
+   "nom": "Pelle de Plage",
+   "rarete": "commun",
+   "desc": "La pelle en plastique des grands bâtisseurs de châteaux de sable.",
+   "gratuit": false,
+   "jour": "2026-11-26"
+  },
+  {
+   "cle": "pioche:maillet_pasteque",
+   "cat": "pioche",
+   "id": "maillet_pasteque",
+   "nom": "Maillet Pastèque",
+   "rarete": "rare",
+   "desc": "Une pastèque bien rayée au bout d'un bâton. Juteux à chaque coup !",
+   "gratuit": false,
+   "jour": "2026-11-26"
+  },
+  {
+   "cle": "deltaplane:serviette_de_plage",
+   "cat": "deltaplane",
+   "id": "serviette_de_plage",
+   "nom": "Serviette de Plage",
+   "rarete": "rare",
+   "desc": "Une grande serviette à rayures avec des franges. Elle sèche en volant.",
+   "gratuit": false,
+   "jour": "2026-11-26"
+  },
+  {
+   "cle": "deltaplane:coquillage_nacre",
+   "cat": "deltaplane",
+   "id": "coquillage_nacre",
+   "nom": "Coquillage Nacré",
+   "rarete": "legendaire",
+   "desc": "Un coquillage géant aux rayons roses qui brillent, avec sa perle magique.",
+   "gratuit": false,
+   "jour": "2026-11-26"
+  },
+  {
+   "cle": "chapeau:toupie_coiffee",
+   "cat": "chapeau",
+   "id": "toupie_coiffee",
+   "nom": "Toupie Coiffée",
+   "rarete": "commun",
+   "desc": "Une toupie à rayures posée sur la tête. Évite de tourner trop vite !",
+   "gratuit": false,
+   "jour": "2026-11-27"
+  },
+  {
+   "cle": "chapeau:bateau_en_papier",
+   "cat": "chapeau",
+   "id": "bateau_en_papier",
+   "nom": "Bateau en Papier",
+   "rarete": "rare",
+   "desc": "Plié dans une grande feuille, il flotte sur ta tête comme sur l'eau.",
+   "gratuit": false,
+   "jour": "2026-11-27"
+  },
+  {
+   "cle": "chapeau:couronne_de_cubes",
+   "cat": "chapeau",
+   "id": "couronne_de_cubes",
+   "nom": "Couronne de Cubes",
+   "rarete": "epique",
+   "desc": "Huit cubes de couleur en couronne et une tour d'anneaux tout en haut.",
+   "gratuit": false,
+   "jour": "2026-11-27"
+  },
+  {
+   "cle": "dos:tambour_jouet",
+   "cat": "dos",
+   "id": "tambour_jouet",
+   "nom": "Tambour Jouet",
+   "rarete": "commun",
+   "desc": "Un petit tambour rouge et ses deux baguettes. Boum boum, j'arrive !",
+   "gratuit": false,
+   "jour": "2026-11-27"
+  },
+  {
+   "cle": "dos:cle_de_remontage",
+   "cat": "dos",
+   "id": "cle_de_remontage",
+   "nom": "Clé de Remontage",
+   "rarete": "rare",
+   "desc": "Une grosse clé dorée dans le dos. Trois tours et tu repars à fond !",
+   "gratuit": false,
+   "jour": "2026-11-27"
+  },
+  {
+   "cle": "dos:boite_a_surprise",
+   "cat": "dos",
+   "id": "boite_a_surprise",
+   "nom": "Boîte à Surprise",
+   "rarete": "epique",
+   "desc": "Le couvercle s'ouvre et hop, une tête rigolote sort sur son ressort !",
+   "gratuit": false,
+   "jour": "2026-11-27"
+  },
+  {
+   "cle": "pioche:hochet_arc_en_ciel",
+   "cat": "pioche",
+   "id": "hochet_arc_en_ciel",
+   "nom": "Hochet Arc-en-ciel",
+   "rarete": "commun",
+   "desc": "Un hochet géant plein d'anneaux de couleur. Gling gling à chaque coup !",
+   "gratuit": false,
+   "jour": "2026-11-27"
+  },
+  {
+   "cle": "pioche:marteau_couineur",
+   "cat": "pioche",
+   "id": "marteau_couineur",
+   "nom": "Marteau Couineur",
+   "rarete": "rare",
+   "desc": "Le marteau en plastique qui fait « pouic » à chaque coup.",
+   "gratuit": false,
+   "jour": "2026-11-27"
+  },
+  {
+   "cle": "deltaplane:avion_en_papier",
+   "cat": "deltaplane",
+   "id": "avion_en_papier",
+   "nom": "Grand Avion Plié",
+   "rarete": "rare",
+   "desc": "Le plus beau pliage de la classe, en version géante. Lancé, il plane !",
+   "gratuit": false,
+   "jour": "2026-11-27"
+  },
+  {
+   "cle": "deltaplane:toupie_planante",
+   "cat": "deltaplane",
+   "id": "toupie_planante",
+   "nom": "Toupie Planante",
+   "rarete": "legendaire",
+   "desc": "Une toupie arc-en-ciel géante aux anneaux qui brillent. Elle plane en tournant !",
+   "gratuit": false,
+   "jour": "2026-11-27"
+  },
+  {
+   "cle": "chapeau:chapeau_crayon",
+   "cat": "chapeau",
+   "id": "chapeau_crayon",
+   "nom": "Chapeau Crayon",
+   "rarete": "commun",
+   "desc": "Un gros crayon jaune bien taillé. Attention, ça donne des idées !",
+   "gratuit": false,
+   "jour": "2026-11-28"
+  },
+  {
+   "cle": "chapeau:livre_ouvert",
+   "cat": "chapeau",
+   "id": "livre_ouvert",
+   "nom": "Livre Ouvert",
+   "rarete": "rare",
+   "desc": "Posé à l'envers sur la tête, comme un petit toit. Le savoir, ça protège !",
+   "gratuit": false,
+   "jour": "2026-11-28"
+  },
+  {
+   "cle": "chapeau:globe_de_classe",
+   "cat": "chapeau",
+   "id": "globe_de_classe",
+   "nom": "Globe de la Classe",
+   "rarete": "epique",
+   "desc": "Le globe de la salle de géo en équilibre sur ta tête. Le monde t'appartient !",
+   "gratuit": false,
+   "jour": "2026-11-28"
+  },
+  {
+   "cle": "dos:cartable_ecolier",
+   "cat": "dos",
+   "id": "cartable_ecolier",
+   "nom": "Cartable d'Écolier",
+   "rarete": "commun",
+   "desc": "Le bon vieux cartable rouge à boucles. Il manque juste les devoirs.",
+   "gratuit": false,
+   "jour": "2026-11-28"
+  },
+  {
+   "cle": "dos:trousse_geante",
+   "cat": "dos",
+   "id": "trousse_geante",
+   "nom": "Trousse Géante",
+   "rarete": "rare",
+   "desc": "Une trousse énorme d'où dépassent trois crayons. Plus jamais sans stylo !",
+   "gratuit": false,
+   "jour": "2026-11-28"
+  },
+  {
+   "cle": "dos:tableau_noir",
+   "cat": "dos",
+   "id": "tableau_noir",
+   "nom": "Tableau Noir",
+   "rarete": "epique",
+   "desc": "Un tableau avec ses craies et son éponge. Interro surprise pour les autres !",
+   "gratuit": false,
+   "jour": "2026-11-28"
+  },
+  {
+   "cle": "pioche:regle_geante",
+   "cat": "pioche",
+   "id": "regle_geante",
+   "nom": "Règle Géante",
+   "rarete": "commun",
+   "desc": "Une règle jaune d'un mètre. Pour mesurer tout ce que tu casses.",
+   "gratuit": false,
+   "jour": "2026-11-28"
+  },
+  {
+   "cle": "pioche:ciseaux_ronds",
+   "cat": "pioche",
+   "id": "ciseaux_ronds",
+   "nom": "Ciseaux à Bouts Ronds",
+   "rarete": "rare",
+   "desc": "Des ciseaux géants à bouts ronds. Clic clac, ça découpe tout !",
+   "gratuit": false,
+   "jour": "2026-11-28"
+  },
+  {
+   "cle": "deltaplane:page_de_cahier",
+   "cat": "deltaplane",
+   "id": "page_de_cahier",
+   "nom": "Page de Cahier",
+   "rarete": "rare",
+   "desc": "Une feuille à grandes lignes arrachée du cahier. Elle plane super bien !",
+   "gratuit": false,
+   "jour": "2026-11-28"
+  },
+  {
+   "cle": "deltaplane:aile_de_crayons",
+   "cat": "deltaplane",
+   "id": "aile_de_crayons",
+   "nom": "Aile de Crayons",
+   "rarete": "legendaire",
+   "desc": "Neuf crayons de couleur géants en flèche, avec des mines qui brillent dans le ciel.",
+   "gratuit": false,
+   "jour": "2026-11-28"
+  },
+  {
+   "cle": "chapeau:bob_de_campeur",
+   "cat": "chapeau",
+   "id": "bob_de_campeur",
+   "nom": "Bob de Campeur",
+   "rarete": "commun",
+   "desc": "Le bob vert des grandes randos. Il protège du soleil et des pommes de pin.",
+   "gratuit": false,
+   "jour": "2026-11-29"
+  },
+  {
+   "cle": "chapeau:lampe_frontale",
+   "cat": "chapeau",
+   "id": "lampe_frontale",
+   "nom": "Lampe Frontale",
+   "rarete": "rare",
+   "desc": "Pour retrouver sa tente la nuit. Ou le paquet de biscuits.",
+   "gratuit": false,
+   "jour": "2026-11-29"
+  },
+  {
+   "cle": "chapeau:tente_canadienne",
+   "cat": "chapeau",
+   "id": "tente_canadienne",
+   "nom": "Tente Canadienne",
+   "rarete": "epique",
+   "desc": "Une mini tente plantée sur ta tête. Montée en deux secondes, promis !",
+   "gratuit": false,
+   "jour": "2026-11-29"
+  },
+  {
+   "cle": "dos:sac_de_couchage",
+   "cat": "dos",
+   "id": "sac_de_couchage",
+   "nom": "Sac de Couchage",
+   "rarete": "commun",
+   "desc": "Bien roulé, avec l'oreiller et la tasse. La sieste n'est jamais loin.",
+   "gratuit": false,
+   "jour": "2026-11-29"
+  },
+  {
+   "cle": "dos:gourde_de_rando",
+   "cat": "dos",
+   "id": "gourde_de_rando",
+   "nom": "Gourde de Rando",
+   "rarete": "rare",
+   "desc": "Une gourde géante et son gobelet. Assez d'eau pour traverser toute la carte.",
+   "gratuit": false,
+   "jour": "2026-11-29"
+  },
+  {
+   "cle": "dos:feu_de_camp",
+   "cat": "dos",
+   "id": "feu_de_camp",
+   "nom": "Feu de Camp Portable",
+   "rarete": "epique",
+   "desc": "Un petit feu de camp qui te suit partout. Il ne manque que les chansons !",
+   "gratuit": false,
+   "jour": "2026-11-29"
+  },
+  {
+   "cle": "pioche:brochette_de_guimauves",
+   "cat": "pioche",
+   "id": "brochette_de_guimauves",
+   "nom": "Brochette de Guimauves",
+   "rarete": "commun",
+   "desc": "Trois guimauves géantes sur un bâton. La dernière est grillée à point.",
+   "gratuit": false,
+   "jour": "2026-11-29"
+  },
+  {
+   "cle": "pioche:poele_de_camping",
+   "cat": "pioche",
+   "id": "poele_de_camping",
+   "nom": "Poêle de Camping",
+   "rarete": "rare",
+   "desc": "Une poêle avec son œuf au plat. Ça fait « dong » sur les cailloux.",
+   "gratuit": false,
+   "jour": "2026-11-29"
+  },
+  {
+   "cle": "deltaplane:toile_de_tente",
+   "cat": "deltaplane",
+   "id": "toile_de_tente",
+   "nom": "Toile de Tente",
+   "rarete": "rare",
+   "desc": "Le vent a emporté la tente... et toi avec ! Les piquets pendent encore.",
+   "gratuit": false,
+   "jour": "2026-11-29"
+  },
+  {
+   "cle": "deltaplane:nuit_a_la_belle_etoile",
+   "cat": "deltaplane",
+   "id": "nuit_a_la_belle_etoile",
+   "nom": "Nuit à la Belle Étoile",
+   "rarete": "legendaire",
+   "desc": "Un morceau de ciel de nuit avec sa lune et ses étoiles qui brillent pour de vrai.",
+   "gratuit": false,
+   "jour": "2026-11-29"
+  },
+  {
+   "cle": "chapeau:bonnet_a_pompon",
+   "cat": "chapeau",
+   "id": "bonnet_a_pompon",
+   "nom": "Bonnet de Ski",
+   "rarete": "commun",
+   "desc": "Un gros bonnet rouge bien chaud. Le pompon rebondit quand tu cours.",
+   "gratuit": false,
+   "jour": "2026-12-02"
+  },
+  {
+   "cle": "chapeau:cache_oreilles",
+   "cat": "chapeau",
+   "id": "cache_oreilles",
+   "nom": "Cache-Oreilles Tout Doux",
+   "rarete": "rare",
+   "desc": "Deux boules de fourrure sur les oreilles. Tu n'entends plus le froid.",
+   "gratuit": false,
+   "jour": "2026-12-02"
+  },
+  {
+   "cle": "chapeau:bonhomme_de_neige",
+   "cat": "chapeau",
+   "id": "bonhomme_de_neige",
+   "nom": "Bonhomme de Neige",
+   "rarete": "epique",
+   "desc": "Un petit bonhomme de neige qui voyage sur ta tête. Il ne fond jamais !",
+   "gratuit": false,
+   "jour": "2026-12-02"
+  },
+  {
+   "cle": "dos:luge_en_bois",
+   "cat": "dos",
+   "id": "luge_en_bois",
+   "nom": "Luge en Bois",
+   "rarete": "commun",
+   "desc": "Toujours prête pour la prochaine descente. Il ne manque que la neige.",
+   "gratuit": false,
+   "jour": "2026-12-02"
+  },
+  {
+   "cle": "dos:paire_de_skis",
+   "cat": "dos",
+   "id": "paire_de_skis",
+   "nom": "Paire de Skis",
+   "rarete": "rare",
+   "desc": "Deux skis croisés et leurs bâtons. Tout schuss jusqu'à la zone !",
+   "gratuit": false,
+   "jour": "2026-12-02"
+  },
+  {
+   "cle": "dos:chocolat_chaud",
+   "cat": "dos",
+   "id": "chocolat_chaud",
+   "nom": "Chocolat Chaud Géant",
+   "rarete": "epique",
+   "desc": "Une tasse énorme avec chantilly et guimauves. Attention, ça déborde !",
+   "gratuit": false,
+   "jour": "2026-12-02"
+  },
+  {
+   "cle": "pioche:pelle_a_neige",
+   "cat": "pioche",
+   "id": "pelle_a_neige",
+   "nom": "Pelle à Neige",
+   "rarete": "commun",
+   "desc": "Elle déblaie l'allée, les murs et les coffres. Livrée avec sa neige.",
+   "gratuit": false,
+   "jour": "2026-12-02"
+  },
+  {
+   "cle": "pioche:crosse_de_hockey",
+   "cat": "pioche",
+   "id": "crosse_de_hockey",
+   "nom": "Crosse de Hockey",
+   "rarete": "rare",
+   "desc": "Une crosse bleue et son palet collé dessus. Et c'est le but !",
+   "gratuit": false,
+   "jour": "2026-12-02"
+  },
+  {
+   "cle": "deltaplane:echarpe_volante",
+   "cat": "deltaplane",
+   "id": "echarpe_volante",
+   "nom": "Écharpe Volante",
+   "rarete": "rare",
+   "desc": "Une écharpe tricotée tellement longue qu'elle te porte dans le vent.",
+   "gratuit": false,
+   "jour": "2026-12-02"
+  },
+  {
+   "cle": "deltaplane:flocon_geant",
+   "cat": "deltaplane",
+   "id": "flocon_geant",
+   "nom": "Flocon Géant",
+   "rarete": "legendaire",
+   "desc": "Un flocon de neige immense qui brille dans le ciel. Chaque branche est unique.",
+   "gratuit": false,
+   "jour": "2026-12-02"
+  },
+  {
+   "cle": "chapeau:tambourin_coiffe",
+   "cat": "chapeau",
+   "id": "tambourin_coiffe",
+   "nom": "Tambourin Coiffé",
+   "rarete": "commun",
+   "desc": "Secoue la tête pour faire de la musique. Gling gling !",
+   "gratuit": false,
+   "jour": "2026-12-04"
+  },
+  {
+   "cle": "chapeau:metronome_presse",
+   "cat": "chapeau",
+   "id": "metronome_presse",
+   "nom": "Métronome Pressé",
+   "rarete": "rare",
+   "desc": "Tic, tac, tic, tac… Impossible d'être en retard avec ça.",
+   "gratuit": false,
+   "jour": "2026-12-04"
+  },
+  {
+   "cle": "chapeau:gramophone_coiffe",
+   "cat": "chapeau",
+   "id": "gramophone_coiffe",
+   "nom": "Gramophone Coiffé",
+   "rarete": "epique",
+   "desc": "Un vieux tourne-disque et son grand pavillon doré sur la tête.",
+   "gratuit": false,
+   "jour": "2026-12-04"
+  },
+  {
+   "cle": "dos:xylophone_arc_en_ciel",
+   "cat": "dos",
+   "id": "xylophone_arc_en_ciel",
+   "nom": "Xylophone Arc-en-ciel",
+   "rarete": "commun",
+   "desc": "Sept lames, sept couleurs, et deux baguettes pour taper dessus.",
+   "gratuit": false,
+   "jour": "2026-12-04"
+  },
+  {
+   "cle": "dos:accordeon_musette",
+   "cat": "dos",
+   "id": "accordeon_musette",
+   "nom": "Accordéon Musette",
+   "rarete": "rare",
+   "desc": "Il se plie, il se déplie, et il met l'ambiance au bal.",
+   "gratuit": false,
+   "jour": "2026-12-04"
+  },
+  {
+   "cle": "dos:harpe_doree",
+   "cat": "dos",
+   "id": "harpe_doree",
+   "nom": "Harpe Dorée",
+   "rarete": "epique",
+   "desc": "Très classe dans le dos. Un peu moins pratique dans les portes.",
+   "gratuit": false,
+   "jour": "2026-12-04"
+  },
+  {
+   "cle": "pioche:maraca_geante",
+   "cat": "pioche",
+   "id": "maraca_geante",
+   "nom": "Maraca Géante",
+   "rarete": "commun",
+   "desc": "Tchik tchik tchik ! Chaque coup de pioche fait danser.",
+   "gratuit": false,
+   "jour": "2026-12-04"
+  },
+  {
+   "cle": "pioche:trompette_de_fanfare",
+   "cat": "pioche",
+   "id": "trompette_de_fanfare",
+   "nom": "Trompette de Fanfare",
+   "rarete": "rare",
+   "desc": "Pouêt ! Elle récolte en fanfare, avec son petit fanion.",
+   "gratuit": false,
+   "jour": "2026-12-04"
+  },
+  {
+   "cle": "deltaplane:partition_volante",
+   "cat": "deltaplane",
+   "id": "partition_volante",
+   "nom": "Partition Volante",
+   "rarete": "rare",
+   "desc": "Une page de musique géante. Les notes s'accrochent comme elles peuvent.",
+   "gratuit": false,
+   "jour": "2026-12-04"
+  },
+  {
+   "cle": "deltaplane:clavier_arc_en_ciel",
+   "cat": "deltaplane",
+   "id": "clavier_arc_en_ciel",
+   "nom": "Clavier Arc-en-ciel",
+   "rarete": "legendaire",
+   "desc": "Un piano géant qui plane, avec des touches qui s'allument de toutes les couleurs.",
+   "gratuit": false,
+   "jour": "2026-12-04"
   }
  ],
  "tous_250": [

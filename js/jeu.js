@@ -8,7 +8,7 @@ import { Monde, DEMI, rayonBoite, CASE } from './monde.js';
 import { OBJETS, RARETES, modeleObjet, modelesPrets, remplacerModeleArme } from './armes.js';
 import { creerPersonnage, tenirObjet, animerPersonnage, creerEtiquette, corpsPret, coiffureParDefaut, cheveuxParDefaut, CHAUVE } from './personnage.js';
 import { modelesDecorPrets, modeleGlb, INTEGRATION, preparerArme, inspecterModele, clipAnimation, prechargerCosmetiques, chargerCosmetiques, cosmetiquePret, ficheEmote, ficheTrainee, QUALITE_TENUES } from './modeles.js';
-import { signalerPartie, VERSION_JEU, demanderCargaison, reclamerCargaison, exporterEsprit, signalerJoueur, URL_API, soldeEclats, gagnerEclats, depenserEclats, perdreEsprit, recupererEsprit } from './retours.js';
+import { signalerPartie, VERSION_JEU, demanderCargaison, reclamerCargaison, exporterEsprit, signalerJoueur, URL_API, soldeEclats, gagnerEclats, depenserEclats, perdreEsprit, recupererEsprit, accepterRegles } from './retours.js';
 import { initAvis, preparerAvis } from './avis.js';
 import { initCadeaux, bonusActif, texteMultiplicateur, synchroniserProfil, etatBoite, verifierBoite, evenementEnCours } from './cadeaux.js';
 import { initCompte } from './compte.js';
@@ -61,7 +61,14 @@ reglages.musique ??= 0.5; reglages.fov ??= 72; reglages.inverserY ??= false; reg
 reglages.couleurViseur ??= '#ffffff'; reglages.distance ??= 'normale'; reglages.chiffresDegats ??= true; reglages.fps ??= false; reglages.visuSons ??= true;
 const DISTANCES = { courte: 0.65, normale: 1, loin: 1.45 };
 const brumeLoin = () => 640 * (DISTANCES[reglages.distance] || 1);
-const sauverReglages = () => { try { localStorage.setItem('natx-royale', JSON.stringify(reglages)); } catch (e) { /* rien */ } };
+const sauverReglages = () => {
+  try {
+    // règles acceptées dans un autre onglet : on ne les efface pas en réécrivant nos réglages
+    const avant = JSON.parse(localStorage.getItem('natx-royale') || '{}');
+    if ((avant.reglesAcceptees | 0) > (reglages.reglesAcceptees | 0)) reglages.reglesAcceptees = avant.reglesAcceptees;
+    localStorage.setItem('natx-royale', JSON.stringify(reglages));
+  } catch (e) { /* rien */ }
+};
 const profil = chargerProfil();
 const QUALITES = {
   haute: { ratio: 1.5, ombres: true, carteOmbre: 2048, bloom: true, herbe: 1 },
@@ -1458,7 +1465,14 @@ function recevoir(m) {
       break;
     }
     case 'pong': etat.ping = Math.round(performance.now() - (+m.c || 0)); break;
-    case 'exclu': etat.exclu = true; location.href = location.pathname + '?erreur=exclu'; break;
+    case 'exclu': if (!etat.exclu) { etat.exclu = true; location.href = location.pathname + '?erreur=exclu'; } break;
+    case 'reglesRequises': {
+      etat.exclu = true;
+      const code = encodeURIComponent($('#codeRejoindre').value.trim().toUpperCase().slice(0, 4));
+      // l'hôte a des règles plus anciennes que les miennes : c'est lui qui doit recharger sa page
+      location.href = location.pathname + '?erreur=' + ((+m.version || 0) < VERSION_REGLES ? 'reglesHote' : 'regles') + (code ? '&code=' + code : '');
+      break;
+    }
     case 'cargo': if (m.c && etat.monde) creerCargo(m.c); break;
     case 'cargoX': ouvrirCargoVisuel(m); break;
     case 'cargoSig': reclamerRecompenseCargo(m.id, m.sig); break;
@@ -4290,7 +4304,74 @@ function demarrerHote() {
   appliquerMode(reglages.mode);
   lireOptionsSalon();
   reseau.surMessageClient = recevoir;
-  reseau.versHote({ t: 'bonjour', nom: reglages.pseudo, couleur: reglages.couleur, look: monLook(), esp: meilleuresRaretes(profil.collectionEsprits), niv: etat.niveauxEsprits || {}, depart: espritDepartValide(), ref: etatBoite().ref, staff: etatBoite().staff?.badge || null });
+  reseau.versHote({ t: 'bonjour', nom: reglages.pseudo, couleur: reglages.couleur, look: monLook(), esp: meilleuresRaretes(profil.collectionEsprits), niv: etat.niveauxEsprits || {}, depart: espritDepartValide(), ref: etatBoite().ref, staff: etatBoite().staff?.badge || null, regles: reglesAcceptees() ? VERSION_REGLES : 0 });
+}
+
+// ---------- Règles OBLIGATOIRES (js/regles.js) ----------
+// Avant la 1re partie (et à chaque nouvelle version des règles), il faut les lire jusqu'en bas, rester au moins
+// LECTURE_MIN secondes dessus, cocher « J'ai lu… » puis accepter. Toutes les entrées dans une partie passent par
+// exigerRegles() ; l'hôte refuse aussi un joueur qui ne les a pas acceptées (js/hote.js, 'bonjour').
+// Le serveur note la version et la date (POST /api/regles/accepter) pour l'espace admin.
+const LECTURE_MIN = 12;
+const reglesAcceptees = () => reglages.reglesAcceptees === VERSION_REGLES;
+const REGLES_ETAT = { apres: null, obligatoire: false, enBas: false, lu: 0, dernier: 0, minuteur: 0 };
+function ouvrirRegles(obligatoire = !reglesAcceptees(), apres = null) {
+  const R = REGLES_ETAT, f = $('#fenetreRegles'), zone = $('#contenuRegles');
+  // déjà ouverte en mode obligatoire (ex. touche Entrée du code pendant la lecture) : on garde la lecture en cours
+  if (!f.classList.contains('cache') && R.obligatoire && obligatoire) { if (apres) R.apres = apres; return; }
+  R.obligatoire = obligatoire; R.apres = apres; R.enBas = false; R.lu = 0; R.dernier = performance.now();
+  f.classList.toggle('obligatoire', obligatoire);
+  $('#introRegles').textContent = obligatoire
+    ? 'Pour jouer, lis les règles jusqu\'en bas, puis accepte-les. Elles valent pour tous les joueurs, staff compris.'
+    : 'Pour que tout le monde s\'amuse. Elles valent pour tous les joueurs, staff compris.';
+  $('#accordRegles').checked = false;
+  f.classList.remove('cache');
+  zone.scrollTop = 0;
+  try { zone.focus({ preventScroll: true }); } catch (e) { /* rien */ }
+  clearInterval(R.minuteur);
+  R.minuteur = obligatoire ? setInterval(majBoutonRegles, 250) : 0;
+  requestAnimationFrame(verifierBasRegles);
+  majBoutonRegles();
+}
+function fermerRegles() {
+  const R = REGLES_ETAT;
+  $('#fenetreRegles').classList.add('cache');
+  clearInterval(R.minuteur);
+  R.minuteur = 0; R.apres = null;
+}
+// arrivé en bas du texte (ou texte assez court pour tenir sans défiler)
+function verifierBasRegles() {
+  const z = $('#contenuRegles');
+  if (z.clientHeight > 0 && z.scrollTop + z.clientHeight >= z.scrollHeight - 6) REGLES_ETAT.enBas = true;
+  majBoutonRegles();
+}
+function majBoutonRegles() {
+  const R = REGLES_ETAT, b = $('#accepterRegles'), c = $('#accordRegles');
+  if (!R.obligatoire) { b.disabled = false; b.textContent = '✔ Fermer'; return; }
+  const t = performance.now();
+  if (R.minuteur && !document.hidden) R.lu += Math.min(1, Math.max(0, (t - R.dernier) / 1000)); // le temps ne compte que si la page est affichée
+  R.dernier = t;
+  const reste = Math.max(0, Math.ceil(LECTURE_MIN - R.lu));
+  c.disabled = !R.enBas;
+  $('#ligneAccord').classList.toggle('grise', !R.enBas);
+  if (!R.enBas) c.checked = false;
+  b.disabled = !(R.enBas && reste === 0 && c.checked);
+  b.textContent = !R.enBas ? `⬇️ Lis jusqu'en bas${reste ? ' · ' + reste + ' s' : ''}`
+    : reste > 0 ? `⏳ Encore ${reste} s de lecture`
+    : !c.checked ? '☑️ Coche la case pour accepter'
+    : R.apres ? '✔ J\'accepte et je joue' : '✔ J\'accepte les règles';
+}
+// le serveur garde la version et la date. Envoyé à chaque lancement : le serveur ne note que la 1re fois (par joueur et
+// par version), et l'acceptation suit ainsi l'identité du joueur (récupération de compte sur un autre appareil…)
+function noterReglesServeur() {
+  if (!URL_API || !reglesAcceptees()) return;
+  accepterRegles(VERSION_REGLES).catch(() => {});
+}
+// Toutes les entrées dans une partie (Jouer, Créer, Rejoindre, touche Entrée, Lancer, Rejouer) passent par ici
+function exigerRegles(action) {
+  if (reglesAcceptees()) return action();
+  $('#erreurMenu').textContent = '';
+  ouvrirRegles(true, action);
 }
 
 function lirePseudo() {
@@ -4371,17 +4452,34 @@ function initMenu() {
   tc.classList.toggle('grise', reglages.coiffure === CHAUVE);
   $('#pseudo').addEventListener('input', () => { reglages.pseudo = $('#pseudo').value.trim().slice(0, 16); $('#nomPodium').textContent = reglages.pseudo || 'Toi'; sauverReglages(); });
   construireReglages($('#reglagesModal'));
-  // Règles du jeu : bouton du menu, pause, lien du signalement ; montrées une fois (et à chaque nouvelle version)
+  // Règles du jeu : OBLIGATOIRES avant de jouer (voir exigerRegles) ; bouton 📜 du menu, pause, lien du signalement
   $('#contenuRegles').innerHTML = htmlRegles();
   $('#reglesPause').innerHTML = htmlRegles();
-  const ouvrirRegles = () => $('#fenetreRegles').classList.remove('cache');
-  $('#btnRegles').onclick = ouvrirRegles;
+  $('#btnRegles').onclick = () => ouvrirRegles();
   $('#signalRegles').onclick = e => { e.preventDefault(); ouvrirRegles(); };
-  $('#fermerRegles').onclick = () => {
-    $('#fenetreRegles').classList.add('cache');
-    if (reglages.reglesLues !== VERSION_REGLES) { reglages.reglesLues = VERSION_REGLES; sauverReglages(); }
+  $('#contenuRegles').addEventListener('scroll', verifierBasRegles, { passive: true });
+  addEventListener('resize', () => { if (!$('#fenetreRegles').classList.contains('cache')) verifierBasRegles(); });
+  $('#accordRegles').addEventListener('change', majBoutonRegles);
+  $('#ligneAccord').addEventListener('click', () => { if (!REGLES_ETAT.enBas) toast('📜 Lis d\'abord les règles jusqu\'en bas', 2500); });
+  $('#accepterRegles').onclick = () => {
+    const R = REGLES_ETAT;
+    if (!R.obligatoire) { fermerRegles(); return; }
+    majBoutonRegles();
+    if ($('#accepterRegles').disabled) return;
+    reglages.reglesAcceptees = VERSION_REGLES;
+    sauverReglages();
+    noterReglesServeur();
+    const apres = R.apres;
+    fermerRegles();
+    if (apres) apres(); // dans le même clic : le plein écran et le verrouillage de la souris marchent encore
+    else toast('📜 Merci ! Tu peux jouer', 2500);
   };
-  if (reglages.reglesLues !== VERSION_REGLES) setTimeout(() => { if (etat.ecran === 'menu') ouvrirRegles(); }, 1500);
+  $('#plusTardRegles').onclick = () => {
+    fermerRegles();
+    $('#erreurMenu').textContent = '📜 Pour jouer, il faut d\'abord lire et accepter les règles.';
+  };
+  noterReglesServeur();
+  setTimeout(() => { if (!reglesAcceptees() && etat.ecran === 'menu' && $('#fenetreRegles').classList.contains('cache')) ouvrirRegles(true); }, 1500);
   initAvis({ son: n => { initSons(); son(n); }, plateforme: tactile ? 'tactile' : 'pc' });
   appliquerBoutons();
   for (const b of document.querySelectorAll('.onglets-param button')) b.onclick = () => montrerGroupeParam(b.dataset.p);
@@ -4398,14 +4496,23 @@ function initMenu() {
   const params = new URLSearchParams(location.search);
   if (params.get('code')) { $('#codeRejoindre').value = params.get('code').toUpperCase().slice(0, 4); }
   if (params.get('erreur') === 'hote') $('#erreurMenu').textContent = 'L\'hôte a quitté la partie.';
-  if (params.get('erreur') === 'exclu') $('#erreurMenu').textContent = 'L\'hôte t\'a exclu de la partie.';
+  // un vieux jeu refusé par un hôte à jour arrive ici avec « exclu » : si les règles ne sont pas acceptées, c'est pour ça
+  if (params.get('erreur') === 'exclu') $('#erreurMenu').textContent = reglesAcceptees() ? 'L\'hôte t\'a exclu de la partie.' : '📜 Le jeu a été mis à jour : lis et accepte les règles, puis rejoins la partie.';
+  if (params.get('erreur') === 'regles') $('#erreurMenu').textContent = '📜 Pour rejoindre une partie, il faut d\'abord lire et accepter les règles (la page s\'est mise à jour).';
+  if (params.get('erreur') === 'reglesHote') $('#erreurMenu').textContent = '📜 L\'hôte a une ancienne version du jeu : demande-lui de recharger sa page, puis rejoins la partie.';
 
-  $('#btnSolo').onclick = () => {
+  $('#btnSolo').onclick = () => exigerRegles(() => {
     initSons(); lirePseudo(); pleinEcranMobile();
     reseau.solo();
     demarrerHote();
+  });
+  const suspenduEnLigne = () => {
+    if (!etatBoite().suspension) return false;
+    $('#erreurMenu').textContent = '⛔ Compte suspendu : pas de partie en ligne avec d\'autres joueurs (tu peux jouer avec des bots).';
+    return true;
   };
-  $('#btnCreer').onclick = async () => {
+  $('#btnCreer').onclick = () => exigerRegles(async () => {
+    if (suspenduEnLigne()) return;
     initSons(); lirePseudo(); pleinEcranMobile();
     chargement('Création de la partie…');
     for (let essai = 0; essai < 3; essai++) {
@@ -4422,8 +4529,10 @@ function initMenu() {
         }
       }
     }
-  };
+  });
   const rejoindre = async () => {
+    if (suspenduEnLigne()) return;
+    if (!reglesAcceptees()) { exigerRegles(rejoindre); return; }
     initSons(); lirePseudo(); pleinEcranMobile();
     const code = $('#codeRejoindre').value.trim().toUpperCase();
     if (code.length !== 4) { $('#erreurMenu').textContent = 'Le code fait 4 lettres/chiffres.'; return; }
@@ -4432,7 +4541,7 @@ function initMenu() {
     reseau.surPerteHote = () => { if (!etat.exclu) location.href = location.pathname + '?erreur=hote'; };
     try {
       await reseau.rejoindre(code);
-      reseau.versHote({ t: 'bonjour', nom: reglages.pseudo, couleur: reglages.couleur, look: monLook(), esp: meilleuresRaretes(profil.collectionEsprits), niv: etat.niveauxEsprits || {}, depart: espritDepartValide(), ref: etatBoite().ref, staff: etatBoite().staff?.badge || null });
+      reseau.versHote({ t: 'bonjour', nom: reglages.pseudo, couleur: reglages.couleur, look: monLook(), esp: meilleuresRaretes(profil.collectionEsprits), niv: etat.niveauxEsprits || {}, depart: espritDepartValide(), ref: etatBoite().ref, staff: etatBoite().staff?.badge || null, regles: reglesAcceptees() ? VERSION_REGLES : 0 });
     } catch (err) {
       reseau.fermer();
       afficherEcran('menu');
@@ -4520,13 +4629,13 @@ function initMenu() {
   chargerSoldeEclats();
   initTactile();
   cvGrande.addEventListener('contextmenu', e => e.preventDefault());
-  $('#btnLancer').onclick = () => {
+  $('#btnLancer').onclick = () => exigerRegles(() => {
     if (!hote) return;
     initSons();
     chargement('L\'île se prépare…');
     verrouiller();
     setTimeout(() => hote.demarrer(), 60);
-  };
+  });
   $('#btnCopier').onclick = () => {
     const lien = `${location.origin}${location.pathname}?code=${reseau.code}`;
     navigator.clipboard?.writeText(lien).then(() => { $('#btnCopier').textContent = '✅ Lien copié ! Envoie-le à tes potes'; });
@@ -4535,7 +4644,7 @@ function initMenu() {
   $('#btnReprendre').onclick = () => { initSons(); verrouiller(); };
   $('#btnQuitter').onclick = quitter;
   $('#btnQuitterFin').onclick = quitter;
-  $('#btnRejouer').onclick = () => {
+  $('#btnRejouer').onclick = () => exigerRegles(() => {
     if (!hote) return;
     hote.retourSalon();
     // en solo : on relance tout de suite une nouvelle partie
@@ -4543,7 +4652,7 @@ function initMenu() {
       verrouiller();
       setTimeout(() => { chargement('L\'île se prépare…'); setTimeout(() => hote.demarrer(), 60); }, 0);
     }
-  };
+  });
   remplirAides();
 }
 

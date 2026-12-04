@@ -1052,3 +1052,33 @@ button.rouge { background: linear-gradient(#ff5d7a, #d3264a); color: #fff; }
   #pageEsprits .fiche .scene3d { flex: 1 0 clamp(200px, 30vh, 320px); min-height: 200px; }
   #pageEsprits #ficheEsprit { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent; }
 }
+
+/* Règles OBLIGATOIRES (js/jeu.js, ouvrirRegles) : au-dessus des autres fenêtres (sous #tournez et #demarrage) ;
+   seul le texte défile, la case et le bouton restent toujours visibles (téléphone en portrait et en paysage) */
+#fenetreRegles { z-index: 50; background: rgba(6, 10, 24, .88); overflow: hidden;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+#fenetreRegles .boite { display: flex; flex-direction: column; width: min(640px, 96vw); max-height: 100%; overflow: hidden; }
+#fenetreRegles .boite > * { flex: none; }
+#fenetreRegles h2 { margin: 0 0 4px; }
+#introRegles { margin: 0 0 6px; }
+#fenetreRegles #contenuRegles { flex: 1 1 auto; min-height: 60px; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 4px 0; margin: 0 0 8px;
+  border-top: 1px solid rgba(255, 255, 255, .12); border-bottom: 1px solid rgba(255, 255, 255, .12); scrollbar-width: thin; scrollbar-color: rgba(255, 210, 63, .6) transparent; }
+#fenetreRegles #contenuRegles:focus-visible { outline: 2px solid #ffd23f; outline-offset: 2px; }
+.accord-regles { display: flex; align-items: center; gap: 10px; text-align: left; font-weight: 800; margin: 0 0 8px; cursor: pointer; user-select: none; }
+.accord-regles input { width: 22px; height: 22px; accent-color: #4fe06f; flex: none; margin: 0; cursor: pointer; }
+.accord-regles.grise { opacity: .45; cursor: not-allowed; }
+.accord-regles.grise input { cursor: not-allowed; }
+#accepterRegles { margin-top: 0; }
+#accepterRegles:disabled { background: linear-gradient(#7d8aa5, #586480); opacity: .9; cursor: not-allowed; }
+#plusTardRegles { margin: 6px auto 0; font-size: 13px; padding: 6px 12px; }
+#fenetreRegles:not(.obligatoire) .accord-regles, #fenetreRegles:not(.obligatoire) #plusTardRegles { display: none; }
+@media (max-height: 520px) {
+  #fenetreRegles .boite { padding: 10px 14px; }
+  #fenetreRegles h2 { font-size: 19px; }
+  #introRegles { font-size: 12px; }
+  #fenetreRegles .liste-regles { gap: 4px; }
+  #fenetreRegles .liste-regles li { font-size: 14px; }
+  #fenetreRegles button.gros { padding: 8px 12px; font-size: 16px; }
+  .accord-regles { margin-bottom: 6px; font-size: 14px; }
+  #plusTardRegles { margin-top: 4px; padding: 4px 10px; }
+}

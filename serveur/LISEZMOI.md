@@ -214,7 +214,16 @@ Routes : `POST /api/admin/liaison` {joueur}, `DELETE /api/admin/liaison` ({quoi:
 - Tout est noté au journal d'audit (catégorie `robot`) et dans un rapport (panel → 🤖 Robot modérateur, où on peut aussi l'éteindre, changer l'heure, lui retirer le droit de suspendre, ou le lancer à la main). En SSH : `python3 api.py robot`.
 - **Récompense** : quand la triche est PROUVÉE par les parties (pas seulement « plusieurs signalements »), les joueurs qui l'avaient signalée reçoivent des pièces (300 par défaut, réglable, 0 = aucune) dans leur boîte de cadeaux, origine `robot`. Garde-fous : les 5 premiers, une fois par (signaleur, tricheur), 3 par semaine au plus, jamais le tricheur ni un compte de la même adresse que lui, une personne par adresse. Table `robot_recompenses`.
 - Limites : les parties et statistiques sont envoyées par le jeu de chaque joueur (indices, pas preuves absolues) ; sans signalement, il ne sanctionne jamais (il prévient seulement).
-- Les règles montrées aux joueurs sont dans `js/regles.js` (bouton 📜 Règles du jeu, montrées une fois au premier lancement) ; `robot.REGLES` doit garder les mêmes numéros et titres (un test le vérifie).
+- Les règles montrées aux joueurs sont dans `js/regles.js` (bouton 📜 Règles du jeu) ; `robot.REGLES` doit garder les mêmes numéros et titres (un test le vérifie).
+- **Règles obligatoires (déc. 2026)** : le jeu ne laisse entrer dans aucune partie sans avoir lu les règles jusqu'en bas,
+  attendu 12 s et coché « J'ai lu… » (js/jeu.js, `exigerRegles`). L'hôte d'une partie refuse aussi un joueur qui ne les a
+  pas acceptées (message `reglesRequises`). Le jeu envoie ensuite `POST /api/regles/accepter` (`jeton`, `version`) : le
+  serveur note la version et la date dans la table `regles_acceptees` (une ligne par version, la 1re date est gardée),
+  et la fiche d'un joueur dans l'espace admin montre « Règles 📜 ». `api.VERSION_REGLES` doit être égale à
+  `VERSION_REGLES` de `js/regles.js` (un test le vérifie) ; une autre version est refusée (409). Pour changer les règles :
+  augmenter les deux, mettre à jour `robot.REGLES`, et déployer le serveur AVANT le jeu.
+- Limite connue : le blocage est fait par le jeu (comme le reste, les parties passent par PeerJS, pas par le serveur) ;
+  un jeu modifié peut le contourner, mais l'espace admin voit qui n'a jamais accepté les règles.
 Routes : `GET /api/admin/robot`, `POST /api/admin/robot/reglages`, `POST /api/admin/robot/lancer`.
 
 ## Programme du jour (mini-événements automatiques)

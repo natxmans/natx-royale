@@ -391,6 +391,9 @@ async function vueFicheJoueur(code) {
     carteStat('Éclats d\'esprit 💠', d.eclats ? `${nombre(d.eclats.solde)} (gagnés ${nombre(d.eclats.gagnes)}, dépensés ${nombre(d.eclats.depenses)})` : '—', 'cyan'),
     carteStat('Esprits améliorés', d.niveaux_esprits && Object.keys(d.niveaux_esprits).length ? Object.entries(d.niveaux_esprits).map(([t, n]) => `${t} ${'★'.repeat(n)}`).join(', ') : 'aucun', 'jaune'),
     carteStat('Esprits perdus', d.esprits_perdus && d.esprits_perdus.length ? d.esprits_perdus.join(', ') : 'aucun', 'rouge'),
+    carteStat('Règles 📜', d.regles && d.regles.version ? 'version ' + d.regles.version : 'pas encore acceptées', d.regles && d.regles.a_jour ? 'vert' : 'rouge',
+      d.regles && d.regles.accepte_le ? 'acceptées le ' + date(d.regles.accepte_le) + (d.regles.a_jour ? '' : ' · version actuelle : ' + d.regles.actuelle)
+        : 'version actuelle : ' + (d.regles ? d.regles.actuelle : '—')),
     carteStat('Parties', p?.stats?.parties ?? d.parties.length, ''), carteStat('Avis envoyés', d.retours, ''),
     carteStat('Sanctions en cours', d.sanctions_actives.length ? d.sanctions_actives.map(s => NOMS_SANCTIONS[s] || s).join(', ') : 'aucune', d.sanctions_actives.length ? 'rouge' : 'vert')));
   const actions = el('div', { class: 'actions' });

@@ -49,8 +49,9 @@ Une bataille royale cartoon à jouer entre potes, directement dans le navigateur
 - **Avis, idées et cadeaux** : à la fin d'une partie tu peux donner ton avis, signaler un bug ou proposer une
   idée. Les idées validées vont dans l'onglet 💡 Idées, où tout le monde vote. La Boutique accepte les
   **codes cadeaux**, et les cadeaux arrivent dans la boîte 🎁.
-- **Des règles pour que tout le monde s'amuse** : 10 règles du jeu, un bouton pour signaler un joueur et un
-  robot modérateur qui passe une fois par jour.
+- **Des règles pour que tout le monde s'amuse** : 10 règles du jeu, **obligatoires** (il faut les lire jusqu'en bas
+  et les accepter avant sa première partie), un bouton pour signaler un joueur et un robot modérateur qui passe une
+  fois par jour.
 
 La liste complète des nouveautés est dans le jeu, onglet 📰 Nouveautés.
 

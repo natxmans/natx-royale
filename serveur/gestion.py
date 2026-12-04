@@ -726,6 +726,30 @@ def api_esprit_perdre(req, db):
     return 200, {'perdus': esprits_perdus(db, jid)}
 
 
+# Règles obligatoires : le jeu ne laisse pas jouer sans les avoir lues jusqu'en bas et acceptées (js/jeu.js, exigerRegles).
+# Le serveur garde la version et la date de l'acceptation (une ligne par version) : c'est ce que montre l'espace admin.
+def regles_acceptees(db, jid):
+    """Dernière version des règles acceptée par ce joueur (0 = jamais), quand, et si c'est la version actuelle."""
+    l = db.execute('SELECT version, accepte_le FROM regles_acceptees WHERE joueur_id=? ORDER BY version DESC LIMIT 1', (jid,)).fetchone()
+    return {'version': l['version'] if l else 0, 'accepte_le': l['accepte_le'] if l else None,
+            'actuelle': api.VERSION_REGLES, 'a_jour': bool(l and l['version'] >= api.VERSION_REGLES)}
+
+
+def api_regles_accepter(req, db):
+    """Le joueur a lu les règles et les accepte : le serveur note la version et la date (la 1re fois seulement)."""
+    d = req.json()
+    jid = api.joueur_obligatoire(req, d)
+    version = entier(d.get('version'), 0, 10 ** 6, 0)
+    if version != api.VERSION_REGLES:  # jamais le mot qui fait oublier l'identité du joueur (js/retours.js, avecJeton)
+        raise Erreur(409, 'Les règles ont changé : recharge la page et relis la nouvelle version.')
+    if not limite(db, 'regles:' + jid, 30, 3600):
+        raise Erreur(429, 'Trop de demandes.')
+    db.execute('INSERT OR IGNORE INTO regles_acceptees(joueur_id, version, accepte_le, ip_hash) VALUES (?,?,?,?)',
+               (jid, version, maintenant(), req.ip_hash))
+    api.joueur_vu(db, jid)
+    return 200, regles_acceptees(db, jid)
+
+
 def api_esprit_recuperer(req, db):
     """Récupérer un esprit perdu en payant des éclats (le serveur calcule le prix selon sa rareté)."""
     d = req.json()
@@ -1389,6 +1413,8 @@ def admin_joueur(req, db, code):
         'eclats': (lambda l: {'solde': l['solde'], 'gagnes': l['gagnes'], 'depenses': l['depenses']} if l else {'solde': 0, 'gagnes': 0, 'depenses': 0})(
             db.execute('SELECT * FROM eclats WHERE joueur_id=?', (jid,)).fetchone()),
         'niveaux_esprits': niveaux_esprits(db, jid), 'esprits_perdus': esprits_perdus(db, jid),
+        'regles': regles_acceptees(db, jid),
+        'regles_historique': [dict(l) for l in db.execute('SELECT version, accepte_le FROM regles_acceptees WHERE joueur_id=? ORDER BY version DESC', (jid,))],
         'signalements_recus': signal('cible_id'), 'signalements_faits': signal('auteur_id'),
         'retours': un(db, 'SELECT COUNT(*) FROM retours WHERE joueur_id=?', jid), 'interventions': interventions,
     }
@@ -2138,6 +2164,7 @@ ROUTES = [
     ('POST', r'/api/esprits/niveaux', api_esprits_niveaux, True),
     ('POST', r'/api/esprit/perdre', api_esprit_perdre, True),
     ('POST', r'/api/esprit/recuperer', api_esprit_recuperer, True),
+    ('POST', r'/api/regles/accepter', api_regles_accepter, True),
     ('POST', r'/api/boite/liaison', api_liaison_repondre, True),
     ('POST', r'/api/staff/verifier', api_staff_verifier, True),
     ('GET', r'/api/admin/tableau', admin_tableau, False),

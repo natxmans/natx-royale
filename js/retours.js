@@ -128,6 +128,7 @@ export const gagnerEclats = d => avecJeton(jeton => appel('POST', '/eclats/gagne
 export const depenserEclats = d => avecJeton(jeton => appel('POST', '/eclats/depenser', { jeton, ...d }));
 export const perdreEsprit = d => avecJeton(jeton => appel('POST', '/esprit/perdre', { jeton, ...d }));       // mort avec son esprit de départ
 export const recupererEsprit = d => avecJeton(jeton => appel('POST', '/esprit/recuperer', { jeton, ...d })); // le racheter avec des éclats
+export const accepterRegles = version => avecJeton(jeton => appel('POST', '/regles/accepter', { jeton, version })); // règles lues et acceptées
 export const niveauxEsprits = refs => avecJeton(jeton => appel('POST', '/esprits/niveaux', { jeton, refs })); // l'hôte, au début d'une partie
 export const utiliserCodeCadeau = code => avecJeton(jeton => appel('POST', '/cadeaux/code', { jeton, code }));
 // Compte : sauvegarde en ligne du profil, code de sauvegarde, récupération sur un autre appareil

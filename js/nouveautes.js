@@ -205,6 +205,12 @@ export const NOUVEAUTES = [
     'Ils sont dans la section « 📦 Livraison du jour » de la boutique, et marqués NOUVEAU pendant 3 jours',
     'Après, ils restent dans tout le catalogue, et les bots peuvent les porter',
   ]],
+  ['📜 Règles obligatoires (décembre)', [
+    'Avant ta première partie, il faut lire les 10 règles du jeu jusqu’en bas, puis les accepter',
+    'Le bouton « J’accepte » s’allume quand tu es arrivé en bas, après quelques secondes de lecture, et quand tu as coché la case',
+    'Une fois acceptées, tu ne les revois plus, sauf si elles changent (et tu peux toujours les relire avec 📜 Règles)',
+    'Un joueur qui ne les a pas acceptées ne peut pas entrer dans ta partie',
+  ]],
   ['🔊 Nouveaux sons (novembre)', [
     'Tous les bruitages ont été refaits avec de vrais sons : 48 sons choisis un par un',
     'Chaque arme a son propre tir : pistolet, mitraillette, fusil d’assaut, fusil à pompe, fusil de précision, lance-roquettes',

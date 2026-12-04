@@ -14,36 +14,36 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 <script type="importmap">{ "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./js/apercu.js": "./js/apercu.js?v=26",
-  "./js/armes.js": "./js/armes.js?v=26",
-  "./js/avis.js": "./js/avis.js?v=26",
-  "./js/boutique.js": "./js/boutique.js?v=26",
-  "./js/cadeaux.js": "./js/cadeaux.js?v=26",
-  "./js/catalogue250.js": "./js/catalogue250.js?v=26",
-  "./js/compte.js": "./js/compte.js?v=26",
-  "./js/effets.js": "./js/effets.js?v=26",
-  "./js/esprits.js": "./js/esprits.js?v=26",
-  "./js/hote.js": "./js/hote.js?v=26",
-  "./js/icones.js": "./js/icones.js?v=26",
-  "./js/jeu.js": "./js/jeu.js?v=26",
-  "./js/lieux.js": "./js/lieux.js?v=26",
-  "./js/livraisons_jour.js": "./js/livraisons_jour.js?v=26",
-  "./js/menus.js": "./js/menus.js?v=26",
-  "./js/modeles.js": "./js/modeles.js?v=26",
-  "./js/monde.js": "./js/monde.js?v=26",
-  "./js/nouveautes.js": "./js/nouveautes.js?v=26",
-  "./js/outils.js": "./js/outils.js?v=26",
-  "./js/partage.js": "./js/partage.js?v=26",
-  "./js/personnage.js": "./js/personnage.js?v=26",
-  "./js/regles.js": "./js/regles.js?v=26",
-  "./js/reseau.js": "./js/reseau.js?v=26",
-  "./js/retours.js": "./js/retours.js?v=26",
-  "./js/sons.js": "./js/sons.js?v=26",
-  "./js/touches.js": "./js/touches.js?v=26"
+  "./js/apercu.js": "./js/apercu.js?v=27",
+  "./js/armes.js": "./js/armes.js?v=27",
+  "./js/avis.js": "./js/avis.js?v=27",
+  "./js/boutique.js": "./js/boutique.js?v=27",
+  "./js/cadeaux.js": "./js/cadeaux.js?v=27",
+  "./js/catalogue250.js": "./js/catalogue250.js?v=27",
+  "./js/compte.js": "./js/compte.js?v=27",
+  "./js/effets.js": "./js/effets.js?v=27",
+  "./js/esprits.js": "./js/esprits.js?v=27",
+  "./js/hote.js": "./js/hote.js?v=27",
+  "./js/icones.js": "./js/icones.js?v=27",
+  "./js/jeu.js": "./js/jeu.js?v=27",
+  "./js/lieux.js": "./js/lieux.js?v=27",
+  "./js/livraisons_jour.js": "./js/livraisons_jour.js?v=27",
+  "./js/menus.js": "./js/menus.js?v=27",
+  "./js/modeles.js": "./js/modeles.js?v=27",
+  "./js/monde.js": "./js/monde.js?v=27",
+  "./js/nouveautes.js": "./js/nouveautes.js?v=27",
+  "./js/outils.js": "./js/outils.js?v=27",
+  "./js/partage.js": "./js/partage.js?v=27",
+  "./js/personnage.js": "./js/personnage.js?v=27",
+  "./js/regles.js": "./js/regles.js?v=27",
+  "./js/reseau.js": "./js/reseau.js?v=27",
+  "./js/retours.js": "./js/retours.js?v=27",
+  "./js/sons.js": "./js/sons.js?v=27",
+  "./js/touches.js": "./js/touches.js?v=27"
 } }</script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 <script>
@@ -524,7 +524,7 @@
     <div class="boutons-cadeau"><button class="gros rouge" id="signalEnvoyer">Envoyer</button><button class="petit" id="signalAnnuler">Annuler</button></div>
   </div>
 </div>
-<!-- Règles du jeu (js/regles.js) : bouton 📜 du menu, et montrées une fois au premier lancement -->
+<!-- Règles du jeu (js/regles.js) : OBLIGATOIRES avant la 1re partie (fenêtre #fenetreRegles, plus bas), et bouton 📜 du menu -->
 <!-- Programme du jour : les mini-événements automatiques d'aujourd'hui et de demain -->
 <div id="fenetreProgramme" class="ecran cache fenetre-menu" role="dialog" aria-labelledby="titreProgramme">
   <div class="boite regles">
@@ -549,12 +549,14 @@
     <button class="gros vert" id="fermerStats">✔ Fermer</button>
   </div>
 </div>
-<div id="fenetreRegles" class="ecran cache" role="dialog" aria-labelledby="titreRegles">
+<div id="fenetreRegles" class="ecran cache" role="dialog" aria-modal="true" aria-labelledby="titreRegles">
   <div class="boite regles">
     <h2 id="titreRegles">📜 Les règles de NATX ROYALE</h2>
-    <p class="petit-texte">Pour que tout le monde s'amuse. Elles valent pour tous les joueurs, staff compris.</p>
-    <div id="contenuRegles" class="regles-texte"></div>
-    <button class="gros vert" id="fermerRegles">✔ J'ai compris</button>
+    <p class="petit-texte" id="introRegles">Pour que tout le monde s'amuse. Elles valent pour tous les joueurs, staff compris.</p>
+    <div id="contenuRegles" class="regles-texte" tabindex="0"></div>
+    <label class="accord-regles" id="ligneAccord"><input type="checkbox" id="accordRegles"> J'ai lu les règles et je m'engage à les respecter</label>
+    <button class="gros vert" id="accepterRegles">✔ Fermer</button>
+    <button class="petit" id="plusTardRegles">Plus tard (tu ne pourras pas jouer)</button>
   </div>
 </div>
 <!-- Avertissement de l'équipe (sanction « avertissement » donnée dans l'espace admin) -->
@@ -583,6 +585,6 @@
 <div id="chargement" class="ecran cache"><div class="boite"><img class="illustration" src="modeles/interface/illustrations/chargement_petit.webp" width="320" height="180" alt="" loading="lazy"><div class="roue"></div><h2 id="txtChargement">Connexion…</h2><p id="astuceChargement" class="petit-texte"></p></div></div>
 <div id="toasts"></div>
 
-<script type="module" src="js/jeu.js?v=26"></script>
+<script type="module" src="js/jeu.js?v=27"></script>
 </body>
 </html>
