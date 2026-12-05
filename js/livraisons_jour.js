@@ -766,5 +766,90 @@ export const LIVRAISONS_JOUR = [
     "fichier": "jour/2026-12-04_deltaplane.glb"
    }
   ]
+ },
+ {
+  "date": "2026-12-05",
+  "objets": [
+   {
+    "cat": "chapeau",
+    "id": "casque_de_velo",
+    "nom": "Casque de Vélo",
+    "rarete": "commun",
+    "desc": "Bien attaché, plein de trous d'aération. Il ne manque que le vélo.",
+    "fichier": "jour/2026-12-05_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "volant_de_badminton",
+    "nom": "Volant de Badminton",
+    "rarete": "rare",
+    "desc": "Un volant géant tombé pile sur ta tête. Point pour toi !",
+    "fichier": "jour/2026-12-05_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "coupe_du_champion",
+    "nom": "Coupe du Champion",
+    "rarete": "epique",
+    "desc": "Pourquoi la ranger sur une étagère quand on peut la porter ?",
+    "fichier": "jour/2026-12-05_chapeau.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "sac_de_sport",
+    "nom": "Sac de Sport",
+    "rarete": "commun",
+    "desc": "Avec la gourde sur le côté. Les chaussettes sales sont offertes.",
+    "fichier": "jour/2026-12-05_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "raquettes_croisees",
+    "nom": "Raquettes Croisées",
+    "rarete": "rare",
+    "desc": "Deux raquettes et une balle jaune. Jeu, set et match !",
+    "fichier": "jour/2026-12-05_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "panier_de_basket",
+    "nom": "Panier de Basket",
+    "rarete": "epique",
+    "desc": "Un panier dans le dos, ballon déjà dedans. Trois points à chaque pas.",
+    "fichier": "jour/2026-12-05_dos.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "raquette_de_ping_pong",
+    "nom": "Raquette de Ping-Pong",
+    "rarete": "commun",
+    "desc": "Une raquette géante, avec la balle restée collée dessus.",
+    "fichier": "jour/2026-12-05_pioche.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "club_de_golf",
+    "nom": "Club de Golf",
+    "rarete": "rare",
+    "desc": "Pour récolter des matériaux avec beaucoup d'élégance.",
+    "fichier": "jour/2026-12-05_pioche.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "maillot_volant",
+    "nom": "Maillot Volant",
+    "rarete": "rare",
+    "desc": "Un maillot taille XXXXL qui s'est envolé du vestiaire.",
+    "fichier": "jour/2026-12-05_deltaplane.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "medaille_geante",
+    "nom": "Médaille Géante",
+    "rarete": "legendaire",
+    "desc": "Une médaille d'or qui brille, portée par son ruban. Première place dans le ciel !",
+    "fichier": "jour/2026-12-05_deltaplane.glb"
+   }
+  ]
  }
 ];
