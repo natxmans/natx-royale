@@ -851,5 +851,90 @@ export const LIVRAISONS_JOUR = [
     "fichier": "jour/2026-12-05_deltaplane.glb"
    }
   ]
+ },
+ {
+  "date": "2026-12-06",
+  "objets": [
+   {
+    "cat": "chapeau",
+    "id": "bonnet_de_douche",
+    "nom": "Bonnet de Douche",
+    "rarete": "commun",
+    "desc": "Rose à pois blancs. Tes cheveux restent secs, ta fierté un peu moins.",
+    "fichier": "jour/2026-12-06_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "canard_de_bain",
+    "nom": "Canard de Bain",
+    "rarete": "rare",
+    "desc": "Un canard jaune qui se croit sur une baignoire. Coin coin !",
+    "fichier": "jour/2026-12-06_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "couronne_de_mousse",
+    "nom": "Couronne de Mousse",
+    "rarete": "epique",
+    "desc": "Le roi du bain moussant, avec une bulle sur chaque pointe.",
+    "fichier": "jour/2026-12-06_chapeau.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "flacon_de_shampoing",
+    "nom": "Flacon de Shampoing",
+    "rarete": "commun",
+    "desc": "Format familial. Parfum pomme, il paraît.",
+    "fichier": "jour/2026-12-06_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "eponge_geante",
+    "nom": "Éponge Géante",
+    "rarete": "rare",
+    "desc": "Un côté doux, un côté qui gratte. Elle absorbe tout, sauf les dégâts.",
+    "fichier": "jour/2026-12-06_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "mini_baignoire",
+    "nom": "Mini Baignoire",
+    "rarete": "epique",
+    "desc": "Une baignoire à pieds dorés pleine de mousse, avec son petit canard.",
+    "fichier": "jour/2026-12-06_dos.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "brosse_a_dents",
+    "nom": "Brosse à Dents Géante",
+    "rarete": "commun",
+    "desc": "Trois minutes matin et soir. Ici, c'est plutôt trois coups par coffre.",
+    "fichier": "jour/2026-12-06_pioche.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "ventouse",
+    "nom": "Ventouse Déboucheuse",
+    "rarete": "rare",
+    "desc": "Plop ! Elle débouche les lavabos et les situations compliquées.",
+    "fichier": "jour/2026-12-06_pioche.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "rideau_de_douche",
+    "nom": "Rideau de Douche",
+    "rarete": "rare",
+    "desc": "Avec sa tringle et ses anneaux. Personne ne te verra atterrir.",
+    "fichier": "jour/2026-12-06_deltaplane.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "grappe_de_bulles",
+    "nom": "Grappe de Bulles",
+    "rarete": "legendaire",
+    "desc": "Cinq bulles de savon géantes qui brillent. Surtout, ne pas éclater.",
+    "fichier": "jour/2026-12-06_deltaplane.glb"
+   }
+  ]
  }
 ];
