@@ -936,5 +936,90 @@ export const LIVRAISONS_JOUR = [
     "fichier": "jour/2026-12-06_deltaplane.glb"
    }
   ]
+ },
+ {
+  "date": "2026-12-07",
+  "objets": [
+   {
+    "cat": "chapeau",
+    "id": "de_a_coudre",
+    "nom": "Dé à Coudre",
+    "rarete": "commun",
+    "desc": "Un casque en métal plein de petits creux. Zéro piqûre garantie.",
+    "fichier": "jour/2026-12-07_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "pelote_de_laine",
+    "nom": "Pelote de Laine",
+    "rarete": "rare",
+    "desc": "Une grosse pelote rouge et ses deux aiguilles. Attention aux chats !",
+    "fichier": "jour/2026-12-07_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "coussin_a_epingles",
+    "nom": "Coussin à Épingles",
+    "rarete": "epique",
+    "desc": "Une tomate en tissu piquée d'épingles à perles. Ça ne fait même pas mal.",
+    "fichier": "jour/2026-12-07_chapeau.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "bobine_de_fil",
+    "nom": "Bobine de Fil",
+    "rarete": "commun",
+    "desc": "Des kilomètres de fil bleu. De quoi recoudre toute la carte.",
+    "fichier": "jour/2026-12-07_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "bouton_geant",
+    "nom": "Bouton Géant",
+    "rarete": "rare",
+    "desc": "Quatre trous, un fil en croix. Il manque juste la chemise géante.",
+    "fichier": "jour/2026-12-07_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "machine_a_coudre",
+    "nom": "Machine à Coudre",
+    "rarete": "epique",
+    "desc": "Une belle machine à volant doré. Tac-tac-tac, elle coud en courant.",
+    "fichier": "jour/2026-12-07_dos.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "aiguille_geante",
+    "nom": "Aiguille Géante",
+    "rarete": "commun",
+    "desc": "Enfin une aiguille qu'on retrouve dans une botte de foin.",
+    "fichier": "jour/2026-12-07_pioche.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "fer_a_repasser",
+    "nom": "Fer à Repasser",
+    "rarete": "rare",
+    "desc": "Il aplatit les plis des chemises et ouvre les coffres. Pschitt !",
+    "fichier": "jour/2026-12-07_pioche.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "patchwork_volant",
+    "nom": "Patchwork Volant",
+    "rarete": "rare",
+    "desc": "Vingt-quatre carrés de tissu cousus ensemble. Mamie serait fière.",
+    "fichier": "jour/2026-12-07_deltaplane.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "voile_cousue_d_or",
+    "nom": "Voile Cousue d'Or",
+    "rarete": "legendaire",
+    "desc": "Un bout de nuit brodé d'étoiles, cousu au fil d'or par une aiguille géante.",
+    "fichier": "jour/2026-12-07_deltaplane.glb"
+   }
+  ]
  }
 ];
