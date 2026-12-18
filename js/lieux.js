@@ -1,4 +1,4 @@
-// Les lieux de l'île (tous inventés) : Arène 2K27, ville, usine, ferme, château,
+// Les lieux de l'île (tous inventés) : arène de la collab (Labo de Bip), ville, usine, ferme, château,
 // oasis du désert, chalets, village et port avec son phare.
 const NEON = { cyan: '#22e8ff', rose: '#ff2e88', violet: '#b026ff' };
 
@@ -197,7 +197,7 @@ function immeuble(m, x, z, w, d, n, couleur, porte) {
 }
 
 // ============================================================
-// ARÈNE 2K27 (collab avec le festival gaming 2K27)
+// ARÈNE de la collab de la saison (saison 2 : le Labo de Bip, collab LinkCode ; ses écrans sont dessinés dans monde.js)
 // ============================================================
 function arene(m, l) {
   const r = m.rng;
@@ -257,7 +257,7 @@ function arene(m, l) {
   lum(m, cx - 8, h + 8.6, cz + 19.4, cx + 8, h + 8.7, cz + 20.6, NEON.rose);
   m.anim.ecrans.push({ x: cx, y: h + 7.9, z: cz + 20.52, w: 11, h: 1.3, ry: 0, type: 'logo' });
   m.anim.ecrans.push({ x: cx, y: h + 7.9, z: cz + 19.48, w: 11, h: 1.3, ry: Math.PI, type: 'logo' });
-  // Drapeaux 2K27 sur les piliers
+  // Drapeaux de la collab sur les piliers
   for (const x of [cx - 20.2, cx + 20.2]) for (const z of [cz - 7, cz + 7]) m.anim.ecrans.push({ x: x + Math.sign(x - cx) * 0.5, y: h + 6, z, w: 2, h: 4.2, ry: Math.sign(x - cx) * Math.PI / 2, type: 'drapeau' });
   // Coffres et butin bonus
   coffre(m, cx, h + 1.3, cz - 12, 0);
@@ -284,7 +284,7 @@ function ville(m, l) {
     const b = immeuble(m, x, z, w, d, n, couleurs[Math.floor(r() * couleurs.length)], porteVers(x, z, cx, cz));
     if (!plusHaute || b.yt > plusHaute.yt) plusHaute = { ...b, x, z };
   });
-  // Panneau 2K27 sur la plus haute tour
+  // Panneau de la collab sur la plus haute tour
   const p = plusHaute;
   for (const s of [-1, 1]) S(m, p.x + s * 3.5 - 0.15, p.yt, p.z - 0.15, p.x + s * 3.5 + 0.15, p.yt + 5, p.z + 0.15, '#2b2d33');
   S(m, p.x - 4.2, p.yt + 2, p.z - 0.25, p.x + 4.2, p.yt + 6.4, p.z + 0.25, '#15151f');
@@ -626,7 +626,7 @@ function coinLibre(m, r, R, { hMin = 2.6, hMax = 24, pente = 2.4, ecart = 42 } =
     if (h < hMin || h > hMax) continue;
     if (m.dansLieu(x, z, R + 10) || !m.libreDeMaison(x, z, R + 9) || m.distanceRoute(x, z) < R + 7 || m.dansChamp(x, z)) continue;
     if (m.distanceRiviere(x, z, R + 18) < R + 14) continue;
-    if (m.lac && Math.hypot(x - m.lac.x, z - m.lac.z) < m.lac.r + R + 12) continue;
+    if (m.presDunLac(x, z, R + 12)) continue;
     let p = 0;
     for (const [ex, ez] of CROIX) p = Math.max(p, Math.abs(m.hauteurTerrain(x + ex * R, z + ez * R) - h));
     if (p > pente) continue;
@@ -882,7 +882,7 @@ function lampesDesRoutes(m) {
 export function construireSecrets(m, r) {
   // 1. Tunnels : des paires de trappes entre deux lieux éloignés
   const libres = m.lieux.slice();
-  for (let n = 0; n < 3 && libres.length >= 2; n++) {
+  for (let n = 0; n < 3 * m.ECHELLE && libres.length >= 2; n++) {
     const A = libres.splice(Math.floor(r() * libres.length), 1)[0];
     libres.sort((p, q) => Math.hypot(q.x - A.x, q.z - A.z) - Math.hypot(p.x - A.x, p.z - A.z));
     const B = libres.shift();
@@ -891,17 +891,17 @@ export function construireSecrets(m, r) {
     if (pa && pb) relier(trappe(m, pa.x, pa.z, r), trappe(m, pb.x, pb.z, r), A.nom, B.nom);
   }
   // 2. Salles au trésor : deux sans porte (on y entre par une trappe cachée plus loin), deux avec un faux mur
-  for (let n = 0; n < 4; n++) {
+  for (let n = 0; n < 4 * m.ECHELLE; n++) {
     const p = coinLibre(m, r, 6.5);
     if (!p) continue;
-    const dehors = n < 2 ? coinPourTrappe(m, r, p.x, p.z, 17, 36) : null;
+    const dehors = n % 2 === 0 ? coinPourTrappe(m, r, p.x, p.z, 17, 36) : null;
     const dedans = salleSecrete(m, p.x, p.z, p.h, r, !dehors);
     if (dedans) relier(trappe(m, dehors.x, dehors.z, r), dedans, 'la sortie', 'la salle au trésor');
   }
   // 3. Tours de guet, ruines, campements
-  for (let n = 0; n < 4; n++) { const p = coinLibre(m, r, 5.5, { pente: 3 }); if (p) tourDeGuet(m, p.x, p.z, p.h, r); }
-  for (let n = 0; n < 3; n++) { const p = coinLibre(m, r, 8.5, { pente: 2.8 }); if (p) ruines(m, p.x, p.z, p.h, r); }
-  for (let n = 0; n < 4; n++) { const p = coinLibre(m, r, 7, { pente: 2.6 }); if (p) campement(m, p.x, p.z, p.h, r); }
+  for (let n = 0; n < 4 * m.ECHELLE; n++) { const p = coinLibre(m, r, 5.5, { pente: 3 }); if (p) tourDeGuet(m, p.x, p.z, p.h, r); }
+  for (let n = 0; n < 3 * m.ECHELLE; n++) { const p = coinLibre(m, r, 8.5, { pente: 2.8 }); if (p) ruines(m, p.x, p.z, p.h, r); }
+  for (let n = 0; n < 4 * m.ECHELLE; n++) { const p = coinLibre(m, r, 7, { pente: 2.6 }); if (p) campement(m, p.x, p.z, p.h, r); }
   lampesDesRoutes(m);
 }
 

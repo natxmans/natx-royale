@@ -6,6 +6,7 @@ import { hasard, creerBruit, borner } from './outils.js';
 import { construireLieu, construireSecrets, rampe } from './lieux.js';
 import { modeleBlender } from './armes.js';
 import { modeleGlb, geometrieGlb, objetLivre, INTEGRATION } from './modeles.js';
+import { COLLAB_ACTIVE } from './saison.js';
 
 // Version abîmée (plus sombre) d'un matériau de construction Blender
 const matsAbimes = new Map();
@@ -14,15 +15,65 @@ function materiauAbime(m) {
   return matsAbimes.get(m);
 }
 
-export const DEMI = 260;            // l'île va de -260 à +260
-const N = 209;                       // points de la grille du terrain
-const PAS = (DEMI * 2) / (N - 1);    // 2,5 m entre deux points
+// Saison 2 : l'île est 2× plus large et 2× plus longue (4× la surface). ECHELLE multiplie les distances,
+// SURFACE les nombres d'objets (arbres, coffres, butins…), pour garder la même densité qu'avant.
+export const ECHELLE = 2;
+export const SURFACE = ECHELLE * ECHELLE;
+export const DEMI = 260 * ECHELLE;  // l'île va de -520 à +520
+const N = 208 * ECHELLE + 1;         // points de la grille du terrain
+const PAS = (DEMI * 2) / (N - 1);    // 2,5 m entre deux points (comme avant)
+// Le décor est rangé par blocs : un bloc hors de la vue (ou trop loin pour l'herbe) n'est pas dessiné du tout
+const BLOC = 208;
+const NB_BLOCS = Math.ceil((DEMI * 2) / BLOC);
+const blocDe = (x, z) => Math.min(NB_BLOCS - 1, Math.max(0, Math.floor((x + DEMI) / BLOC))) + Math.min(NB_BLOCS - 1, Math.max(0, Math.floor((z + DEMI) / BLOC))) * NB_BLOCS;
+// Des instances (arbres, rochers, herbe…) rangées par bloc : un InstancedMesh par bloc, avec sa propre sphère englobante
+class Lots {
+  // loin = { geo, mat, d } : au-delà de d mètres, le bloc est dessiné avec une forme plus simple (mêmes instances)
+  constructor(geo, mat, { ombres = false, recoit = true, distance = Infinity, loin = null } = {}) {
+    this.geo = geo; this.mat = mat; this.ombres = ombres; this.recoit = recoit; this.distance = distance; this.loin = loin;
+    this.blocs = new Map(); this.meshes = new Map();
+  }
+  ajouter(x, z, m4, couleur = null) {
+    const b = blocDe(x, z);
+    let l = this.blocs.get(b);
+    if (!l) this.blocs.set(b, l = []);
+    l.push([m4.toArray(), couleur ? couleur.getHex() : null]);
+    return { bloc: b, i: l.length - 1 };
+  }
+  construire(groupe, distants) {
+    const m4 = new THREE.Matrix4(), c = new THREE.Color();
+    for (const [b, l] of this.blocs) {
+      const im = new THREE.InstancedMesh(this.geo, this.mat, l.length);
+      l.forEach(([m, col], i) => { im.setMatrixAt(i, m4.fromArray(m)); if (col !== null) im.setColorAt(i, c.setHex(col)); });
+      im.castShadow = this.ombres; im.receiveShadow = this.recoit;
+      im.computeBoundingSphere();
+      groupe.add(im);
+      this.meshes.set(b, im);
+      const cx = -DEMI + ((b % NB_BLOCS) + 0.5) * BLOC, cz = -DEMI + (Math.floor(b / NB_BLOCS) + 0.5) * BLOC;
+      if (this.distance < Infinity && distants) distants.push({ mesh: im, x: cx, z: cz, d: this.distance + BLOC * 0.71 });
+      if (this.loin && distants) {
+        // copie qui partage les matrices et les couleurs : un arbre coupé disparaît des deux
+        const il = new THREE.InstancedMesh(this.loin.geo, this.loin.mat, l.length);
+        il.instanceMatrix = im.instanceMatrix; il.instanceColor = im.instanceColor;
+        il.castShadow = false; il.receiveShadow = this.recoit;
+        il.computeBoundingSphere();
+        groupe.add(il);
+        distants.push({ mesh: im, x: cx, z: cz, d: this.loin.d + BLOC * 0.5 });
+        distants.push({ mesh: il, x: cx, z: cz, d: this.loin.d + BLOC * 0.5, loin: true });
+      }
+    }
+    this.blocs.clear();
+    return this;
+  }
+  mesh(ref) { return ref ? this.meshes.get(ref.bloc) : null; }
+}
 export const CASE = 4;               // taille d'une case de construction
 const CH = 8;                        // taille d'une cellule de la grille de collision
 
 // Les lieux (tous inventés)
+// (saison 2 : 17 lieux ; l'arène est le lieu de la collab de la saison)
 const TYPES_LIEUX = [
-  { type: 'arene', nom: 'Arène 2K27', biomes: ['prairie'], rayon: 30, sol: 'arene', distMax: 0.5 },
+  { type: 'arene', nom: COLLAB_ACTIVE.lieu, biomes: ['prairie'], rayon: 30, sol: 'arene', distMax: 0.35 },
   { type: 'ville', nom: 'Cité Turbo', biomes: ['prairie'], rayon: 38, sol: 'ville' },
   { type: 'chalets', nom: 'Chalets Givrés', biomes: ['neige'], rayon: 28, sol: 'neige' },
   { type: 'desert', nom: 'Oasis Cactus', biomes: ['desert'], rayon: 30, sol: 'sable' },
@@ -31,6 +82,14 @@ const TYPES_LIEUX = [
   { type: 'ferme', nom: 'Ferme Grognon', biomes: ['prairie'], rayon: 30, sol: 'terre' },
   { type: 'quartier', nom: 'Village Biscotte', biomes: ['prairie'], rayon: 30, sol: 'pave' },
   { type: 'port', nom: 'Port Moussaillon', biomes: ['prairie', 'desert'], rayon: 26, sol: null, cote: true },
+  { type: 'ville', nom: 'Néo-Cité', biomes: ['prairie', 'desert'], rayon: 36, sol: 'ville' },
+  { type: 'chalets', nom: 'Refuge des Cimes', biomes: ['neige'], rayon: 26, sol: 'neige' },
+  { type: 'desert', nom: 'Mirage-sur-Sable', biomes: ['desert'], rayon: 28, sol: 'sable' },
+  { type: 'chateau', nom: 'Donjon Grinçant', biomes: ['prairie', 'neige'], rayon: 24, sol: 'pave' },
+  { type: 'usine', nom: 'Forges Rouillées', biomes: ['prairie', 'desert'], rayon: 32, sol: 'beton' },
+  { type: 'ferme', nom: 'Vergers Dodus', biomes: ['prairie'], rayon: 30, sol: 'terre' },
+  { type: 'quartier', nom: 'Hameau Brioche', biomes: ['prairie'], rayon: 30, sol: 'pave' },
+  { type: 'port', nom: 'Baie des Mouettes', biomes: ['prairie', 'desert'], rayon: 26, sol: null, cote: true },
 ];
 export const NOMS_LIEUX = TYPES_LIEUX.map(t => t.nom);
 
@@ -250,14 +309,14 @@ const distSegment = (x, z, ax, az, bx, bz) => {
 export class Monde {
   constructor(graine) {
     this.graine = graine;
-    this.N = N; this.DEMI = DEMI;
+    this.N = N; this.DEMI = DEMI; this.ECHELLE = ECHELLE;
     this.rng = hasard(graine);
     this.H = new Float32Array(N * N);
     this.cellules = new Map();
     this.tampon = 0;
     this.maisons = []; this.arbres = []; this.rochers = []; this.coffres = []; this.lieux = []; this.routes = [];
     this.passages = []; this.reserves = [];
-    this.pointsButin = []; this.cheminees = []; this.champs = []; this.palmiersForces = []; this.riviere = [];
+    this.pointsButin = []; this.cheminees = []; this.champs = []; this.palmiersForces = []; this.riviere = []; this.rivieres = []; this.lacs = [];
     this.anim = { ecrans: [], phares: [], projecteurs: [], fumees: [], fontaines: [] };
     this.constructions = new Map();
     this.animations = []; this.secousses = []; this.chutes = [];
@@ -300,20 +359,29 @@ export class Monde {
 
   genererTerrain() {
     const r = this.rng;
-    const b1 = creerBruit(r), b2 = creerBruit(r), b3 = creerBruit(r), b4 = creerBruit(r);
+    const b1 = creerBruit(r), b2 = creerBruit(r), b3 = creerBruit(r), b4 = creerBruit(r), b5 = creerBruit(r);
     const a0 = r() * Math.PI * 2;
-    this.montagne = { x: Math.cos(a0) * DEMI * 0.42, z: Math.sin(a0) * DEMI * 0.42 };
+    // la grande montagne (neige autour) + 2 plus petites ; toutes restent sous le cargo de la cargaison (72 m)
+    this.montagne = { x: Math.cos(a0) * DEMI * 0.42, z: Math.sin(a0) * DEMI * 0.42, r: 72 * Math.sqrt(ECHELLE), h: 34 };
+    this.montagnes = [this.montagne];
+    for (let k = 0; k < ECHELLE; k++) {
+      const a = a0 + (k ? -1 : 1) * (1.7 + r() * 0.7), d = DEMI * (0.38 + r() * 0.28);
+      this.montagnes.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, r: 58 + r() * 22, h: 17 + r() * 9 });
+    }
     const ad = a0 + Math.PI + (r() - 0.5) * 0.8;
     this.zoneDesert = { x: Math.cos(ad) * DEMI * 0.47, z: Math.sin(ad) * DEMI * 0.47, r: DEMI * 0.36 };
     this.zoneNeige = { x: this.montagne.x * 1.08, z: this.montagne.z * 1.08, r: DEMI * 0.34 };
     for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
       const x = -DEMI + ix * PAS, z = -DEMI + iz * PAS;
-      const d = Math.hypot(x, z) / DEMI + (b3(x / 70 + 40, z / 70 + 40) - 0.5) * 0.3;
-      const t = borner((0.93 - d) / 0.28, 0, 1);
+      // côte : découpée à l'échelle de l'île ; plage de la même largeur qu'avant (≈ 73 m)
+      const d = Math.hypot(x, z) / DEMI + (b3(x / (70 * ECHELLE) + 40, z / (70 * ECHELLE) + 40) - 0.5) * 0.3;
+      const t = borner((0.93 - d) / (0.28 / ECHELLE), 0, 1);
       const masque = t * t * (3 - 2 * t);
-      let h = 2 + b1(x / 95, z / 95) * 13 + b2(x / 24, z / 24) * 2.5;
-      const dm = Math.hypot(x - this.montagne.x, z - this.montagne.z);
-      h += Math.pow(Math.max(0, 1 - dm / 72), 2) * 30;
+      let h = 2 + b1(x / 95, z / 95) * 13 + b2(x / 24, z / 24) * 2.5 + b5(x / 330, z / 330) * 6; // + grands plateaux
+      for (const mt of this.montagnes) {
+        const dm = Math.hypot(x - mt.x, z - mt.z);
+        if (dm < mt.r) h += Math.pow(1 - dm / mt.r, 2) * mt.h;
+      }
       const fd = this.facteur(this.zoneDesert, x, z, 40);
       if (fd > 0) h = h * (1 - fd) + (2.8 + b4(x / 28, z / 28) * 4.5 + b2(x / 9, z / 9) * 0.5) * fd;
       this.H[iz * N + ix] = h * masque - 1.8 * (1 - masque);
@@ -355,34 +423,46 @@ export class Monde {
     }
   }
 
+  // Rivières (une par grande montagne : ECHELLE rivières), qui descendent jusqu'à la mer
   creuserRiviere() {
     const r = this.rng, bw = creerBruit(r);
-    const a = Math.atan2(this.montagne.z, this.montagne.x), sens = r() < 0.5 ? 1 : -1;
-    const cible = { x: Math.cos(a + sens * 1.35) * DEMI * 1.2, z: Math.sin(a + sens * 1.35) * DEMI * 1.2 };
-    let x = this.montagne.x * 0.72, z = this.montagne.z * 0.72;
-    const pts = [[x, z]];
-    for (let k = 0; k < 160; k++) {
-      let dx = cible.x - x, dz = cible.z - z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-      const w = (bw(k * 0.12, 3.3) - 0.5) * 1.8;
-      const nx = dx - dz * w, nz = dz + dx * w, n = Math.hypot(nx, nz);
-      x += nx / n * 6; z += nz / n * 6;
-      pts.push([x, z]);
-      if (Math.hypot(x, z) > DEMI * 0.99) break;
+    for (let n = 0; n < ECHELLE; n++) {
+      const src = this.montagnes[n] || this.montagne;
+      const a = Math.atan2(src.z, src.x), sens = r() < 0.5 ? 1 : -1;
+      const cible = { x: Math.cos(a + sens * 1.35) * DEMI * 1.2, z: Math.sin(a + sens * 1.35) * DEMI * 1.2 };
+      let x = src.x * 0.72, z = src.z * 0.72;
+      const pts = [[x, z]];
+      for (let k = 0; k < 160 * ECHELLE; k++) {
+        let dx = cible.x - x, dz = cible.z - z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+        const w = (bw(k * 0.12 + n * 50, 3.3) - 0.5) * 1.8;
+        const nx = dx - dz * w, nz = dz + dx * w, nn = Math.hypot(nx, nz);
+        x += nx / nn * 6; z += nz / nn * 6;
+        pts.push([x, z]);
+        if (Math.hypot(x, z) > DEMI * 0.99) break;
+      }
+      this.rivieres.push(pts);
     }
-    this.riviere = pts;
-    for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
-      const k = iz * N + ix;
-      if (this.H[k] < -1.4) continue;
-      const d = this.distanceRiviere(-DEMI + ix * PAS, -DEMI + iz * PAS, 18);
-      if (d >= 17) continue;
-      const w = 1 - lisse(4.5, 17, d);
+    this.riviere = this.rivieres[0];
+    // distance à la rivière la plus proche, calculée segment par segment (seulement autour de chaque segment)
+    const D = new Float32Array(N * N).fill(1e9);
+    for (const P of this.rivieres) for (let i = 0; i < P.length - 1; i++) {
+      const [ax, az] = P[i], [bx, bz] = P[i + 1];
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - 17 + DEMI) / PAS)), i1 = Math.min(N - 1, Math.ceil((Math.max(ax, bx) + 17 + DEMI) / PAS));
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - 17 + DEMI) / PAS)), j1 = Math.min(N - 1, Math.ceil((Math.max(az, bz) + 17 + DEMI) / PAS));
+      for (let iz = j0; iz <= j1; iz++) for (let ix = i0; ix <= i1; ix++) {
+        const d = distSegment(-DEMI + ix * PAS, -DEMI + iz * PAS, ax, az, bx, bz), k = iz * N + ix;
+        if (d < D[k]) D[k] = d;
+      }
+    }
+    for (let k = 0; k < N * N; k++) {
+      if (this.H[k] < -1.4 || D[k] >= 17) continue;
+      const w = 1 - lisse(4.5, 17, D[k]);
       this.H[k] += (-1.4 - this.H[k]) * w;
     }
   }
   distanceRiviere(x, z, limite = Infinity) {
     let best = Infinity;
-    const P = this.riviere;
-    for (let i = 0; i < P.length - 1; i++) {
+    for (const P of this.rivieres) for (let i = 0; i < P.length - 1; i++) {
       const [ax, az] = P[i], [bx, bz] = P[i + 1];
       if (Math.min(ax, bx) - limite > x || Math.max(ax, bx) + limite < x || Math.min(az, bz) - limite > z || Math.max(az, bz) + limite < z) continue;
       const d = distSegment(x, z, ax, az, bx, bz);
@@ -390,24 +470,31 @@ export class Monde {
     }
     return best;
   }
+  // près d'un lac (rayon + marge) ?
+  presDunLac(x, z, marge) { return this.lacs.some(l => Math.hypot(x - l.x, z - l.z) < l.r + marge); }
+  presDuneMontagne(x, z, marge = 0) { return this.montagnes.some(mt => Math.hypot(x - mt.x, z - mt.z) < mt.r * 0.7 + marge); }
 
+  // Lacs (1 + ECHELLE), chacun avec une petite île et un coffre au milieu
   creuserLac() {
     const r = this.rng;
-    for (let essai = 0; essai < 300; essai++) {
-      const a = r() * Math.PI * 2, d = DEMI * (0.2 + r() * 0.45);
+    for (let essai = 0; essai < 300 * (1 + ECHELLE) && this.lacs.length < 1 + ECHELLE; essai++) {
+      const a = r() * Math.PI * 2, d = DEMI * (0.2 + r() * 0.5);
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (this.biome(x, z) !== 'prairie' || this.hauteurTerrain(x, z) < 3) continue;
-      if (this.distanceRiviere(x, z) < 50 || Math.hypot(x - this.montagne.x, z - this.montagne.z) < 90) continue;
-      this.lac = { x, z, r: 21 };
-      this.creuser(x, z, 21, -1.8, 12);
-      // petite île au milieu, avec un coffre
-      for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
+      if (this.distanceRiviere(x, z) < 50 || this.presDuneMontagne(x, z, 40) || this.presDunLac(x, z, 120)) continue;
+      const R = this.lacs.length ? 16 + r() * 10 : 21;
+      const lac = { x, z, r: R };
+      this.lacs.push(lac);
+      if (!this.lac) this.lac = lac;
+      this.creuser(x, z, R, -1.8, 12);
+      const i0 = Math.max(0, Math.floor((x - 8 + DEMI) / PAS)), i1 = Math.min(N - 1, Math.ceil((x + 8 + DEMI) / PAS));
+      const j0 = Math.max(0, Math.floor((z - 8 + DEMI) / PAS)), j1 = Math.min(N - 1, Math.ceil((z + 8 + DEMI) / PAS));
+      for (let iz = j0; iz <= j1; iz++) for (let ix = i0; ix <= i1; ix++) {
         const px = -DEMI + ix * PAS, pz = -DEMI + iz * PAS, dd = Math.hypot(px - x, pz - z);
         if (dd < 7) { const k = iz * N + ix; this.H[k] += (1.7 - this.H[k]) * (1 - lisse(3.5, 7, dd)); }
       }
       this.coffres.push({ id: this.coffres.length, x, y: this.hauteurTerrain(x, z), z, rot: 0, ouvert: false });
       this.palmiersForces.push([x + 2.2, z + 1.2]);
-      return;
     }
   }
 
@@ -478,8 +565,8 @@ export class Monde {
         } else if (h < 2.5 || h > 22) continue;
         if (!T.biomes.includes(this.biome(x, z))) continue;
         if (this.distanceRiviere(x, z) < T.rayon + 10) continue;
-        if (this.lac && Math.hypot(x - this.lac.x, z - this.lac.z) < T.rayon + this.lac.r + 12) continue;
-        if (Math.hypot(x - this.montagne.x, z - this.montagne.z) < 50) continue;
+        if (this.presDunLac(x, z, T.rayon + 12)) continue;
+        if (this.presDuneMontagne(x, z, 0)) continue;
         if (this.lieux.some(l => Math.hypot(l.x - x, l.z - z) < l.rayon + T.rayon + 24)) continue;
         if (!T.cote && essai < 450) {
           let ok = true;
@@ -498,7 +585,7 @@ export class Monde {
       this.lieuCourant = null;
     }
     // Quelques maisons isolées
-    for (let k = 0, essai = 0; k < 10 && essai < 400; essai++) {
+    for (let k = 0, essai = 0; k < 8 * SURFACE && essai < 400 * SURFACE; essai++) {
       const a = r() * Math.PI * 2, d = DEMI * (0.1 + r() * 0.75);
       const x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d);
       if (this.dansLieu(x, z, 25) || this.distanceRiviere(x, z) < 22) continue;
@@ -592,9 +679,8 @@ export class Monde {
         this.routes.push([L[i].x, L[i].z, L[j].x, L[j].z]);
       }
     }
-    // Ponts là où les routes croisent la rivière
-    const P = this.riviere;
-    for (const [ax, az, bx, bz] of this.routes) {
+    // Ponts là où les routes croisent une rivière
+    for (const P of this.rivieres) for (const [ax, az, bx, bz] of this.routes) {
       for (let i = 0; i < P.length - 1; i++) {
         const [cx, cz] = P[i], [dx, dz] = P[i + 1];
         const den = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx);
@@ -869,9 +955,23 @@ export class Monde {
 
   // ---------- Arbres et rochers ----------
   libreDeMaison(x, z, marge) {
-    for (const m of this.maisons) if (x > m.x0 - marge && x < m.x1 + marge && z > m.z0 - marge && z < m.z1 + marge) return false;
-    // les coins réservés aux secrets et aux décors de la nature (trappes, salles, tours, ruines, campements)
-    for (const q of this.reserves) if (x > q.x0 - marge && x < q.x1 + marge && z > q.z0 - marge && z < q.z1 + marge) return false;
+    // maisons + coins réservés aux secrets et aux décors de la nature (trappes, salles, tours, ruines, campements),
+    // rangés dans une grille de 32 m (ils ne font que s'ajouter) : même réponse qu'en les testant tous, bien plus vite
+    const G = this._grilleLibre || (this._grilleLibre = { cases: new Map(), nm: 0, nr: 0 });
+    const ranger = q => {
+      for (let cx = Math.floor(q.x0 / 32); cx <= Math.floor(q.x1 / 32); cx++) for (let cz = Math.floor(q.z0 / 32); cz <= Math.floor(q.z1 / 32); cz++) {
+        const cle = cx * 4096 + cz;
+        let l = G.cases.get(cle);
+        if (!l) G.cases.set(cle, l = []);
+        l.push(q);
+      }
+    };
+    while (G.nm < this.maisons.length) ranger(this.maisons[G.nm++]);
+    while (G.nr < this.reserves.length) ranger(this.reserves[G.nr++]);
+    for (let cx = Math.floor((x - marge) / 32); cx <= Math.floor((x + marge) / 32); cx++) for (let cz = Math.floor((z - marge) / 32); cz <= Math.floor((z + marge) / 32); cz++) {
+      const l = G.cases.get(cx * 4096 + cz);
+      if (l) for (const q of l) if (x > q.x0 - marge && x < q.x1 + marge && z > q.z0 - marge && z < q.z1 + marge) return false;
+    }
     return true;
   }
 
@@ -933,7 +1033,7 @@ export class Monde {
       this.arbres.push(a);
     };
     for (const [x, z] of this.palmiersForces) if (this.libreDeMaison(x, z, 1.5)) ajouterArbre(x, z, 'palmier', 0.9 + r() * 0.3);
-    for (let essai = 0; essai < 3000 && this.arbres.length < 640; essai++) {
+    for (let essai = 0; essai < 3000 * SURFACE && this.arbres.length < 560 * SURFACE; essai++) {
       const x = (r() * 2 - 1) * DEMI * 0.93, z = (r() * 2 - 1) * DEMI * 0.93;
       const h = this.hauteurTerrain(x, z);
       if (h < 1.0 || h > 32) continue;
@@ -950,7 +1050,7 @@ export class Monde {
       }
       ajouterArbre(x, z, espece, 0.8 + r() * 0.6);
     }
-    for (let essai = 0; essai < 600 && this.rochers.length < 150; essai++) {
+    for (let essai = 0; essai < 600 * SURFACE && this.rochers.length < 135 * SURFACE; essai++) {
       const x = (r() * 2 - 1) * DEMI * 0.95, z = (r() * 2 - 1) * DEMI * 0.95;
       const h = this.hauteurTerrain(x, z);
       if (h < -0.5) continue;
@@ -962,8 +1062,8 @@ export class Monde {
       this.ajouterBoite(ro.boite);
       this.rochers.push(ro);
     }
-    // 76 et plus 70 : les 6 coffres des salles secrètes ne remplacent pas des coffres de la nature
-    for (let essai = 0; essai < 500 && this.coffres.length < 76; essai++) {
+    // les coffres des salles secrètes ne remplacent pas des coffres de la nature
+    for (let essai = 0; essai < 500 * SURFACE && this.coffres.length < 66 * SURFACE; essai++) {
       const x = (r() * 2 - 1) * DEMI * 0.85, z = (r() * 2 - 1) * DEMI * 0.85;
       const h = this.hauteurTerrain(x, z);
       if (h < 1.5 || !this.libreDeMaison(x, z, 3) || this.dansLieu(x, z, 2)) continue;
@@ -1007,7 +1107,7 @@ export class Monde {
         this.trampolines.push({ id: this.trampolines.length, x, y: h, z, anim: 0 }); pose++;
       }
     }
-    for (let k = 0; k < 200 && this.trampolines.length < 26; k++) {
+    for (let k = 0; k < 200 * SURFACE && this.trampolines.length < 22 * SURFACE; k++) {
       const x = (r() * 2 - 1) * DEMI * 0.85, z = (r() * 2 - 1) * DEMI * 0.85;
       const h = this.hauteurTerrain(x, z);
       if (h < 1.5 || h > 30 || !this.libreDeMaison(x, z, 3) || !this.zoneLibre(x, z, 1.6) || !loinDe(this.trampolines, x, z, 35)) continue;
@@ -1021,7 +1121,7 @@ export class Monde {
       for (let k = 0; k < 2; k++) this.pointsButin.push({ x: m.x0 + 1.5 + r() * (m.w - 3), z: m.z0 + 1.5 + r() * (m.d - 3), y: m.h0 + 0.1 });
       if (m.etage) this.pointsButin.push({ x: m.x0 + 1.5 + r() * (m.w - 6), z: m.z0 + 1.5 + r() * (m.d - 3), y: m.h0 + m.haut + 0.1 });
     }
-    for (let k = 0, essai = 0; k < 70 && essai < 500; essai++) {
+    for (let k = 0, essai = 0; k < 62 * SURFACE && essai < 500 * SURFACE; essai++) {
       const x = (r() * 2 - 1) * DEMI * 0.88, z = (r() * 2 - 1) * DEMI * 0.88;
       const h = this.hauteurTerrain(x, z);
       if (h < 1.5 || !this.libreDeMaison(x, z, 2)) continue;
@@ -1349,6 +1449,7 @@ export class Monde {
       if (a.t >= 1) this.animations.splice(n, 1);
     }
     if (this.matHerbe) this.matHerbe.userData.uTemps.value = this.temps;
+    if (this.uVent) this.uVent.value = this.temps;
     if (this.nuages) this.nuages.rotation.y += dt * 0.004;
     for (const c of this.coffres) {
       if (c.ouvert && c.couvercle && c.ouvreT < 1) {
@@ -1364,7 +1465,7 @@ export class Monde {
     }
     this.ecranT = (this.ecranT || 0) - dt;
     if (this.ecranT <= 0 && this.dessinerEcrans) { this.ecranT = 0.1; this.dessinerEcrans(this.temps); }
-    if (this.secousses.length && this.iTroncs) {
+    if (this.secousses.length && this.lotsTroncs) {
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
       for (let n = this.secousses.length - 1; n >= 0; n--) {
         const s = this.secousses[n];
@@ -1375,11 +1476,12 @@ export class Monde {
           const a = this.arbres[s.id];
           if (!a || !a.vivant) { this.secousses.splice(n, 1); continue; }
           e.set(ang, a.id * 1.7, ang * 0.6); q.setFromEuler(e);
-          this.matriceTronc(a, q, m4, v, sc); this.iTroncs.setMatrixAt(a.id, m4);
+          const it = this.lotsTroncs.mesh(a.lotT), im = this.lotsCouronnes[a.espece].mesh(a.lotC);
+          if (!it || !im) continue;
+          this.matriceTronc(a, q, m4, v, sc); it.setMatrixAt(a.lotT.i, m4);
           this.matriceCouronne(a, q, m4, v, sc);
-          const im = this.iCouronnes[a.espece];
-          im.setMatrixAt(a.iCouronne, m4);
-          this.iTroncs.instanceMatrix.needsUpdate = true;
+          im.setMatrixAt(a.lotC.i, m4);
+          it.instanceMatrix.needsUpdate = true;
           im.instanceMatrix.needsUpdate = true;
         }
         if (fin) this.secousses.splice(n, 1);
@@ -1403,29 +1505,66 @@ export class Monde {
   // ---------- Création des objets 3D du décor ----------
   creerDecor({ ombres = true, herbe = 1, vegetationFine = true } = {}) {
     const r = hasard(this.graine + 11);
-    // Terrain
+    this.distants = []; // blocs dessinés seulement près de la caméra (herbe, fleurs, buissons)
+    // Terrain (saison 2) : relief lisse ; les pentes deviennent de la roche ou de la terre ; les creux et le pied des
+    // pentes sont un peu plus sombres (ombre « cuite » dans les couleurs, gratuite en jeu) ; grandes taches de couleur.
     const pos = new Float32Array(N * N * 3), col = new Float32Array(N * N * 3);
-    const b = creerBruit(hasard(this.graine + 7));
-    const c = new THREE.Color();
+    const b = creerBruit(hasard(this.graine + 7)), bg = creerBruit(hasard(this.graine + 8));
+    const c = new THREE.Color(), T2 = new THREE.Color();
+    const H = this.H, hA = (ix, iz) => H[Math.min(N - 1, Math.max(0, iz)) * N + Math.min(N - 1, Math.max(0, ix))];
     for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
-      const k = iz * N + ix, x = -DEMI + ix * PAS, z = -DEMI + iz * PAS, h = this.H[k];
+      const k = iz * N + ix, x = -DEMI + ix * PAS, z = -DEMI + iz * PAS, h = H[k];
       pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
       this.couleurSol(x, z, h, b(x / 12, z / 12), c);
+      if (h > 1.2) {
+        const gx = (hA(ix + 1, iz) - hA(ix - 1, iz)) / (2 * PAS), gz = (hA(ix, iz + 1) - hA(ix, iz - 1)) / (2 * PAS);
+        const pente = Math.hypot(gx, gz);
+        if (pente > 0.42 && !this.dansLieu(x, z, 2)) {
+          const bio = this.biome(x, z);
+          c.lerp(T2.set(bio === 'desert' ? '#b07b4f' : bio === 'neige' ? '#9aa1aa' : pente > 0.95 ? '#8b8a86' : '#7c6a50'), lisse(0.42, 1.0, pente) * 0.85);
+        }
+        const moy = (hA(ix + 3, iz) + hA(ix - 3, iz) + hA(ix, iz + 3) + hA(ix, iz - 3)) * 0.25;
+        c.multiplyScalar(borner(1 - (moy - h) * 0.05, 0.8, 1.04) * (0.94 + bg(x / 70, z / 70) * 0.12));
+      }
       col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
     }
-    const idx = [];
+    this.colSol = col; // resservi par dessinerCarte (bien plus rapide que de tout recalculer pixel par pixel)
+    const tout = new Uint32Array((N - 1) * (N - 1) * 6);
+    let ti = 0;
     for (let iz = 0; iz < N - 1; iz++) for (let ix = 0; ix < N - 1; ix++) {
       const a = iz * N + ix, bb = (iz + 1) * N + ix, cc = (iz + 1) * N + ix + 1, d = iz * N + ix + 1;
-      idx.push(a, bb, d, bb, cc, d);
+      tout[ti++] = a; tout[ti++] = bb; tout[ti++] = d; tout[ti++] = bb; tout[ti++] = cc; tout[ti++] = d;
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setIndex(idx);
+    const aPos = new THREE.BufferAttribute(pos, 3), aCol = new THREE.BufferAttribute(col, 3);
+    g.setAttribute('position', aPos); g.setAttribute('color', aCol);
+    g.setIndex(new THREE.BufferAttribute(tout, 1));
     g.computeVertexNormals();
-    const terrain = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-    terrain.receiveShadow = true;
-    this.groupe.add(terrain);
+    const aNor = g.getAttribute('normal');
+    // 8 × 8 blocs qui partagent les mêmes sommets : three.js ne dessine que ceux qui sont dans la vue
+    const matSol = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.matSol = matSol;
+    const NBT = 8, Q = Math.ceil((N - 1) / NBT);
+    for (let bz = 0; bz < NBT; bz++) for (let bx = 0; bx < NBT; bx++) {
+      const x0 = bx * Q, x1 = Math.min(N - 1, x0 + Q), z0 = bz * Q, z1 = Math.min(N - 1, z0 + Q);
+      if (x1 <= x0 || z1 <= z0) continue;
+      const idb = new Uint32Array((x1 - x0) * (z1 - z0) * 6);
+      let j = 0, hmin = Infinity, hmax = -Infinity;
+      for (let iz = z0; iz < z1; iz++) for (let ix = x0; ix < x1; ix++) {
+        const a = iz * N + ix, bb = (iz + 1) * N + ix, cc = (iz + 1) * N + ix + 1, d = iz * N + ix + 1;
+        idb[j++] = a; idb[j++] = bb; idb[j++] = d; idb[j++] = bb; idb[j++] = cc; idb[j++] = d;
+        const hh = H[a]; if (hh < hmin) hmin = hh; if (hh > hmax) hmax = hh;
+      }
+      const gb = new THREE.BufferGeometry();
+      gb.setAttribute('position', aPos); gb.setAttribute('color', aCol); gb.setAttribute('normal', aNor);
+      gb.setIndex(new THREE.BufferAttribute(idb, 1));
+      const cx = -DEMI + (x0 + x1) / 2 * PAS, cz = -DEMI + (z0 + z1) / 2 * PAS, demi = (x1 - x0) * PAS / 2;
+      gb.boundingBox = new THREE.Box3(new THREE.Vector3(cx - demi, hmin - 1, cz - demi), new THREE.Vector3(cx + demi, hmax + 1, cz + demi));
+      gb.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, (hmin + hmax) / 2, cz), Math.hypot(demi * Math.SQRT2, (hmax - hmin) / 2 + 1));
+      const bloc = new THREE.Mesh(gb, matSol);
+      bloc.receiveShadow = true;
+      this.groupe.add(bloc);
+    }
 
     // Bâtiments, vitres, lumières, écrans des postes de jeu
     const matMaisons = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -1478,13 +1617,34 @@ export class Monde {
     const troncV = veg('tronc');
     const geos = { sapin: veg('sapin') || pin, sapinNeige: veg('sapin_neige') || pinNeige, feuillu: veg('feuillu') || feuillu, cactus: veg('cactus') || cactus, palmier: veg('palmier') || palme };
     const aCouleurs = g => !!g.attributes.color;
-    const compte = {};
-    for (const a of this.arbres) compte[a.espece] = (compte[a.espece] || 0) + 1;
-    this.iTroncs = new THREE.InstancedMesh(troncV || tronc, new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: !!troncV && aCouleurs(troncV) }), Math.max(1, this.arbres.length));
-    this.iCouronnes = {};
+    const LOIN = 170; // au-delà, les blocs d'arbres prennent les formes simples du code
+    const simples = { sapin: pin, sapinNeige: pinNeige, feuillu, cactus, palmier: palme };
+    this.uVent = { value: 0 };
+    const vent = herbe > 0; // pas en qualité basse
+    const matArbre = (g, side = THREE.FrontSide, force = false, bouge = false) => {
+      const m = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: force || aCouleurs(g), side });
+      if (bouge && vent) {
+        m.onBeforeCompile = sh => {
+          sh.uniforms.uVent = this.uVent;
+          sh.vertexShader = 'uniform float uVent;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+            #ifdef USE_INSTANCING
+            float phA = instanceMatrix[3].x * 0.13 + instanceMatrix[3].z * 0.11;
+            float kA = max(position.y + 0.6, 0.0);
+            transformed.x += sin(uVent * 1.3 + phA) * 0.05 * kA;
+            transformed.z += cos(uVent * 1.05 + phA) * 0.04 * kA;
+            #endif`);
+        };
+        m.customProgramCacheKey = () => 'arbre-vent';
+      }
+      return m;
+    };
+    this.lotsTroncs = new Lots(troncV || tronc, matArbre(troncV || tronc), { ombres, loin: troncV ? { geo: tronc, mat: matArbre(tronc), d: LOIN } : null });
+    this.lotsCouronnes = {};
     for (const esp of Object.keys(geos)) {
-      const vc = esp === 'sapinNeige' || esp === 'palmier' || aCouleurs(geos[esp]);
-      this.iCouronnes[esp] = new THREE.InstancedMesh(geos[esp], new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: vc, side: esp === 'palmier' ? THREE.DoubleSide : THREE.FrontSide }), Math.max(1, compte[esp] || 0));
+      const side = esp === 'palmier' ? THREE.DoubleSide : THREE.FrontSide, vc = esp === 'sapinNeige' || esp === 'palmier';
+      const bouge = esp !== 'cactus';
+      const loin = geos[esp] !== simples[esp] ? { geo: simples[esp], mat: matArbre(simples[esp], side, vc, bouge), d: LOIN } : null;
+      this.lotsCouronnes[esp] = new Lots(geos[esp], matArbre(geos[esp], side, vc, bouge), { ombres, loin });
     }
     const COULEURS = {
       sapin: ['#2f7d3b', '#27703a', '#3a8a45', '#22603a', '#336f3f'], feuillu: ['#5cb34c', '#4fa043', '#6cbd52', '#79c75a', '#4a9a48'],
@@ -1493,41 +1653,31 @@ export class Monde {
     const AUTOMNE = ['#e08a2c', '#e8b53a', '#d4552c', '#c9732c'];
     const BOIS_T = ['#7a4e2a', '#6b4423', '#8a5a33'];
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    const idxEsp = {};
     for (const a of this.arbres) {
       e.set(a.espece === 'palmier' ? 0.08 : 0, a.id * 1.7, 0); q.setFromEuler(e);
       this.matriceTronc(a, q, m4, v, sc);
-      this.iTroncs.setMatrixAt(a.id, m4);
-      this.iTroncs.setColorAt(a.id, c.set(a.espece === 'palmier' ? '#a07a50' : BOIS_T[a.id % 3]));
+      a.lotT = this.lotsTroncs.ajouter(a.x, a.z, m4, c.set(a.espece === 'palmier' ? '#a07a50' : BOIS_T[a.id % 3]));
       this.matriceCouronne(a, q, m4, v, sc);
-      const im = this.iCouronnes[a.espece];
-      a.iCouronne = idxEsp[a.espece] = (idxEsp[a.espece] ?? -1) + 1;
-      im.setMatrixAt(a.iCouronne, m4);
       const l = COULEURS[a.espece];
-      im.setColorAt(a.iCouronne, c.set(a.espece === 'feuillu' && a.teinte > 0.86 ? AUTOMNE[Math.floor((a.teinte - 0.86) / 0.14 * 4)] : l[Math.floor(a.teinte * l.length) % l.length]));
+      a.lotC = this.lotsCouronnes[a.espece].ajouter(a.x, a.z, m4, c.set(a.espece === 'feuillu' && a.teinte > 0.86 ? AUTOMNE[Math.floor((a.teinte - 0.86) / 0.14 * 4)] : l[Math.floor(a.teinte * l.length) % l.length]));
     }
-    for (const im of [this.iTroncs, ...Object.values(this.iCouronnes)]) { im.castShadow = ombres; im.receiveShadow = true; this.groupe.add(im); }
-    // ancienne API (sapin/feuillu) utilisée ailleurs
-    this.iSapins = this.iCouronnes.sapin; this.iFeuillus = this.iCouronnes.feuillu;
+    this.lotsTroncs.construire(this.groupe, this.distants);
+    for (const lot of Object.values(this.lotsCouronnes)) lot.construire(this.groupe, this.distants);
 
     // Rochers
     // (3 formes modélisées qui alternent ; sinon le dodécaèdre du code. ro.forme / ro.iRocher = sa place dans this.iRochersFormes)
     const formesR = [veg('rocher_1'), veg('rocher_2'), veg('rocher_3')].filter(Boolean);
     if (!formesR.length) formesR.push(new THREE.DodecahedronGeometry(1, 0));
-    const nbR = formesR.map(() => 0);
-    for (const ro of this.rochers) { ro.forme = ro.id % formesR.length; ro.iRocher = nbR[ro.forme]++; }
-    this.iRochersFormes = formesR.map((g, k) => new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: aCouleurs(g) }), Math.max(1, nbR[k])));
-    this.iRochers = this.iRochersFormes[0];
+    for (const ro of this.rochers) ro.forme = ro.id % formesR.length;
+    this.lotsRochers = formesR.map(g => new Lots(g, new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: aCouleurs(g) }), { ombres }));
     const GRIS = { prairie: ['#9a9ea6', '#8a8f98', '#a7a29a', '#7f858e'], desert: ['#c98b5a', '#b8774a', '#d49a68'], neige: ['#cfd6de', '#b9c2cc', '#dfe5ec'] };
     for (const ro of this.rochers) {
       e.set(0.3, ro.rot, 0.2); q.setFromEuler(e);
       m4.compose(v.set(ro.x, ro.y, ro.z), q, sc.set(ro.s * 1.1, ro.s * 0.85, ro.s));
-      const im = this.iRochersFormes[ro.forme];
-      im.setMatrixAt(ro.iRocher, m4);
       const l = GRIS[ro.biome] || GRIS.prairie;
-      im.setColorAt(ro.iRocher, c.set(l[Math.floor(ro.teinte * l.length)]));
+      ro.lot = this.lotsRochers[ro.forme].ajouter(ro.x, ro.z, m4, c.set(l[Math.floor(ro.teinte * l.length)]));
     }
-    for (const im of this.iRochersFormes) { im.castShadow = ombres; im.receiveShadow = true; this.groupe.add(im); }
+    for (const lot of this.lotsRochers) lot.construire(this.groupe);
 
     this.creerVegetation(r, herbe, ombres, vegetationFine);
 
@@ -1659,8 +1809,8 @@ export class Monde {
     const matNuage = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#c8d8ea', emissiveIntensity: 0.35 });
     const rr = hasard(this.graine + 3);
     const gn = [];
-    for (let n = 0; n < 40; n++) {
-      const cx = (rr() - 0.5) * 900, cy = 140 + rr() * 50, cz = (rr() - 0.5) * 900;
+    for (let n = 0; n < 32 * SURFACE; n++) {
+      const cx = (rr() - 0.5) * DEMI * 3.4, cy = 215 + rr() * 60, cz = (rr() - 0.5) * DEMI * 3.4; // au-dessus du dirigeable
       const nb = 3 + Math.floor(rr() * 4);
       for (let p = 0; p < nb; p++) {
         const bx = new THREE.BoxGeometry(12 + rr() * 16, 5 + rr() * 5, 10 + rr() * 12);
@@ -1675,43 +1825,62 @@ export class Monde {
     // Îles au loin
     const loin = new THREE.MeshLambertMaterial({ color: '#6a9a6a', flatShading: true });
     for (let n = 0; n < 8; n++) {
-      const a = n / 8 * Math.PI * 2 + rr(), d = 640 + rr() * 220;
-      const ile = new THREE.Mesh(new THREE.ConeGeometry(40 + rr() * 70, 18 + rr() * 45, 7), loin);
+      const a = n / 8 * Math.PI * 2 + rr(), d = DEMI * 2.3 + rr() * 300;
+      const ile = new THREE.Mesh(new THREE.ConeGeometry(60 + rr() * 100, 25 + rr() * 60, 7), loin);
       ile.position.set(Math.cos(a) * d, -2, Math.sin(a) * d);
       ile.scale.z = 0.6 + rr() * 0.6;
       this.groupe.add(ile);
     }
+    // petits objets (coffres, champignons, fontaines) : dessinés seulement à moins de 170 à 420 m de la caméra
+    for (const co of this.coffres) if (co.mesh) this.distants.push({ mesh: co.mesh, x: co.x, z: co.z, d: co.dore ? 420 : 170 });
+    for (const t of this.trampolines || []) if (t.mesh) this.distants.push({ mesh: t.mesh, x: t.x, z: t.z, d: 220 });
+    for (const s of this.sources || []) if (s.mesh) this.distants.push({ mesh: s.mesh, x: s.x, z: s.z, d: 260 });
   }
 
-  // Écrans 2K27, drapeaux, panneaux, phares et projecteurs
+  // Écrans de la collab de la saison (le Labo de Bip, collab LinkCode), drapeaux, panneaux, phares et projecteurs
   creerAnimations() {
-    const NEON = { cyan: '#22e8ff', rose: '#ff2e88', violet: '#b026ff' };
+    const NEON = { cyan: '#5ef3ff', violet: '#7c4dff', lavande: '#b79bff', nuit: '#120a2a' };
     const toile = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
-    const logo = (g, x, y, t) => {
+    // le visage de Bip le robot (LinkCode) : écran sombre bordé de violet, yeux en pilules et sourire cyan (clin d'œil de temps en temps)
+    const bip = (g, x, y, t, temps = 0) => {
+      const l = t * 1.5, hh = t, r = t * 0.22;
+      g.fillStyle = '#1d1733'; g.strokeStyle = NEON.violet; g.lineWidth = Math.max(2, t / 10);
+      g.beginPath(); g.roundRect(x - l / 2, y - hh / 2, l, hh, r); g.fill(); g.stroke();
+      g.shadowColor = NEON.cyan; g.shadowBlur = t / 5; g.fillStyle = NEON.cyan;
+      const cligne = Math.sin(temps * 1.3) > 0.97 ? 0.15 : 1;
+      for (const s of [-1, 1]) { g.beginPath(); g.roundRect(x + s * l * 0.2 - t * 0.07, y - hh * 0.22 - t * 0.14 * cligne, t * 0.14, t * 0.28 * cligne, t * 0.07); g.fill(); }
+      g.lineWidth = Math.max(2, t / 12); g.strokeStyle = NEON.cyan; g.beginPath(); g.arc(x, y + hh * 0.05, l * 0.18, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+      g.shadowBlur = 0;
+    };
+    const titre = (g, txt, x, y, t, couleur = '#ffffff') => {
       g.font = `900 ${t}px Orbitron, 'Lilita One', system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.shadowColor = NEON.cyan; g.shadowBlur = t / 4;
-      g.strokeStyle = NEON.rose; g.lineWidth = t / 9; g.strokeText('2K27', x, y);
-      g.fillStyle = NEON.cyan; g.fillText('2K27', x, y); g.shadowBlur = 0;
+      g.shadowColor = NEON.cyan; g.shadowBlur = t / 4; g.fillStyle = couleur; g.fillText(txt, x, y); g.shadowBlur = 0;
     };
     const statiques = [];
     const dessin = {
       geant: (g, w, h, t) => {
         const d = g.createLinearGradient(0, 0, w, h);
-        d.addColorStop(0, `hsl(${(270 + Math.sin(t * 0.5) * 30)}, 70%, 12%)`); d.addColorStop(1, `hsl(${(195 + Math.cos(t * 0.4) * 25)}, 70%, 10%)`);
+        d.addColorStop(0, `hsl(${(258 + Math.sin(t * 0.5) * 14)}, 70%, 13%)`); d.addColorStop(1, `hsl(${(232 + Math.cos(t * 0.4) * 18)}, 65%, 10%)`);
         g.fillStyle = d; g.fillRect(0, 0, w, h);
-        for (let i = 0; i < 24; i++) { const bh = (0.3 + 0.7 * Math.abs(Math.sin(t * 3 + i * 0.7))) * h * 0.35; g.fillStyle = i % 2 ? NEON.violet + '88' : NEON.cyan + '66'; g.fillRect(i * (w / 24) + 2, h - bh, w / 24 - 4, bh); }
-        logo(g, w / 2, h * 0.38, 92 + Math.sin(t * 4) * 4);
-        g.font = '900 20px Orbitron, system-ui'; g.fillStyle = NEON.rose; g.textAlign = 'center'; g.fillText('FESTIVAL GAMING', w / 2, h * 0.68);
-        const msg = '★ COLLAB NATX ROYALE × 2K27 ★ BIENVENUE À L\'ARÈNE ★ ';
+        // pluie de 0 et de 1
+        g.font = '700 12px monospace'; g.textAlign = 'center';
+        for (let i = 0; i < 26; i++) for (let j = 0; j < 4; j++) {
+          const y = ((t * (30 + (i * 37) % 40) + i * 53 + j * 60) % (h + 20)) - 10;
+          g.fillStyle = j ? NEON.violet + '99' : NEON.cyan + 'aa'; g.fillText((i * 7 + j + Math.floor(t * 2)) % 2 ? '1' : '0', 10 + i * (w - 20) / 25, y);
+        }
+        bip(g, w * 0.26, h * 0.42, 70 + Math.sin(t * 4) * 3, t);
+        titre(g, 'LINKCODE', w * 0.66, h * 0.33, 40, NEON.lavande);
+        g.font = '900 16px Orbitron, system-ui'; g.fillStyle = NEON.cyan; g.textAlign = 'center'; g.fillText('APPRENDS À CODER AVEC BIP', w * 0.66, h * 0.55);
+        const msg = '★ COLLAB NATX ROYALE × LINKCODE ★ BIENVENUE AU LABO DE BIP ★ ';
         g.font = '700 16px Orbitron, system-ui'; g.fillStyle = '#ffffff'; g.textAlign = 'left';
         const dec = (t * 60) % (msg.length * 11);
         g.fillText(msg + msg, 10 - dec, h - 14);
-        g.strokeStyle = NEON.cyan; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
+        g.strokeStyle = NEON.violet; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
       },
-      cote: (g, w, h) => { g.fillStyle = '#0a0a14'; g.fillRect(0, 0, w, h); logo(g, w / 2, h * 0.42, 64); g.font = '900 15px Orbitron, system-ui'; g.fillStyle = NEON.rose; g.textAlign = 'center'; g.fillText('NATX ROYALE', w / 2, h * 0.8); g.strokeStyle = NEON.violet; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); },
-      logo: (g, w, h) => { g.fillStyle = '#0a0a14'; g.fillRect(0, 0, w, h); logo(g, w * 0.32, h / 2, 46); g.font = '900 22px Orbitron, system-ui'; g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.fillText('ARÈNE', w * 0.75, h / 2); },
-      drapeau: (g, w, h) => { const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, NEON.violet); d.addColorStop(1, '#0a0a14'); g.fillStyle = d; g.fillRect(0, 0, w, h); g.save(); g.translate(w / 2, h / 2); g.rotate(-Math.PI / 2); logo(g, 0, 0, 44); g.restore(); },
-      pub: (g, w, h) => { g.fillStyle = '#0a0a14'; g.fillRect(0, 0, w, h); logo(g, w * 0.5, h * 0.36, 70); g.font = '900 17px Orbitron, system-ui'; g.fillStyle = NEON.rose; g.textAlign = 'center'; g.fillText('COLLAB · VIENS À L\'ARÈNE !', w / 2, h * 0.78); g.strokeStyle = NEON.cyan; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6); },
+      cote: (g, w, h) => { g.fillStyle = NEON.nuit; g.fillRect(0, 0, w, h); bip(g, w / 2, h * 0.4, 52); g.font = '900 15px Orbitron, system-ui'; g.fillStyle = NEON.lavande; g.textAlign = 'center'; g.fillText('NATX × LINKCODE', w / 2, h * 0.84); g.strokeStyle = NEON.violet; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); },
+      logo: (g, w, h) => { g.fillStyle = NEON.nuit; g.fillRect(0, 0, w, h); titre(g, '</>', w * 0.18, h / 2, 34, NEON.cyan); g.font = '900 22px Orbitron, system-ui'; g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.fillText('LABO DE BIP', w * 0.62, h / 2); },
+      drapeau: (g, w, h) => { const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, NEON.violet); d.addColorStop(1, NEON.nuit); g.fillStyle = d; g.fillRect(0, 0, w, h); bip(g, w / 2, h * 0.32, 34); g.save(); g.translate(w / 2, h * 0.72); g.rotate(-Math.PI / 2); titre(g, '</>', 0, 0, 30, NEON.cyan); g.restore(); },
+      pub: (g, w, h) => { g.fillStyle = NEON.nuit; g.fillRect(0, 0, w, h); bip(g, w * 0.5, h * 0.36, 62); g.font = '900 17px Orbitron, system-ui'; g.fillStyle = NEON.lavande; g.textAlign = 'center'; g.fillText('COLLAB · VIENS AU LABO DE BIP !', w / 2, h * 0.8); g.strokeStyle = NEON.cyan; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6); },
     };
     const tailles = { geant: [512, 224], cote: [256, 144], logo: [512, 64], drapeau: [96, 200], pub: [400, 200] };
     this.texturesEcrans = [];
@@ -1766,21 +1935,18 @@ export class Monde {
       return null;
     };
     // Buissons (verts dans la prairie, secs dans le désert)
-    const nbB = 380;
+    const nbB = 340 * SURFACE;
     const buissonV = INTEGRATION.vegetation && vegetationFine ? geometrieGlb('inst_buisson') : null; // forme modélisée, sinon l'icosaèdre du code
-    const buissons = new THREE.InstancedMesh(buissonV || new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: !!(buissonV && buissonV.attributes.color) }), nbB);
-    let nb = 0;
+    const buissons = new Lots(buissonV || new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: !!(buissonV && buissonV.attributes.color) }), { ombres, distance: 430 });
     for (let i = 0; i < nbB; i++) {
       const p = place(2, 1.3, 20, ['prairie', 'desert']); if (!p) continue;
       const desert = this.biome(p[0], p[2]) === 'desert';
       const s = (desert ? 0.4 : 0.6) + r() * 0.7;
       e.set(r(), r() * 6, 0); q.setFromEuler(e);
       m4.compose(v.set(p[0], p[1] + 0.25 * s, p[2]), q, sc.set(1.2 * s, 0.85 * s, 1.1 * s));
-      buissons.setMatrixAt(nb, m4);
-      buissons.setColorAt(nb++, desert ? c.setHSL(0.09 + r() * 0.04, 0.35, 0.38) : c.setHSL(0.27 + r() * 0.06, 0.5, 0.3 + r() * 0.08));
+      buissons.ajouter(p[0], p[2], m4, desert ? c.setHSL(0.09 + r() * 0.04, 0.35, 0.38) : c.setHSL(0.27 + r() * 0.06, 0.5, 0.3 + r() * 0.08));
     }
-    buissons.count = nb; buissons.castShadow = ombres; buissons.receiveShadow = true;
-    this.groupe.add(buissons);
+    buissons.construire(this.groupe, this.distants);
     if (herbe <= 0) return;
     // Herbe qui bouge avec le vent
     const touffe = new THREE.BufferGeometry();
@@ -1806,27 +1972,23 @@ export class Monde {
         #endif`);
     };
     this.matHerbe = matHerbe;
-    const nbH = Math.floor(13000 * herbe);
-    const iHerbe = new THREE.InstancedMesh(touffe, matHerbe, nbH);
-    nb = 0;
+    const nbH = Math.floor(11000 * SURFACE * herbe);
+    const iHerbe = new Lots(touffe, matHerbe, { distance: 130 });
     for (let i = 0; i < nbH; i++) {
       const p = place(0.8, 1.2, 20); if (!p) continue;
       const s = 0.8 + r() * 0.9;
       e.set(0, r() * 6.28, 0); q.setFromEuler(e);
       m4.compose(v.set(p[0], p[1] - 0.05, p[2]), q, sc.set(s, s, s));
-      iHerbe.setMatrixAt(nb, m4);
-      iHerbe.setColorAt(nb++, c.setHSL(0.24 + r() * 0.08, 0.55, 0.42 + r() * 0.1));
+      iHerbe.ajouter(p[0], p[2], m4, c.setHSL(0.24 + r() * 0.08, 0.55, 0.42 + r() * 0.1));
     }
-    iHerbe.count = nb;
-    iHerbe.receiveShadow = true;
-    this.groupe.add(iHerbe);
-    const nbF = Math.floor(3000 * herbe);
+    iHerbe.construire(this.groupe, this.distants);
+    const nbF = Math.floor(2600 * SURFACE * herbe);
     const tige = new THREE.BoxGeometry(0.03, 0.34, 0.03).translate(0, 0.17, 0);
     const petales = new THREE.BoxGeometry(0.16, 0.08, 0.16).translate(0, 0.36, 0);
-    const iTiges = new THREE.InstancedMesh(tige, new THREE.MeshLambertMaterial({ color: '#3f8f3a' }), nbF);
-    const iPetales = new THREE.InstancedMesh(petales, new THREE.MeshLambertMaterial({ color: '#ffffff' }), nbF);
+    const iTiges = new Lots(tige, new THREE.MeshLambertMaterial({ color: '#3f8f3a' }), { distance: 110 });
+    const iPetales = new Lots(petales, new THREE.MeshLambertMaterial({ color: '#ffffff' }), { distance: 110 });
     const FLEURS = ['#ff5d73', '#ffd23f', '#ffffff', '#b552ff', '#ff8c1a', '#6ec8ff'];
-    nb = 0;
+    let nb = 0;
     for (let i = 0; i < nbF; i += 3) {
       const p = place(1, 1.4, 18); if (!p) continue;
       const col = FLEURS[Math.floor(r() * FLEURS.length)];
@@ -1835,12 +1997,15 @@ export class Monde {
         const s = 0.8 + r() * 0.6;
         e.set(0, r() * 6.28, 0); q.setFromEuler(e);
         m4.compose(v.set(x, this.hauteurTerrain(x, z) - 0.03, z), q, sc.set(s, s, s));
-        iTiges.setMatrixAt(nb, m4); iPetales.setMatrixAt(nb, m4);
-        iPetales.setColorAt(nb++, c.set(col));
+        iTiges.ajouter(x, z, m4); iPetales.ajouter(x, z, m4, c.set(col)); nb++;
       }
     }
-    iTiges.count = nb; iPetales.count = nb;
-    this.groupe.add(iTiges, iPetales);
+    iTiges.construire(this.groupe, this.distants); iPetales.construire(this.groupe, this.distants);
+  }
+
+  // Herbe, fleurs, buissons : seulement les blocs assez proches de la caméra (le reste n'est pas dessiné du tout)
+  majVisibilite(x, z) {
+    for (const d of this.distants || []) { const pres = Math.hypot(d.x - x, d.z - z) < d.d; d.mesh.visible = d.loin ? !pres : pres; }
   }
 
   cacherInstance(im, i) {
@@ -1854,7 +2019,8 @@ export class Monde {
     if (!a || !a.vivant) return;
     a.vivant = false;
     this.retirerBoite(a.boite);
-    if (this.iTroncs) {
+    const it = this.lotsTroncs && this.lotsTroncs.mesh(a.lotT), ic = this.lotsCouronnes && this.lotsCouronnes[a.espece].mesh(a.lotC);
+    if (it && ic) {
       // copie de l'arbre qui tombe avant de disparaître
       const m4 = new THREE.Matrix4(), c = new THREE.Color();
       const pivot = new THREE.Group(); pivot.position.set(a.x, a.y, a.z);
@@ -1868,13 +2034,13 @@ export class Monde {
         mesh.castShadow = true;
         pivot.add(mesh);
       };
-      copie(this.iTroncs, a.id);
-      copie(this.iCouronnes[a.espece], a.iCouronne);
+      copie(it, a.lotT.i);
+      copie(ic, a.lotC.i);
       const ang = Math.random() * Math.PI * 2;
       this.groupe.add(pivot);
       this.chutes.push({ pivot, axe: new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)), t: 0, y: a.y });
-      this.cacherInstance(this.iTroncs, a.id);
-      this.cacherInstance(this.iCouronnes[a.espece], a.iCouronne);
+      this.cacherInstance(it, a.lotT.i);
+      this.cacherInstance(ic, a.lotC.i);
     }
   }
   detruireRocher(id) {
@@ -1882,7 +2048,8 @@ export class Monde {
     if (!r || !r.vivant) return;
     r.vivant = false;
     this.retirerBoite(r.boite);
-    if (this.iRochersFormes) this.cacherInstance(this.iRochersFormes[r.forme || 0], r.iRocher ?? r.id);
+    const im = this.lotsRochers && this.lotsRochers[r.forme || 0].mesh(r.lot);
+    if (im) this.cacherInstance(im, r.lot.i);
   }
   ouvrirCoffre(id) {
     const c = this.coffres[id];
@@ -1900,6 +2067,7 @@ export class Monde {
     const img = g.createImageData(taille, taille);
     const c = new THREE.Color();
     const b = creerBruit(hasard(this.graine + 7));
+    const S = this.colSol; // couleurs du sol déjà calculées pour le terrain (creerDecor) : on les lit au plus proche
     for (let py = 0; py < taille; py++) for (let px = 0; px < taille; px++) {
       const x = -DEMI + (px + 0.5) / taille * DEMI * 2, z = -DEMI + (py + 0.5) / taille * DEMI * 2;
       const h = this.hauteurTerrain(x, z);
@@ -1908,7 +2076,8 @@ export class Monde {
         const p = Math.min(1, -h / 1.8);
         img.data[k] = 98 - p * 60; img.data[k + 1] = 214 - p * 70; img.data[k + 2] = 214 - p * 10;
       } else {
-        this.couleurSol(x, z, h, b(x / 12, z / 12), c);
+        if (S) { const j = (Math.round((z + DEMI) / PAS) * N + Math.round((x + DEMI) / PAS)) * 3; c.setRGB(S[j], S[j + 1], S[j + 2]); }
+        else this.couleurSol(x, z, h, b(x / 12, z / 12), c);
         const l = 0.85 + h / 70;
         img.data[k] = Math.min(255, c.r * 255 * l); img.data[k + 1] = Math.min(255, c.g * 255 * l); img.data[k + 2] = Math.min(255, c.b * 255 * l);
       }

@@ -1,4 +1,5 @@
 // Menus : onglets Jouer / Boutique / Casier, achats, équipement, récompenses.
+import { COLLAB_ACTIVE } from './saison.js';
 import { CATALOGUE, CATEGORIES, RARETES_COSM, COLLAB, objet, prixDe, possede, acheter, sauverProfil, boutiqueDuJour, cleObjet,
   defisDuJour, texteDefi, xpPourNiveau, lookPossedeAuHasard, nettoyerLook, RECOMPENSE_DEFI,
   COLLECTIONS_250, collectionDe, collectionsVisibles, estDeBase, desequiper, LOOK_DEFAUT, promoDe, prixNormal, enVente, estRecentJour, livraisonDuJour } from './boutique.js';
@@ -55,7 +56,11 @@ export class Menus {
     for (const b of document.querySelectorAll('.onglets button')) b.onclick = () => { this.son('clic'); this.montrerPage(b.dataset.page); };
     $('#btnVersCasier').onclick = () => this.montrerPage('casier');
     $('#btnHasard').onclick = () => this.styleHasard();
-    $('#bandeauCollab').onclick = () => { this.son('clic'); this.montrerPage('boutique'); };
+    // collab de la saison (js/saison.js) : bandeau de l'accueil et en-tête de la boutique, cachés s'il n'y a rien en boutique
+    const bc = $('#bandeauCollab'), ec = $('#enteteCollab'), [la, lx, lb] = COLLAB_ACTIVE.logo;
+    const logo = `<span class="collab-logo">${la} <i>${lx}</i> <b>${lb}</b></span>`;
+    if (bc) { bc.innerHTML = `${logo}<span>${COLLAB_ACTIVE.bandeau}</span>`; bc.classList.toggle('cache', !COLLAB.length); bc.onclick = () => { this.son('clic'); this.montrerPage('boutique'); }; }
+    if (ec) { ec.innerHTML = `${logo}<span>${COLLAB_ACTIVE.entete}</span>`; ec.classList.toggle('cache', !COLLAB.length); }
     setInterval(() => this.majCompteur(), 1000);
     this.majPieces();
     this.majPastille();
@@ -148,7 +153,7 @@ export class Menus {
 
   majStats() {
     const p = this.profil, s = p.stats;
-    const total = CATALOGUE.filter(o => !o.reserve || possede(p, o)).length, poss = CATALOGUE.filter(o => possede(p, o)).length;
+    const total = CATALOGUE.filter(o => (!o.reserve && !o.archive) || possede(p, o)).length, poss = CATALOGUE.filter(o => possede(p, o)).length;
     // niveau et XP
     const besoin = xpPourNiveau(p.niveau);
     $('#niveauProfil').innerHTML = `<div class="ligne-niveau"><span class="gros-niveau">⭐ ${p.niveau}</span><div class="barre-xp grande"><i style="width:${Math.round(p.xp / besoin * 100)}%"></i></div><small>${p.xp} / ${besoin} XP</small></div>
@@ -364,7 +369,7 @@ export class Menus {
 
   // Tout le catalogue en vente (tous les objets disponibles, filtrés, par pages de 24)
   dessinerCatalogue() {
-    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, staff: 5 };
+    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, staff: 5 };
     const liste = CATALOGUE.filter(o => !o.gratuit && (enVente(o) || possede(this.profil, o)) && this.passeFiltre(o, this.filtres))
       .sort((a, b) => (estRecentJour(b) ? 1 : 0) - (estRecentJour(a) ? 1 : 0) || (b.nouveau250 ? 1 : 0) - (a.nouveau250 ? 1 : 0) || ordre[a.rarete] - ordre[b.rarete] || a.nom.localeCompare(b.nom));
     const parPage = 24, pages = Math.max(1, Math.ceil(liste.length / parPage));
@@ -384,6 +389,7 @@ export class Menus {
     this.fileMini = [];
     const gv = $('#grilleVedettes'), gj = $('#grilleJour'), gc = $('#grilleCollab'), gl = $('#grilleLivraison');
     gv.innerHTML = ''; gj.innerHTML = ''; gc.innerHTML = ''; gl.innerHTML = '';
+    gc.classList.toggle('cache', !COLLAB.length);
     // la livraison quotidienne de 10 cosmétiques (js/livraisons_jour.js)
     const liv = livraisonDuJour();
     $('#titreLivraison').classList.toggle('cache', !liv.objets.length); gl.classList.toggle('cache', !liv.objets.length);
@@ -393,7 +399,8 @@ export class Menus {
     for (const o of b.quotidiens) { const c = this.carte(o); c.onclick = () => this.choisirBoutique(o); gj.appendChild(c); }
     this.majCompteur();
     this.dessinerCatalogue();
-    this.choisirBoutique(this.selection && [...COLLAB, ...liv.objets, ...b.vedettes, ...b.quotidiens].includes(this.selection) ? this.selection : COLLAB[1]);
+    this.choisirBoutique(this.selection && [...COLLAB, ...liv.objets, ...b.vedettes, ...b.quotidiens].includes(this.selection) ? this.selection
+      : COLLAB.find(o => !o.gratuit) || COLLAB[0] || liv.objets[0] || b.vedettes[0] || b.quotidiens[0]);
   }
 
   cadragePour(o) {
@@ -476,10 +483,10 @@ export class Menus {
     const g = $('#grilleCasier');
     g.innerHTML = '';
     this.fileMini = [];
-    const tous = CATALOGUE.filter(o => o.cat === this.categorie && (!o.reserve || possede(this.profil, o))); // Tenue Staff : visible seulement si on l'a
+    const tous = CATALOGUE.filter(o => o.cat === this.categorie && ((!o.reserve && !o.archive) || possede(this.profil, o))); // Tenue Staff, collab terminée : visibles seulement si on les a
     const f = this.filtresCasier;
     const liste = tous.filter(o => this.passeFiltre(o, { texte: f.texte, rarete: f.rarete, serie: f.serie, possede: f.mes ? 'oui' : '' }));
-    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, staff: 5 };
+    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, staff: 5 };
     liste.sort((a, b) => (possede(this.profil, b) - possede(this.profil, a)) || ordre[a.rarete] - ordre[b.rarete]);
     for (const o of liste) {
       const c = this.carte(o);

@@ -7,6 +7,7 @@ import { creerPlanZone, etatZone, creerDirigeable, posDirigeable, cibleConstruct
 import { nettoyerLook, lookAuHasard, LOOK_DEFAUT, lookAStaff, retirerStaffDuLook } from './boutique.js';
 import { URL_API, verifierStaff, niveauxEsprits } from './retours.js';
 import { VERSION_REGLES } from './regles.js';
+import { SAISON, GRAINE_ILE } from './saison.js';
 // rareté de collection de chaque esprit (aspect seulement) et référence publique (signalements) : vérifiées ici
 const RARETES_OK = new Set(['commun', 'rare', 'epique', 'legendaire']);
 function nettoyerEsp(e) {
@@ -92,6 +93,14 @@ export class Hote {
   recevoir(de, m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'bonjour') {
+      // même saison = même île : sinon les deux jeux construiraient des îles différentes (murs invisibles, coffres décalés…)
+      if (m.saison !== SAISON) {
+        if (de !== this.reseau.monId) {
+          this.reseau.envoyerA(de, m.saison === undefined ? { t: 'reglesRequises', version: VERSION_REGLES + 1 } : { t: 'versionRequise', saison: SAISON });
+          setTimeout(() => this.reseau.exclure(de), 200);
+        }
+        return;
+      }
       // règles obligatoires : un joueur qui ne les a pas acceptées (ou dont le jeu est trop vieux) n'entre pas dans le salon
       if (!(Number(m.regles) >= VERSION_REGLES)) {
         if (de !== this.reseau.monId) {
@@ -108,7 +117,7 @@ export class Hote {
         esp: nettoyerEsp(m.esp), niv: nettoyerNiv(m.niv), ref: nettoyerRef(m.ref), badge: nettoyerBadge(m.staff) });
       this.salon.get(de).depart = nettoyerDepart(m.depart, this.salon.get(de).esp);
       this.controlerStaff(de);
-      this.reseau.envoyerA(de, { t: 'bienvenue', id: de, enCours: this.enCours });
+      this.reseau.envoyerA(de, { t: 'bienvenue', id: de, enCours: this.enCours, saison: SAISON });
       this.diffuserSalon();
       return;
     }
@@ -249,7 +258,7 @@ export class Hote {
     const graine = Math.floor(Math.random() * 1e9);
     // identifiant de la partie (relié aux avis envoyés à la fin)
     this.partieId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    const monde = this.jeu.preparerMonde(graine);
+    const monde = this.jeu.preparerMonde(GRAINE_ILE); // l'île de la saison ; la graine tirée sert au butin, à la zone, au dirigeable
     this.monde = monde;
     const r = hasard(graine ^ 0x5bd1e995);
     this.r = r;
@@ -301,13 +310,14 @@ export class Hote {
     this.objectif = regles.objectif ? Math.max(3, Math.min(regles.objectif, this.joueurs.size - 1)) : 0;
     this.ravitos = new Map(); this.prochainRavito = 1;
     this.cargo = null;
-    this.planRavitos = this.options.entrainement ? [25, 90, 160] : [70, 165, 260].map(t => t * (VITESSES_ZONE[this.options.vitesseZone] || 1));
+    // (saison 2 : île 4× plus grande → 5 ravitaillements, aux moments des étapes de la zone, plus longues)
+    this.planRavitos = this.options.entrainement ? [25, 90, 160] : [110, 220, 330, 440, 550].map(t => t * (VITESSES_ZONE[this.options.vitesseZone] || 1));
     this.soinT = 0;
     this.constrPV = new Map();
     this.arbresPV = new Map(); this.rochersPV = new Map();
     this.coffresOuverts = new Set();
     // Sanctuaires des esprits élémentaires
-    const nbSanct = this.options.entrainement ? 4 : Math.max(5, Math.min(9, 4 + Math.ceil(this.joueurs.size / 8)));
+    const nbSanct = this.options.entrainement ? 4 : Math.max(9, Math.min(16, 7 + Math.ceil(this.joueurs.size / 5)));
     this.sanctuaires = placerSanctuaires(monde, r, nbSanct, this.options.entrainement ? { x: 0, z: 0 } : centreFixe)
       .map(sa => ({ ...sa, dispo: true, retour: 0 }));
     this.espritT = 0;
@@ -331,7 +341,7 @@ export class Hote {
     }
     const o = this.options;
     this.reseau.diffuser({
-      t: 'debut', graine, partieId: this.partieId, dirigeable: this.dirigeable, zone: this.zone, difficulte: o.difficulte,
+      t: 'debut', graine, ile: GRAINE_ILE, saison: SAISON, partieId: this.partieId, dirigeable: this.dirigeable, zone: this.zone, difficulte: o.difficulte,
       options: { mode: o.mode, entrainement: !!o.entrainement, matsDepart: o.entrainement ? 999 : Math.max(o.matsDepart | 0, regles.mats | 0), fete: fete, vitesseZone: o.vitesseZone, objectif: this.objectif },
       joueurs: [...this.joueurs.values()].map(j => ({ id: j.id, nom: j.nom, couleur: j.couleur, bot: j.bot, n: j.n, look: j.look, equipe: j.equipe, mannequin: !!j.mannequin, ref: j.ref || null })),
       butins: listeButins,
@@ -743,7 +753,7 @@ export class Hote {
       b.ry = angleVers(b.ry, Math.atan2(-dx, -dz), Math.min(1, dt * 3));
       if (b.ph === 'chute') {
         b.vy = Math.max(b.vy - 30 * dt, -40);
-        if (b.y - M.hauteurTerrain(b.x, b.z) < 42) b.ph = 'planeur';
+        if (b.y - M.hauteurTerrain(b.x, b.z) < 75) b.ph = 'planeur';
       } else b.vy = -7;
       M.deplacer(b, dt);
       if (b.auSol) { b.ph = 'sol'; b.vx = b.vz = 0; }

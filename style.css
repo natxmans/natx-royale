@@ -289,6 +289,9 @@ body.demarrage #menu { visibility: hidden; }
 .carte.r-collab { --rarete: #ff2e88; background: radial-gradient(circle at 50% 30%, rgba(34, 232, 255, .55), transparent 60%), linear-gradient(160deg, #ff2e88 0%, #b026ff 50%, #0a0a14 100%); border-color: #22e8ff; box-shadow: 0 8px 18px rgba(0, 0, 0, .35), 0 0 14px rgba(34, 232, 255, .35); }
 .carte.r-collab .carte-bas b { font-family: 'Orbitron', system-ui; font-weight: 900; font-size: 15px; letter-spacing: .3px; }
 .carte.r-collab .carte-cat::after { content: ' · 2K27'; color: #22e8ff; }
+.carte.r-linkcode { --rarete: #7c4dff; background: radial-gradient(circle at 50% 30%, rgba(94, 243, 255, .45), transparent 60%), linear-gradient(160deg, #7c4dff 0%, #4b1fb8 55%, #120a2a 100%); border-color: #5ef3ff; box-shadow: 0 8px 18px rgba(0, 0, 0, .35), 0 0 14px rgba(124, 77, 255, .45); }
+.carte.r-linkcode .carte-bas b { font-family: 'Orbitron', system-ui; font-weight: 900; font-size: 15px; letter-spacing: .3px; }
+.carte.r-linkcode .carte-cat::after { content: ' · LinkCode'; color: #5ef3ff; }
 .carte.r-staff { --rarete: #14e0a2; background: radial-gradient(circle at 50% 30%, rgba(20, 224, 162, .45), transparent 62%), linear-gradient(160deg, #1b2a33 0%, #11161c 70%); border-color: #14e0a2; box-shadow: 0 8px 18px rgba(0, 0, 0, .35), 0 0 14px rgba(20, 224, 162, .35); }
 .carte.r-staff .carte-cat::after { content: ' · 🛡️ Staff'; color: #14e0a2; }
 .bandeau-collab { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(92%, 440px); padding: 10px 14px; border-radius: 16px; text-align: center; font-weight: 800; font-size: 13px; color: #d9dcff; background: rgba(10, 10, 20, .82); border: 2px solid #b026ff; box-shadow: 0 0 22px rgba(176, 38, 255, .45); animation: lueur 2.4s ease-in-out infinite; }
@@ -1082,3 +1085,28 @@ button.rouge { background: linear-gradient(#ff5d7a, #d3264a); color: #fff; }
   .accord-regles { margin-bottom: 6px; font-size: 14px; }
   #plusTardRegles { margin-top: 4px; padding: 4px 10px; }
 }
+
+/* ---------- Cinématique de la saison (js/histoire.js) : au-dessus de tout, sauf « tourne ton téléphone » ---------- */
+#cinematique { position: fixed; inset: 0; z-index: 75; pointer-events: none; }
+#cinematique > button, #cinematique > .cine-titre { pointer-events: auto; }
+.cine-bande { position: absolute; left: 0; right: 0; height: 9vh; background: #000; }
+.cine-bande.haut { top: 0; }
+.cine-bande.bas { bottom: 0; }
+.cine-titre, .cine-carton { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 20px; }
+.cine-titre { background: radial-gradient(ellipse at center, rgba(8, 6, 24, .2), rgba(8, 6, 24, .78)); }
+.cine-titre small, .cine-carton small { font-family: 'Lilita One', system-ui; letter-spacing: 6px; color: #ffd23f; font-size: 18px; text-shadow: 0 2px 0 #000; }
+.cine-titre b, .cine-carton b { font-family: 'Lilita One', system-ui; font-weight: 400; font-size: clamp(50px, 11vw, 110px); color: #fff; line-height: 1; text-shadow: 0 6px 0 #000, 0 0 40px rgba(124, 77, 255, .85); }
+.cine-titre span, .cine-carton span { font-family: 'Lilita One', system-ui; font-size: clamp(22px, 4vw, 38px); color: #b79bff; text-shadow: 0 3px 0 #000; margin-bottom: 12px; }
+.cine-carton i { font-style: normal; font-family: 'Orbitron', 'Lilita One', system-ui; font-weight: 900; letter-spacing: 3px; color: #5ef3ff; text-shadow: 0 0 14px rgba(94, 243, 255, .7); }
+.cine-carton { animation: cine-carton 4.4s ease forwards; }
+@keyframes cine-carton { 0% { opacity: 0; transform: scale(1.08); } 15% { opacity: 1; transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+.cine-sous-titre { position: absolute; left: 50%; bottom: calc(9vh + 16px); transform: translateX(-50%); width: min(92vw, 820px); margin: 0; padding: 10px 18px; border-radius: 14px; background: rgba(0, 0, 0, .62); color: #fff; font-size: clamp(15px, 2.2vw, 21px); font-weight: 700; text-align: center; opacity: 0; transition: opacity .3s; }
+.cine-sous-titre.visible { opacity: 1; }
+.cine-sous-titre b { color: #ffd23f; }
+.cine-sous-titre.narrateur { font-style: italic; color: #e6e9ff; }
+#cinePasser { position: absolute; right: max(14px, env(safe-area-inset-right)); top: calc(9vh + 10px); margin: 0; background: rgba(0, 0, 0, .55); }
+.cine-fondu { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .6s; }
+.cine-fondu.noir { opacity: 1; }
+.cine-titre button.gros { width: auto; min-width: 260px; padding-left: 28px; padding-right: 28px; }
+/* pendant la cinématique : aucun message ni aucune fenêtre par-dessus (ils reviennent à la fin) */
+body.cinematique #toasts, body.cinematique .notif-cadeau, body.cinematique #fenetreCadeau, body.cinematique #fenetreAvertissement, body.cinematique #fenetreLiaison { visibility: hidden; }

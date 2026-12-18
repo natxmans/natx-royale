@@ -22,6 +22,8 @@ import { borner, codeAleatoire, arrondi, echapper, angleVers } from './outils.js
 import { creerCiel, creerMer, materiauZone, Particules, SOLEIL, COULEURS_CIEL } from './effets.js';
 import { Apercu } from './apercu.js';
 import { htmlRegles, VERSION_REGLES } from './regles.js';
+import { SAISON, COLLAB_ACTIVE, dessinerBanderole, GRAINE_ILE } from './saison.js';
+import { Histoire, histoireAJouer } from './histoire.js';
 import { ACTIONS, chargerTouches, touchesPerso, traduire, toucheDe, choisirTouche, touchesParDefaut, nomTouche, chargerDisposition } from './touches.js';
 import { Menus, toast } from './menus.js';
 import { activerIcones } from './icones.js';
@@ -110,11 +112,12 @@ Object.assign(soleil.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70
 soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.06;
 scene.add(soleil, soleil.target);
 // Lueur (bloom) sur ce qui brille, en qualité haute
-const composer = new EffectComposer(renderer);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * Math.min(devicePixelRatio, Q().ratio), innerHeight * Math.min(devicePixelRatio, Q().ratio), { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.45, 0.92);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
+composer.setSize(innerWidth, innerHeight);
 function appliquerQualite() {
   const q = Q();
   QUALITE_TENUES.hd = QUALITE_TENUES.base = reglages.qualite !== 'basse';
@@ -122,6 +125,10 @@ function appliquerQualite() {
   renderer.setSize(innerWidth, innerHeight, false);
   composer.setPixelRatio(Math.min(devicePixelRatio, q.ratio));
   composer.setSize(innerWidth, innerHeight);
+  if (soleil.shadow.mapSize.x !== q.carteOmbre) {
+    soleil.shadow.mapSize.set(q.carteOmbre, q.carteOmbre);
+    if (soleil.shadow.map) { soleil.shadow.map.dispose(); soleil.shadow.map = null; }
+  }
   if (renderer.shadowMap.enabled !== q.ombres) {
     renderer.shadowMap.enabled = q.ombres;
     scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
@@ -147,6 +154,7 @@ const dirSoleil = SOLEIL.clone();
 const CIEL_SOIR = { haut: new THREE.Color('#4a5bb0'), horizon: new THREE.Color('#ffb27a'), bas: new THREE.Color('#e7a27a') };
 const couleurSoleil = new THREE.Color('#fff0d4'), couleurSoir = new THREE.Color('#ffa060');
 const cielHorizon = COULEURS_CIEL.horizon.clone();
+const hemiJour = new THREE.Color('#dff1ff'), hemiSoir = new THREE.Color('#ffd2a8'), solJour = new THREE.Color('#6b8a4a'), solSoir = new THREE.Color('#4a4a52');
 let soirActuel = -1;
 function majJourNuit(k) {
   if (Math.abs(k - soirActuel) < 0.002) return;
@@ -161,7 +169,9 @@ function majJourNuit(k) {
   soleil.color.copy(couleurSoleil).lerp(couleurSoir, k);
   soleil.intensity = 2.6 - k * 0.9;
   hemi.intensity = 1.5 - k * 0.45;
+  hemi.color.copy(hemiJour).lerp(hemiSoir, k); hemi.groundColor.copy(solJour).lerp(solSoir, k);
   if (etat.mer) { etat.mer.material.uniforms.uSoleil.value.copy(dirSoleil); etat.mer.material.uniforms.uCiel.value.copy(cielHorizon); }
+  if (scene.fog && etat.ecran !== 'jeu') scene.fog.color.copy(cielHorizon); // (en jeu, la zone reteinte la brume)
   if (etat.monde && etat.monde.matLumieres) etat.monde.matLumieres.color.setScalar(1.7 + k * 2.4);
 }
 
@@ -311,17 +321,11 @@ let tirAppuye = false, viseeAppuye = false;
 function creerDirigeableMesh() {
   const bl = modeleGlb('dirigeable');
   if (bl) {
-    // dirigeable fait dans Blender (30 m) + banderole NATX × 2K27 tirée derrière lui
+    // dirigeable fait dans Blender (30 m) + banderole de la collab de la saison tirée derrière lui (js/saison.js)
     const g = new THREE.Group(); g.add(bl);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
     const gb = cv.getContext('2d');
-    const dessin = () => {
-      gb.fillStyle = '#0a0a14'; gb.fillRect(0, 0, 512, 128);
-      gb.strokeStyle = '#b026ff'; gb.lineWidth = 8; gb.strokeRect(4, 4, 504, 120);
-      gb.font = "900 64px Orbitron, 'Lilita One', system-ui"; gb.textAlign = 'center'; gb.textBaseline = 'middle';
-      gb.fillStyle = '#ffffff'; gb.fillText('NATX', 130, 68); gb.fillStyle = '#ff2e88'; gb.fillText('×', 256, 68);
-      gb.fillStyle = '#22e8ff'; gb.fillText('2K27', 380, 68);
-    };
+    const dessin = () => dessinerBanderole(gb);
     dessin();
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     document.fonts?.load?.('900 64px Orbitron').then(() => { dessin(); tex.needsUpdate = true; }).catch(() => {});
@@ -351,18 +355,9 @@ function creerDirigeableMesh() {
     const f = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.2, 3), lam(c)); f.rotation.x = Math.PI; f.position.set(0, -4.5 - Math.sin(i / 5 * Math.PI) * 1.2, -12 + i * 4.8); fanions.add(f);
   });
   const lumiere = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3d3d').multiplyScalar(2), toneMapped: false })); lumiere.position.set(0, -9.8, 0);
-  // Banderole de la collab sur les côtés du ballon
+  // Banderole de la collab de la saison sur les côtés du ballon (js/saison.js)
   const cvB = document.createElement('canvas'); cvB.width = 512; cvB.height = 128;
-  const dessinBanderole = () => {
-    const gb = cvB.getContext('2d');
-    gb.fillStyle = '#0a0a14'; gb.fillRect(0, 0, 512, 128);
-    gb.strokeStyle = '#b026ff'; gb.lineWidth = 8; gb.strokeRect(4, 4, 504, 120);
-    gb.font = "900 64px Orbitron, 'Lilita One', system-ui"; gb.textAlign = 'center'; gb.textBaseline = 'middle';
-    gb.fillStyle = '#ffffff'; gb.fillText('NATX', 130, 68);
-    gb.fillStyle = '#ff2e88'; gb.fillText('×', 256, 68);
-    gb.shadowColor = '#22e8ff'; gb.shadowBlur = 14; gb.strokeStyle = '#ff2e88'; gb.lineWidth = 6; gb.strokeText('2K27', 380, 68);
-    gb.fillStyle = '#22e8ff'; gb.fillText('2K27', 380, 68); gb.shadowBlur = 0;
-  };
+  const dessinBanderole = () => dessinerBanderole(cvB.getContext('2d'));
   dessinBanderole();
   const texB = new THREE.CanvasTexture(cvB); texB.colorSpace = THREE.SRGBColorSpace;
   document.fonts?.load?.('900 64px Orbitron').then(() => { dessinBanderole(); texB.needsUpdate = true; }).catch(() => {});
@@ -410,19 +405,22 @@ function viderJoueursEtButin() {
 }
 
 function preparerMonde(graine) {
-  if (etat.monde && etat.monde.graine === graine && etat.mondeNeuf) { etat.mondeNeuf = false; return etat.monde; }
+  // île encore neuve (pas encore jouée) et la même : on la garde (l'hôte la prépare, puis la reçoit dans 'debut')
+  const cle = INTEGRATION.maisons.length + '|' + reglages.qualite;
+  if (etat.monde && etat.monde.graine === graine && etat.mondeNeuf && etat.monde.cleConstr === cle) return etat.monde;
   viderJoueursEtButin();
   if (etat.monde) liberer(etat.monde.groupe);
   liberer(etat.meshZone); liberer(etat.meshDirigeable);
   Monde.decorsLegers = reglages.qualite === 'basse'; // trappes, salles, tours… : modèles 3D ou boîtes du code (mêmes collisions)
   const m = new Monde(graine);
+  m.cleConstr = cle; // ce qui a servi à la fabriquer (les maisons 3D changent les tirages : l'île doit être la même que chez l'hôte)
   // en qualité basse (téléphones), les arbres gardent leurs formes légères faites en code : 4 fois moins de triangles
   m.creerDecor({ ombres: Q().ombres, herbe: Q().herbe, vegetationFine: reglages.qualite !== 'basse' });
   etat.mer = creerMer(m);
   m.groupe.add(etat.mer);
   scene.add(m.groupe);
   etat.monde = m;
-  etat.imageCarte = m.dessinerCarte(512);
+  etat.imageCarte = m.dessinerCarte(1024); // (saison 2 : 1 m par pixel sur l'île 2× plus grande)
   etat.meshZone = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 500, 96, 1, true), materiauZone());
   etat.meshZone.renderOrder = 3;
   etat.meshZone.visible = false; scene.add(etat.meshZone);
@@ -1212,8 +1210,16 @@ function recevoir(m) {
   const moi = etat.moi;
   switch (m.t) {
     case 'bienvenue':
-      if (m.enCours) $('#infoSalon').textContent = 'Une partie est en cours : tu joueras à la prochaine !';
+      // l'hôte n'a pas la même île (ancienne page ouverte avant la mise à jour) : on ne joue pas sur deux îles différentes
+      if (m.saison !== SAISON) { etat.exclu = true; reseau.fermer(); location.href = location.pathname + '?erreur=versionHote'; break; }
+      if (m.enCours) { etat.mondeNeuf = false; $('#infoSalon').textContent = 'Une partie est en cours : tu joueras à la prochaine !'; } // (elle abîme notre île d'accueil : on en refera une neuve)
       break;
+    case 'versionRequise': { // l'hôte a une autre saison que moi
+      etat.exclu = true;
+      const code = encodeURIComponent($('#codeRejoindre').value.trim().toUpperCase().slice(0, 4));
+      location.href = location.pathname + '?erreur=' + ((+m.saison || 0) > SAISON ? 'version' : 'versionHote') + (code ? '&code=' + code : '');
+      break;
+    }
     case 'salon': majSalon(m); break;
     case 'info': annonce(m.texte, 2.5, '#9fe0ff'); break;
     case 'debut': debutPartie(m); break;
@@ -1508,7 +1514,8 @@ function recevoir(m) {
 function distCam(x, y, z) { return Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z); }
 
 function debutPartie(m) {
-  preparerMonde(m.graine);
+  preparerMonde(Number.isInteger(m.ile) ? m.ile : m.graine);
+  etat.mondeNeuf = false; // la partie va abîmer l'île (arbres coupés, coffres ouverts) : la suivante en refera une neuve
   etat.options = m.options || {};
   envoyerGainsEclats(true); // les éclats de la partie d'avant qui ne sont pas encore partis (avant de changer de partie)
   etat.partieId = typeof m.partieId === 'string' ? m.partieId : null;
@@ -2503,7 +2510,7 @@ function majMoi(dt) {
       moi.vz += (dz * 17 - moi.vz) * Math.min(1, dt * 2.5);
       moi.vy = Math.max(moi.vy - 30 * dt, sprint ? -58 : -38);
       monde.deplacer(moi, dt);
-      if (moi.y - monde.hauteurTerrain(moi.x, moi.z) < 42) { moi.ph = 'planeur'; son('saut', 0.5); }
+      if (moi.y - monde.hauteurTerrain(moi.x, moi.z) < 75) { moi.ph = 'planeur'; son('saut', 0.5); } // (75 m : on plane plus loin sur la grande île)
       if (moi.auSol) moi.ph = 'sol';
       break;
     }
@@ -3019,7 +3026,15 @@ function majCamera(dt) {
   // Le soleil suit le joueur pour les ombres
   placerSoleil(sujet.x, sujet.y, sujet.z);
 }
+const _lx = new THREE.Vector3(), _ly = new THREE.Vector3(), _lp = new THREE.Vector3();
 function placerSoleil(x, y, z) {
+  // les ombres ne « grouillent » plus quand on bouge : la cible avance par pas d'un texel, dans le repère du soleil
+  const pas = 140 / soleil.shadow.mapSize.x;
+  _lx.set(0, 1, 0).cross(dirSoleil).normalize(); _ly.copy(dirSoleil).cross(_lx).normalize();
+  _lp.set(x, y, z);
+  const a = Math.round(_lp.dot(_lx) / pas) * pas, b = Math.round(_lp.dot(_ly) / pas) * pas, c = _lp.dot(dirSoleil);
+  _lp.copy(_lx).multiplyScalar(a).addScaledVector(_ly, b).addScaledVector(dirSoleil, c);
+  x = _lp.x; y = _lp.y; z = _lp.z;
   soleil.target.position.set(x, y, z);
   soleil.position.set(x + dirSoleil.x * 160, y + dirSoleil.y * 160, z + dirSoleil.z * 160);
 }
@@ -3068,7 +3083,7 @@ function dessinerCarte(cv, centreX, centreZ, vue, grand) {
   const P = (x, z) => [(x - x0) / vue * T, (z - z0) / vue * T];
   g.fillStyle = '#2a9fd8'; g.fillRect(0, 0, T, T);
   if (etat.imageCarte) {
-    const ech = 512 / (DEMI * 2);
+    const ech = etat.imageCarte.width / (DEMI * 2);
     g.drawImage(etat.imageCarte, (x0 + DEMI) * ech, (z0 + DEMI) * ech, vue * ech, vue * ech, 0, 0, T, T);
   }
   const z = etat.zoneEtat;
@@ -4071,13 +4086,28 @@ function majTactile() {
 }
 
 // ---------- Boucle principale ----------
-let dernier = performance.now();
+let dernier = performance.now(), butinsVisT = 0;
 function boucle(maintenant) {
   requestAnimationFrame(boucle);
   const dt = Math.min(0.1, (maintenant - dernier) / 1000);
   dernier = maintenant;
   miseAJour(dt);
   ciel.position.copy(camera.position);
+  // rien au-delà de la brume (la grande île est découpée en blocs : ceux qui sont trop loin ne sont pas dessinés)
+  let loin = Math.max(450, scene.fog.far * 1.05 + 40);
+  if (etat.ecran === 'jeu' && etat.meshZone && etat.meshZone.visible) {
+    const zm = etat.meshZone;
+    loin = Math.max(loin, Math.min(1300, Math.hypot(camera.position.x - zm.position.x, camera.position.z - zm.position.z) + zm.scale.x + 20));
+  }
+  if (Math.abs(camera.far - loin) > 5) { camera.far = loin; camera.updateProjectionMatrix(); }
+  if (etat.monde && etat.monde.majVisibilite) etat.monde.majVisibilite(camera.position.x, camera.position.z);
+  // objets par terre : seulement ceux qui sont assez près (les rares se voient de plus loin, avec leur rayon de lumière)
+  butinsVisT -= dt;
+  if (butinsVisT <= 0) {
+    butinsVisT = 0.3;
+    const cx = camera.position.x, cz = camera.position.z;
+    for (const b of etat.butins.values()) b.mesh.visible = Math.hypot(b.x - cx, b.z - cz) < ((b.rarete || 0) >= 3 ? 230 : 130);
+  }
   if (etat.ecran === 'jeu' || etat.monde) {
     if (Q().bloom) composer.render(); else renderer.render(scene, camera);
   }
@@ -4165,12 +4195,16 @@ function miseAJour(dt) {
       md.userData.helice2.rotation.z += dt * 20;
       md.userData.lumiere.visible = Math.sin(etat.temps * 6) > 0;
     }
+  } else if (etat.ecran === 'cinematique' && etat.monde) {
+    // cinématique de la saison (js/histoire.js) : elle tient la caméra
+    if (etat.histoire) etat.histoire.maj(dt);
+    etat.monde.animer(dt);
   } else if (etat.monde) {
     majJourNuit(0);
-    scene.fog.far = brumeLoin(); scene.fog.near = 180 * brumeLoin() / 640;
+    scene.fog.far = 1000; scene.fog.near = 280; // (accueil : on voit la grande île, quel que soit le réglage de distance)
     etat.angleMenu += dt * 0.04;
     camera.fov = 60; camera.updateProjectionMatrix();
-    camera.position.set(Math.cos(etat.angleMenu) * 230, 85, Math.sin(etat.angleMenu) * 230);
+    camera.position.set(Math.cos(etat.angleMenu) * 330, 120, Math.sin(etat.angleMenu) * 330); // (au-dessus de la grande île)
     camera.lookAt(0, 5, 0);
     placerSoleil(0, 0, 0);
     etat.monde.animer(dt);
@@ -4304,7 +4338,7 @@ function demarrerHote() {
   appliquerMode(reglages.mode);
   lireOptionsSalon();
   reseau.surMessageClient = recevoir;
-  reseau.versHote({ t: 'bonjour', nom: reglages.pseudo, couleur: reglages.couleur, look: monLook(), esp: meilleuresRaretes(profil.collectionEsprits), niv: etat.niveauxEsprits || {}, depart: espritDepartValide(), ref: etatBoite().ref, staff: etatBoite().staff?.badge || null, regles: reglesAcceptees() ? VERSION_REGLES : 0 });
+  reseau.versHote({ t: 'bonjour', saison: SAISON, nom: reglages.pseudo, couleur: reglages.couleur, look: monLook(), esp: meilleuresRaretes(profil.collectionEsprits), niv: etat.niveauxEsprits || {}, depart: espritDepartValide(), ref: etatBoite().ref, staff: etatBoite().staff?.badge || null, regles: reglesAcceptees() ? VERSION_REGLES : 0 });
 }
 
 // ---------- Règles OBLIGATOIRES (js/regles.js) ----------
@@ -4499,6 +4533,8 @@ function initMenu() {
   // un vieux jeu refusé par un hôte à jour arrive ici avec « exclu » : si les règles ne sont pas acceptées, c'est pour ça
   if (params.get('erreur') === 'exclu') $('#erreurMenu').textContent = reglesAcceptees() ? 'L\'hôte t\'a exclu de la partie.' : '📜 Le jeu a été mis à jour : lis et accepte les règles, puis rejoins la partie.';
   if (params.get('erreur') === 'regles') $('#erreurMenu').textContent = '📜 Pour rejoindre une partie, il faut d\'abord lire et accepter les règles (la page s\'est mise à jour).';
+  if (params.get('erreur') === 'version') $('#erreurMenu').textContent = '🔄 Le jeu a été mis à jour (nouvelle saison) : la page s\'est rechargée, tu peux rejoindre la partie.';
+  if (params.get('erreur') === 'versionHote') $('#erreurMenu').textContent = '🔄 L\'hôte a une ancienne version du jeu (ancienne île) : demande-lui de recharger sa page, puis rejoins la partie.';
   if (params.get('erreur') === 'reglesHote') $('#erreurMenu').textContent = '📜 L\'hôte a une ancienne version du jeu : demande-lui de recharger sa page, puis rejoins la partie.';
 
   $('#btnSolo').onclick = () => exigerRegles(() => {
@@ -4541,7 +4577,7 @@ function initMenu() {
     reseau.surPerteHote = () => { if (!etat.exclu) location.href = location.pathname + '?erreur=hote'; };
     try {
       await reseau.rejoindre(code);
-      reseau.versHote({ t: 'bonjour', nom: reglages.pseudo, couleur: reglages.couleur, look: monLook(), esp: meilleuresRaretes(profil.collectionEsprits), niv: etat.niveauxEsprits || {}, depart: espritDepartValide(), ref: etatBoite().ref, staff: etatBoite().staff?.badge || null, regles: reglesAcceptees() ? VERSION_REGLES : 0 });
+      reseau.versHote({ t: 'bonjour', saison: SAISON, nom: reglages.pseudo, couleur: reglages.couleur, look: monLook(), esp: meilleuresRaretes(profil.collectionEsprits), niv: etat.niveauxEsprits || {}, depart: espritDepartValide(), ref: etatBoite().ref, staff: etatBoite().staff?.badge || null, regles: reglesAcceptees() ? VERSION_REGLES : 0 });
     } catch (err) {
       reseau.fermer();
       afficherEcran('menu');
@@ -4692,11 +4728,50 @@ initCompte({ profil, reglages, toast });
 chargerCosmetiques(clesLook(profil.equipe), true).then(() => { if (etat.ecran === 'menu' && menus.page === 'jouer') { menus.montrerPerso(); menus.apercu.presenter(3); } }).catch(() => {});
 // tous les autres en douce un peu plus tard (pas en qualité basse : les téléphones chargent seulement ce qui sert)
 if (reglages.qualite !== 'basse') setTimeout(() => prechargerCosmetiques().catch(() => {}), 6000);
-preparerMonde(Math.floor(Math.random() * 1e9));
+preparerMonde(GRAINE_ILE); // l'île de la saison (la même pour tous)
+// Cinématique de la saison : une seule fois par joueur (puis à la saison suivante), jamais en arrivant par un lien de partie
 requestAnimationFrame(boucle);
+if (histoireAJouer({ profil, reglages, params: new URLSearchParams(location.search) })) lancerHistoire();
+
+function lancerHistoire() {
+  if (!etat.monde || etat.histoire || etat.ecran !== 'menu') return;
+  afficherEcran('cinematique');
+  document.body.classList.add('cinematique');
+  arreterMusique();
+  try {
+  etat.histoire = new Histoire({
+    scene, camera, monde: etat.monde, mer: etat.mer, dirigeable: etat.meshDirigeable,
+    son: (n, v) => son(n, v), jouerMusique, reglerVent, majJourNuit,
+    placerSoleil: (x, y, z) => placerSoleil(x, y, z), explosion: (x, y, z, r) => explosionVisuelle(x, y, z, r),
+    angleMenu: () => etat.angleMenu, demarrerSon: () => { initSons(); pleinEcranMobile(); },
+    fin: () => finHistoire(),
+  });
+  } catch (e) {
+    console.warn('Cinématique impossible :', e);
+    etat.histoire = null;
+    if (etat.monde) etat.monde.groupe.position.y = 0;
+    if (etat.mer) etat.mer.position.y = 0;
+    $('#cinematique').classList.add('cache');
+    document.body.classList.remove('cinematique');
+    afficherEcran('menu');
+  }
+}
+function finHistoire() {
+  const h = etat.histoire;
+  etat.histoire = null;
+  if (h) h.detruire();
+  // vue : plus jamais, sauf à la saison suivante (gardé dans le profil, copié sur le serveur, et dans les réglages)
+  profil.histoireVue = SAISON; sauverProfil(profil);
+  reglages.histoireVue = SAISON; sauverReglages();
+  document.body.classList.remove('cinematique');
+  afficherEcran('menu');
+  if (bonus) setTimeout(() => toast(`🎁 Bonus du jour : +${bonus} 🪙 !`, 4000), 400);
+  if (!reglesAcceptees()) setTimeout(() => { if (etat.ecran === 'menu') ouvrirRegles(true); }, 600);
+}
 
 // Pour tester depuis la console
 window.natx = {
+  histoire: () => lancerHistoire(),
   etat, reseau, get hote() { return hote; }, touches, recevoir, preparerMonde, utiliserPouvoir, interagir, camera, scene, renderer, version: 1,
   // Avance le jeu de quelques secondes d'un coup (pour les tests)
   simuler(secondes, pas = 1 / 30) {

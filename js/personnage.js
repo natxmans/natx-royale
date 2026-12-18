@@ -293,7 +293,7 @@ function tenue(id, c, peau, hd = false, sansFiche = false) {
 // Chapeaux faits dans Blender (cosmetiques.glb) : posés sur le crâne du perso Blender
 const CHAPEAUX_COUVRANTS = new Set(['casquette', 'bonnet', 'cowboy', 'toque', 'hautdeforme', 'viking', 'tricorne', 'helice', 'sorcier', 'casquepompier']);
 // casques et capuches qui enveloppent toute la tête (rapport de la session modélisation) : cheveux cachés
-const CHAPEAUX_CACHE_CHEVEUX = new Set(['heaume', 'heaume_des_ruines', 'casque_polaire', 'casque_retro', 'capuche_nuageuse', 'capuche_sylvestre', 'capuche_lunaire']);
+const CHAPEAUX_CACHE_CHEVEUX = new Set(['casquette_code', 'heaume', 'heaume_des_ruines', 'casque_polaire', 'casque_retro', 'capuche_nuageuse', 'capuche_sylvestre', 'capuche_lunaire']);
 function chapeau(id, c, blender = false) {
   if (blender) {
     const bl = modeleGlb('chapeau_' + id);

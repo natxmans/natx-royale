@@ -67,6 +67,11 @@
    "nom": "Collab 2K27",
    "couleur": "#ff2e88",
    "prix": 1200
+  },
+  "linkcode": {
+   "nom": "Collab LinkCode",
+   "couleur": "#7c4dff",
+   "prix": 1200
   }
  },
  "objets": [
@@ -239,7 +244,7 @@
    "nom": "Tee-shirt 2K27",
    "rarete": "collab",
    "desc": "Cadeau de la collab : le tee-shirt du festival gaming 2K27.",
-   "gratuit": true
+   "gratuit": false
   },
   {
    "cle": "tenue:sweat2k27",
@@ -302,6 +307,51 @@
    "nom": "DJ 2K27",
    "rarete": "collab",
    "desc": "Mets le feu aux platines.",
+   "gratuit": false
+  },
+  {
+   "cle": "chapeau:antenne_de_bip",
+   "cat": "chapeau",
+   "id": "antenne_de_bip",
+   "nom": "Antenne de Bip",
+   "rarete": "linkcode",
+   "desc": "Cadeau de la collab : l'antenne de Bip le robot, avec sa lumière cyan.",
+   "gratuit": true
+  },
+  {
+   "cle": "chapeau:casquette_code",
+   "cat": "chapeau",
+   "id": "casquette_code",
+   "nom": "Casquette </>",
+   "rarete": "linkcode",
+   "desc": "La casquette des codeurs, avec le symbole du code.",
+   "gratuit": false
+  },
+  {
+   "cle": "dos:mini_bip",
+   "cat": "dos",
+   "id": "mini_bip",
+   "nom": "Mini-Bip",
+   "rarete": "linkcode",
+   "desc": "Bip le robot s'accroche à ton dos et te suit partout.",
+   "gratuit": false
+  },
+  {
+   "cle": "pioche:loupe_a_bugs",
+   "cat": "pioche",
+   "id": "loupe_a_bugs",
+   "nom": "Loupe à bugs",
+   "rarete": "linkcode",
+   "desc": "Pour chasser les bugs… et casser des murs.",
+   "gratuit": false
+  },
+  {
+   "cle": "deltaplane:ecran_de_bip",
+   "cat": "deltaplane",
+   "id": "ecran_de_bip",
+   "nom": "Écran de Bip",
+   "rarete": "linkcode",
+   "desc": "Descends en planant, avec le sourire de Bip.",
    "gratuit": false
   },
   {
@@ -4369,6 +4419,306 @@
    "desc": "Un piano géant qui plane, avec des touches qui s'allument de toutes les couleurs.",
    "gratuit": false,
    "jour": "2026-12-04"
+  },
+  {
+   "cle": "chapeau:casque_de_velo",
+   "cat": "chapeau",
+   "id": "casque_de_velo",
+   "nom": "Casque de Vélo",
+   "rarete": "commun",
+   "desc": "Bien attaché, plein de trous d'aération. Il ne manque que le vélo.",
+   "gratuit": false,
+   "jour": "2026-12-05"
+  },
+  {
+   "cle": "chapeau:volant_de_badminton",
+   "cat": "chapeau",
+   "id": "volant_de_badminton",
+   "nom": "Volant de Badminton",
+   "rarete": "rare",
+   "desc": "Un volant géant tombé pile sur ta tête. Point pour toi !",
+   "gratuit": false,
+   "jour": "2026-12-05"
+  },
+  {
+   "cle": "chapeau:coupe_du_champion",
+   "cat": "chapeau",
+   "id": "coupe_du_champion",
+   "nom": "Coupe du Champion",
+   "rarete": "epique",
+   "desc": "Pourquoi la ranger sur une étagère quand on peut la porter ?",
+   "gratuit": false,
+   "jour": "2026-12-05"
+  },
+  {
+   "cle": "dos:sac_de_sport",
+   "cat": "dos",
+   "id": "sac_de_sport",
+   "nom": "Sac de Sport",
+   "rarete": "commun",
+   "desc": "Avec la gourde sur le côté. Les chaussettes sales sont offertes.",
+   "gratuit": false,
+   "jour": "2026-12-05"
+  },
+  {
+   "cle": "dos:raquettes_croisees",
+   "cat": "dos",
+   "id": "raquettes_croisees",
+   "nom": "Raquettes Croisées",
+   "rarete": "rare",
+   "desc": "Deux raquettes et une balle jaune. Jeu, set et match !",
+   "gratuit": false,
+   "jour": "2026-12-05"
+  },
+  {
+   "cle": "dos:panier_de_basket",
+   "cat": "dos",
+   "id": "panier_de_basket",
+   "nom": "Panier de Basket",
+   "rarete": "epique",
+   "desc": "Un panier dans le dos, ballon déjà dedans. Trois points à chaque pas.",
+   "gratuit": false,
+   "jour": "2026-12-05"
+  },
+  {
+   "cle": "pioche:raquette_de_ping_pong",
+   "cat": "pioche",
+   "id": "raquette_de_ping_pong",
+   "nom": "Raquette de Ping-Pong",
+   "rarete": "commun",
+   "desc": "Une raquette géante, avec la balle restée collée dessus.",
+   "gratuit": false,
+   "jour": "2026-12-05"
+  },
+  {
+   "cle": "pioche:club_de_golf",
+   "cat": "pioche",
+   "id": "club_de_golf",
+   "nom": "Club de Golf",
+   "rarete": "rare",
+   "desc": "Pour récolter des matériaux avec beaucoup d'élégance.",
+   "gratuit": false,
+   "jour": "2026-12-05"
+  },
+  {
+   "cle": "deltaplane:maillot_volant",
+   "cat": "deltaplane",
+   "id": "maillot_volant",
+   "nom": "Maillot Volant",
+   "rarete": "rare",
+   "desc": "Un maillot taille XXXXL qui s'est envolé du vestiaire.",
+   "gratuit": false,
+   "jour": "2026-12-05"
+  },
+  {
+   "cle": "deltaplane:medaille_geante",
+   "cat": "deltaplane",
+   "id": "medaille_geante",
+   "nom": "Médaille Géante",
+   "rarete": "legendaire",
+   "desc": "Une médaille d'or qui brille, portée par son ruban. Première place dans le ciel !",
+   "gratuit": false,
+   "jour": "2026-12-05"
+  },
+  {
+   "cle": "chapeau:bonnet_de_douche",
+   "cat": "chapeau",
+   "id": "bonnet_de_douche",
+   "nom": "Bonnet de Douche",
+   "rarete": "commun",
+   "desc": "Rose à pois blancs. Tes cheveux restent secs, ta fierté un peu moins.",
+   "gratuit": false,
+   "jour": "2026-12-06"
+  },
+  {
+   "cle": "chapeau:canard_de_bain",
+   "cat": "chapeau",
+   "id": "canard_de_bain",
+   "nom": "Canard de Bain",
+   "rarete": "rare",
+   "desc": "Un canard jaune qui se croit sur une baignoire. Coin coin !",
+   "gratuit": false,
+   "jour": "2026-12-06"
+  },
+  {
+   "cle": "chapeau:couronne_de_mousse",
+   "cat": "chapeau",
+   "id": "couronne_de_mousse",
+   "nom": "Couronne de Mousse",
+   "rarete": "epique",
+   "desc": "Le roi du bain moussant, avec une bulle sur chaque pointe.",
+   "gratuit": false,
+   "jour": "2026-12-06"
+  },
+  {
+   "cle": "dos:flacon_de_shampoing",
+   "cat": "dos",
+   "id": "flacon_de_shampoing",
+   "nom": "Flacon de Shampoing",
+   "rarete": "commun",
+   "desc": "Format familial. Parfum pomme, il paraît.",
+   "gratuit": false,
+   "jour": "2026-12-06"
+  },
+  {
+   "cle": "dos:eponge_geante",
+   "cat": "dos",
+   "id": "eponge_geante",
+   "nom": "Éponge Géante",
+   "rarete": "rare",
+   "desc": "Un côté doux, un côté qui gratte. Elle absorbe tout, sauf les dégâts.",
+   "gratuit": false,
+   "jour": "2026-12-06"
+  },
+  {
+   "cle": "dos:mini_baignoire",
+   "cat": "dos",
+   "id": "mini_baignoire",
+   "nom": "Mini Baignoire",
+   "rarete": "epique",
+   "desc": "Une baignoire à pieds dorés pleine de mousse, avec son petit canard.",
+   "gratuit": false,
+   "jour": "2026-12-06"
+  },
+  {
+   "cle": "pioche:brosse_a_dents",
+   "cat": "pioche",
+   "id": "brosse_a_dents",
+   "nom": "Brosse à Dents Géante",
+   "rarete": "commun",
+   "desc": "Trois minutes matin et soir. Ici, c'est plutôt trois coups par coffre.",
+   "gratuit": false,
+   "jour": "2026-12-06"
+  },
+  {
+   "cle": "pioche:ventouse",
+   "cat": "pioche",
+   "id": "ventouse",
+   "nom": "Ventouse Déboucheuse",
+   "rarete": "rare",
+   "desc": "Plop ! Elle débouche les lavabos et les situations compliquées.",
+   "gratuit": false,
+   "jour": "2026-12-06"
+  },
+  {
+   "cle": "deltaplane:rideau_de_douche",
+   "cat": "deltaplane",
+   "id": "rideau_de_douche",
+   "nom": "Rideau de Douche",
+   "rarete": "rare",
+   "desc": "Avec sa tringle et ses anneaux. Personne ne te verra atterrir.",
+   "gratuit": false,
+   "jour": "2026-12-06"
+  },
+  {
+   "cle": "deltaplane:grappe_de_bulles",
+   "cat": "deltaplane",
+   "id": "grappe_de_bulles",
+   "nom": "Grappe de Bulles",
+   "rarete": "legendaire",
+   "desc": "Cinq bulles de savon géantes qui brillent. Surtout, ne pas éclater.",
+   "gratuit": false,
+   "jour": "2026-12-06"
+  },
+  {
+   "cle": "chapeau:de_a_coudre",
+   "cat": "chapeau",
+   "id": "de_a_coudre",
+   "nom": "Dé à Coudre",
+   "rarete": "commun",
+   "desc": "Un casque en métal plein de petits creux. Zéro piqûre garantie.",
+   "gratuit": false,
+   "jour": "2026-12-07"
+  },
+  {
+   "cle": "chapeau:pelote_de_laine",
+   "cat": "chapeau",
+   "id": "pelote_de_laine",
+   "nom": "Pelote de Laine",
+   "rarete": "rare",
+   "desc": "Une grosse pelote rouge et ses deux aiguilles. Attention aux chats !",
+   "gratuit": false,
+   "jour": "2026-12-07"
+  },
+  {
+   "cle": "chapeau:coussin_a_epingles",
+   "cat": "chapeau",
+   "id": "coussin_a_epingles",
+   "nom": "Coussin à Épingles",
+   "rarete": "epique",
+   "desc": "Une tomate en tissu piquée d'épingles à perles. Ça ne fait même pas mal.",
+   "gratuit": false,
+   "jour": "2026-12-07"
+  },
+  {
+   "cle": "dos:bobine_de_fil",
+   "cat": "dos",
+   "id": "bobine_de_fil",
+   "nom": "Bobine de Fil",
+   "rarete": "commun",
+   "desc": "Des kilomètres de fil bleu. De quoi recoudre toute la carte.",
+   "gratuit": false,
+   "jour": "2026-12-07"
+  },
+  {
+   "cle": "dos:bouton_geant",
+   "cat": "dos",
+   "id": "bouton_geant",
+   "nom": "Bouton Géant",
+   "rarete": "rare",
+   "desc": "Quatre trous, un fil en croix. Il manque juste la chemise géante.",
+   "gratuit": false,
+   "jour": "2026-12-07"
+  },
+  {
+   "cle": "dos:machine_a_coudre",
+   "cat": "dos",
+   "id": "machine_a_coudre",
+   "nom": "Machine à Coudre",
+   "rarete": "epique",
+   "desc": "Une belle machine à volant doré. Tac-tac-tac, elle coud en courant.",
+   "gratuit": false,
+   "jour": "2026-12-07"
+  },
+  {
+   "cle": "pioche:aiguille_geante",
+   "cat": "pioche",
+   "id": "aiguille_geante",
+   "nom": "Aiguille Géante",
+   "rarete": "commun",
+   "desc": "Enfin une aiguille qu'on retrouve dans une botte de foin.",
+   "gratuit": false,
+   "jour": "2026-12-07"
+  },
+  {
+   "cle": "pioche:fer_a_repasser",
+   "cat": "pioche",
+   "id": "fer_a_repasser",
+   "nom": "Fer à Repasser",
+   "rarete": "rare",
+   "desc": "Il aplatit les plis des chemises et ouvre les coffres. Pschitt !",
+   "gratuit": false,
+   "jour": "2026-12-07"
+  },
+  {
+   "cle": "deltaplane:patchwork_volant",
+   "cat": "deltaplane",
+   "id": "patchwork_volant",
+   "nom": "Patchwork Volant",
+   "rarete": "rare",
+   "desc": "Vingt-quatre carrés de tissu cousus ensemble. Mamie serait fière.",
+   "gratuit": false,
+   "jour": "2026-12-07"
+  },
+  {
+   "cle": "deltaplane:voile_cousue_d_or",
+   "cat": "deltaplane",
+   "id": "voile_cousue_d_or",
+   "nom": "Voile Cousue d'Or",
+   "rarete": "legendaire",
+   "desc": "Un bout de nuit brodé d'étoiles, cousu au fil d'or par une aiguille géante.",
+   "gratuit": false,
+   "jour": "2026-12-07"
   }
  ],
  "tous_250": [

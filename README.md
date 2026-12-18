@@ -13,13 +13,16 @@ Une bataille royale cartoon à jouer entre potes, directement dans le navigateur
   | 👑 Battle Royale | chacun pour soi, grande partie |
   | 👤 Solo | partie rapide contre les bots, +25 PV par élimination |
   | 👥 Duo · 🔱 Trio · 🛡️ Escouade | équipes de 2, 3 ou 4, pas de tir ami |
-  | ⚡ Éclair | une partie en 3 minutes, butin rare partout |
+  | ⚡ Éclair | une partie en 4 minutes, butin rare partout |
   | 🔁 Mêlée | on réapparaît tout de suite, le premier à 10 éliminations gagne |
   | 🔭 Tireurs d'élite | une seule arme sur l'île : le fusil de précision |
   | 🌙 Lune | gravité faible, sauts géants, tomber ne fait pas mal |
   | 🎯 Entraînement | mannequins, 3 défis, munitions à volonté |
 
-- **Une île avec ses secrets** : 9 lieux (Arène 2K27, Cité Turbo, Fort Bancal, Port Moussaillon…), des
+- **Saison 2 : Le Grand Réveil** : une cinématique raconte l'histoire de la saison à la première ouverture du jeu, et la
+  collab **NATX × LinkCode** (Bip le robot) remplace la collab 2K27 (ceux qui ont ses objets les gardent).
+- **Une île avec ses secrets**, deux fois plus large et deux fois plus longue depuis la saison 2 : 17 lieux (Labo de Bip,
+  Cité Turbo, Néo-Cité, Fort Bancal, Port Moussaillon…), 3 montagnes, 2 rivières, 3 lacs, des
   **passages secrets** (des trappes cachées dans les buissons qui mènent à l'autre bout de l'île), des **salles
   au trésor** dont certaines n'ont aucune porte, des tours de guet, des ruines et des campements.
 - **65 esprits** : de petits compagnons flottent sur des autels. Capture-en un : il te suit, te donne un bonus

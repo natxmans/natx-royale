@@ -1,11 +1,13 @@
 // Règles communes à l'hôte et aux invités : zone, dirigeable, cases de construction.
-import { CASE, DEMI } from './monde.js';
+import { CASE, DEMI, ECHELLE } from './monde.js';
 import { borner } from './outils.js';
 
 // ---------- Zone qui rétrécit ----------
 // [attente, durée du rétrécissement, rayon visé, dégâts par seconde]
 const K = DEMI / 200;
-const PLAN = [[100, 45, 150 * K, 1], [60, 35, 85 * K, 2], [50, 28, 45 * K, 4], [40, 22, 22 * K, 6], [30, 20, 8, 8], [25, 25, 0, 10]];
+// île 2× plus large (saison 2) : les premières étapes durent plus longtemps, pour que le mur n'avance pas plus vite qu'on court
+const T1 = 1 + (ECHELLE - 1) * 0.6, T2 = 1 + (ECHELLE - 1) * 0.3;
+const PLAN = [[100 * T1, 45 * T1, 150 * K, 1], [60 * T1, 35 * T1, 85 * K, 2], [50 * T2, 28 * T2, 45 * K, 4], [40, 22, 22 * K, 6], [30, 20, 8, 8], [25, 25, 0, 10]];
 
 export const VITESSES_ZONE = { lente: 1.45, normale: 1, rapide: 0.62, eclair: 0.38 };
 export function creerPlanZone(r, monde, options = {}) {
@@ -56,10 +58,11 @@ export function etatZone(etapes, t) {
 // ---------- Dirigeable qui traverse l'île ----------
 // cible = un point au-dessus duquel le dirigeable doit passer (la petite zone de la Mêlée)
 export function creerDirigeable(r, cible = null) {
-  const a = r() * Math.PI * 2, decal = (r() - 0.5) * (cible ? 40 : 120);
+  const a = r() * Math.PI * 2, decal = (r() - 0.5) * (cible ? 40 : 120 * ECHELLE);
   const px = (cible ? cible.x : 0) - Math.sin(a) * decal, pz = (cible ? cible.z : 0) + Math.cos(a) * decal;
-  const L = DEMI * 0.96;
-  return { ax: -Math.cos(a) * L + px, az: -Math.sin(a) * L + pz, bx: Math.cos(a) * L + px, bz: Math.sin(a) * L + pz, duree: 40, y: 120 };
+  const L = cible ? DEMI * 0.96 / ECHELLE : DEMI * 0.96;
+  // (saison 2 : traversée plus longue et plus haute, pour pouvoir planer plus loin ; courte en Mêlée, au-dessus de la petite zone)
+  return { ax: -Math.cos(a) * L + px, az: -Math.sin(a) * L + pz, bx: Math.cos(a) * L + px, bz: Math.sin(a) * L + pz, duree: cible ? 40 : 40 * (1 + (ECHELLE - 1) * 0.85), y: 120 + (ECHELLE - 1) * 40 };
 }
 export function posDirigeable(d, t) {
   const k = borner(t / d.duree, 0, 1);
@@ -103,7 +106,7 @@ export const COUT_CONSTR = 10;
 // ---------- Ravitaillements (caisse qui descend en parachute) ----------
 export const VITESSE_RAVITO = 6;
 // ---------- Cargaison (événement) : un cargo volant traverse l'île et largue une caisse au parachute ----------
-export const CARGO = { altitude: 72, vitesseVol: 26, demiTrajet: 420, vitesseChute: 4.5, portee: 3.4 };
+export const CARGO = { altitude: 72, vitesseVol: 26, demiTrajet: 1.6 * DEMI, vitesseChute: 4.5, portee: 3.4 };
 export function posCargaison(c, t) {
   const dx = Math.sin(c.cap), dz = Math.cos(c.cap);
   const u = (t - c.tLargage) * CARGO.vitesseVol; // distance (signée) au point de largage
@@ -132,7 +135,7 @@ export const memeEquipe = (a, b) => !!(a && b && a.equipe && a.equipe === b.equi
 // taille = joueurs par équipe (1 = chacun pour soi) ; bots = nombre proposé ; botsMax = limite du curseur
 export const MODES = {
   br: {
-    nom: 'Battle Royale', icone: '👑', taille: 1, bots: 39, botsMax: 59, zone: 'normale', court: 'Chacun pour soi, grande partie',
+    nom: 'Battle Royale', icone: '👑', taille: 1, bots: 49, botsMax: 59, zone: 'normale', court: 'Chacun pour soi, grande partie',
     regle: 'Chacun pour soi sur toute l\'île. Le dernier debout gagne.',
   },
   solo: {
@@ -153,7 +156,7 @@ export const MODES = {
   },
   // regain = PV rendus par élimination ; fete = butin rare partout ; mats = matériaux au départ
   eclair: {
-    nom: 'Éclair', icone: '⚡', taille: 1, bots: 11, botsMax: 23, zone: 'eclair', regain: 25, fete: true, mats: 100, court: 'Une partie en 3 minutes',
+    nom: 'Éclair', icone: '⚡', taille: 1, bots: 11, botsMax: 23, zone: 'eclair', regain: 25, fete: true, mats: 100, court: 'Une partie en 4 minutes',
     regle: 'Tout va très vite : la zone fonce, le butin est rare partout et chaque élimination te rend 25 PV.',
   },
   // reapparition = personne n'est sorti de la partie ; objectif = éliminations pour gagner ;

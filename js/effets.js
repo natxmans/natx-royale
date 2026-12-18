@@ -54,7 +54,7 @@ export function creerMer(monde) {
   const hauteurs = new THREE.DataTexture(D, N, N, THREE.RedFormat, THREE.HalfFloatType);
   hauteurs.magFilter = hauteurs.minFilter = THREE.LinearFilter;
   hauteurs.needsUpdate = true;
-  const geo = new THREE.PlaneGeometry(2400, 2400, 150, 150);
+  const geo = new THREE.PlaneGeometry(monde.DEMI * 6, monde.DEMI * 6, 200, 200); // (assez grande pour ne jamais voir son bord)
   geo.rotateX(-Math.PI / 2);
   const m = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
@@ -89,10 +89,12 @@ export function creerMer(monde) {
         vec3 col = mix(uPeu, uFond, smoothstep(0.0, 4.5, prof));
         col = mix(col, uLarge, smoothstep(5.0, 9.0, prof));
         vec2 q = vMonde.xz;
+        // les petites vagues s'effacent au loin (sinon elles font un damier qui scintille jusqu'à l'horizon)
+        float att = 1.0 - smoothstep(50.0, 320.0, length(cameraPosition.xz - vMonde.xz));
         vec3 n = normalize(vec3(
-          sin(q.x * 0.9 + uTemps * 2.1) * 0.08 + sin(q.y * 1.7 - uTemps * 1.5) * 0.05 + sin((q.x - q.y) * 0.35 + uTemps) * 0.06,
+          (sin(q.x * 0.9 + uTemps * 2.1) * 0.08 + sin(q.y * 1.7 - uTemps * 1.5) * 0.05) * att + sin((q.x - q.y) * 0.35 + uTemps) * 0.06 * (0.4 + 0.6 * att),
           1.0,
-          cos(q.y * 1.1 + uTemps * 1.8) * 0.08 + cos(q.x * 1.6 - uTemps * 1.2) * 0.05));
+          (cos(q.y * 1.1 + uTemps * 1.8) * 0.08 + cos(q.x * 1.6 - uTemps * 1.2) * 0.05) * att));
         vec3 vue = normalize(cameraPosition - vMonde);
         float fres = pow(1.0 - max(dot(n, vue), 0.0), 4.0);
         col = mix(col, uCiel, clamp(fres, 0.0, 0.7));

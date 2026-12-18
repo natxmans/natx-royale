@@ -2,6 +2,7 @@
 import { hasard } from './outils.js';
 import { CATALOGUE_250, COLLECTIONS_250 } from './catalogue250.js';
 import { LIVRAISONS_JOUR } from './livraisons_jour.js';
+import { COLLAB_ACTIVE } from './saison.js';
 
 export const RARETES_COSM = {
   commun:     { nom: 'Commun',     couleur: '#8fa3b8', prix: 300 },
@@ -9,6 +10,7 @@ export const RARETES_COSM = {
   epique:     { nom: 'Épique',     couleur: '#b552ff', prix: 1000 },
   legendaire: { nom: 'Légendaire', couleur: '#ffad1f', prix: 1600 },
   collab:     { nom: 'Collab 2K27', couleur: '#ff2e88', prix: 1200 },
+  linkcode:   { nom: 'Collab LinkCode', couleur: '#7c4dff', prix: 1200 },
   staff:      { nom: 'Staff', couleur: '#14e0a2', prix: 0 }, // jamais en vente : seulement pour les comptes liés au staff
 };
 
@@ -45,8 +47,8 @@ export const CATALOGUE = [
   L('statue', 'tenue', 'Statue d\'Or', 'legendaire', 'Entièrement en or, de la tête aux pieds.'),
   L('pompier', 'tenue', 'Pompier', 'rare', 'Veste rouge à bandes réfléchissantes : prêt pour l\'intervention !'),
   L('sorcier', 'tenue', 'Sorcier', 'epique', 'Une robe étoilée pleine de mystère.'),
-  // Collab 2K27 (toujours en boutique pendant l'événement)
-  L('tee2k27', 'tenue', 'Tee-shirt 2K27', 'collab', 'Cadeau de la collab : le tee-shirt du festival gaming 2K27.', true),
+  // Collab 2K27 de la saison 1 : TERMINÉE (voir COLLAB_FINIE plus bas) ; ceux qui ont ces objets les gardent
+  L('tee2k27', 'tenue', 'Tee-shirt 2K27', 'collab', 'Cadeau de la collab : le tee-shirt du festival gaming 2K27.'),
   L('sweat2k27', 'tenue', 'Sweat Néon 2K27', 'collab', 'Sweat à capuche qui brille aux couleurs du festival.'),
   L('casque2k27', 'chapeau', 'Casque Gamer 2K27', 'collab', 'Casque avec micro et néons cyan et rose.'),
   L('manette', 'dos', 'Manette Géante', 'collab', 'Une manette géante dans le dos.'),
@@ -54,6 +56,12 @@ export const CATALOGUE = [
   L('ecran2k27', 'deltaplane', 'Écran Volant 2K27', 'collab', 'Descends sur un écran géant du festival.'),
   L('neon2k27', 'trainee', 'Néons 2K27', 'collab', 'Une traînée cyan, rose et violette.'),
   L('dj', 'emote', 'DJ 2K27', 'collab', 'Mets le feu aux platines.'),
+  // Collab LinkCode (saison 2) : modèles dans modeles/collab_linkcode_v001.glb (js/saison.js) ; l'antenne est offerte à tous
+  L('antenne_de_bip', 'chapeau', 'Antenne de Bip', 'linkcode', 'Cadeau de la collab : l\'antenne de Bip le robot, avec sa lumière cyan.', true),
+  L('casquette_code', 'chapeau', 'Casquette </>', 'linkcode', 'La casquette des codeurs, avec le symbole du code.'),
+  L('mini_bip', 'dos', 'Mini-Bip', 'linkcode', 'Bip le robot s\'accroche à ton dos et te suit partout.'),
+  L('loupe_a_bugs', 'pioche', 'Loupe à bugs', 'linkcode', 'Pour chasser les bugs… et casser des murs.'),
+  L('ecran_de_bip', 'deltaplane', 'Écran de Bip', 'linkcode', 'Descends en planant, avec le sourire de Bip.'),
   // Chapeaux
   L('aucun', 'chapeau', 'Rien du tout', 'commun', 'Juste tes cheveux.', true),
   L('casquette', 'chapeau', 'Casquette', 'commun', 'La casquette de base.', true),
@@ -178,7 +186,14 @@ export function appliquerStaff(p, estStaff) {
   return 'retiree';
 }
 
-export const COLLAB = CATALOGUE.filter(o => o.rarete === 'collab');
+// Collab 2K27 terminée (saison 2) : plus en vente, plus offerte aux nouveaux joueurs, plus portée par les bots,
+// mais les joueurs qui ont ces objets les gardent et peuvent toujours les porter (visibles dans leur casier).
+const COLLAB_FINIE = new Set(['tenue:tee2k27', 'tenue:sweat2k27', 'chapeau:casque2k27', 'dos:manette', 'pioche:clavier',
+  'deltaplane:ecran2k27', 'trainee:neon2k27', 'emote:dj', 'arme:natx2k27']);
+for (const o of CATALOGUE) if (COLLAB_FINIE.has(o.cat + ':' + o.id)) o.archive = true;
+// les objets de la collab de la saison en cours (js/saison.js), montrés à part dans la boutique
+export const COLLAB = CATALOGUE.filter(o => o.rarete === COLLAB_ACTIVE.rarete && !o.archive);
+export const RARETES_COLLAB = new Set(['collab', COLLAB_ACTIVE.rarete]);
 export const objet = (cat, id) => CATALOGUE.find(o => o.cat === cat && o.id === id);
 
 // ---------- Livraisons quotidiennes (js/livraisons_jour.js, une livraison de 10 objets par jour) ----------
@@ -270,7 +285,7 @@ export function prixDe(o) {
   const p = prixNormal(o), r = promoDe(o);
   return r ? Math.max(0, Math.round(p * (100 - r.reduction) / 1000) * 10) : p;
 }
-export const enVente = o => !!o && !o.gratuit && !o.horsVente && !o.reserve;
+export const enVente = o => !!o && !o.gratuit && !o.horsVente && !o.reserve && !o.archive;
 // cosmétiques ajoutés dans l'espace admin (leur modèle est un modèle livré, voir modeles.js enregistrerAjouts)
 export function ajouterCosmetiquesAdmin(liste) {
   for (const a of Array.isArray(liste) ? liste : []) {
@@ -296,7 +311,7 @@ export function nettoyerLook(l) {
 export function lookAuHasard(r = Math.random) {
   const l = {};
   for (const c of Object.keys(LOOK_DEFAUT)) {
-    const liste = CATALOGUE.filter(o => o.cat === c && !o.reserve); // les bots ne portent jamais la Tenue Staff
+    const liste = CATALOGUE.filter(o => o.cat === c && !o.reserve && !o.archive); // les bots ne portent ni la Tenue Staff ni une collab terminée
     l[c] = liste[Math.floor(r() * liste.length)].id;
   }
   if (r() < 0.4) l.chapeau = 'aucun';
@@ -470,7 +485,7 @@ export function boutiqueDuJour(d = new Date()) {
   const graine = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate() + (cfg.melange || 0) * 7;
   const r = hasard(graine * 7919);
   const retires = new Set(cfg.retires || []);
-  const payants = CATALOGUE.filter(o => enVente(o) && o.rarete !== 'collab' && !retires.has(cleObjet(o)));
+  const payants = CATALOGUE.filter(o => enVente(o) && !RARETES_COLLAB.has(o.rarete) && !retires.has(cleObjet(o)));
   const melange = payants.map(o => [r(), o]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   const nbV = Math.min(4, Math.max(1, cfg.vedettes || 2)), nbQ = Math.min(16, Math.max(4, cfg.quotidiens || 8));
   // « à la une » choisis par l'admin d'abord, puis le hasard du jour
