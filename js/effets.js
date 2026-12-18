@@ -89,12 +89,18 @@ export function creerMer(monde) {
         vec3 col = mix(uPeu, uFond, smoothstep(0.0, 4.5, prof));
         col = mix(col, uLarge, smoothstep(5.0, 9.0, prof));
         vec2 q = vMonde.xz;
-        // les petites vagues s'effacent au loin (sinon elles font un damier qui scintille jusqu'à l'horizon)
-        float att = 1.0 - smoothstep(50.0, 320.0, length(cameraPosition.xz - vMonde.xz));
-        vec3 n = normalize(vec3(
-          (sin(q.x * 0.9 + uTemps * 2.1) * 0.08 + sin(q.y * 1.7 - uTemps * 1.5) * 0.05) * att + sin((q.x - q.y) * 0.35 + uTemps) * 0.06 * (0.4 + 0.6 * att),
-          1.0,
-          (cos(q.y * 1.1 + uTemps * 1.8) * 0.08 + cos(q.x * 1.6 - uTemps * 1.2) * 0.05) * att));
+        // petites vagues : 5 trains de vagues dans des directions irrégulières (pas de grille = pas de damier),
+        // chacun s'efface quand il devient plus fin qu'un pixel (sinon il scintille au loin)
+        vec2 dq = fwidth(q); float px = max(dq.x, dq.y);
+        vec2 w = q + vec2(sin(q.y * 0.045 + uTemps * 0.3), cos(q.x * 0.05 - uTemps * 0.25)) * 3.0;
+        vec2 g = vec2(0.0);
+        #define VAGUE(ang, k, a, v) { vec2 d = vec2(cos(ang), sin(ang)); g += d * (cos(dot(w, d) * (k) + uTemps * (v)) * (a) * (k) * (1.0 - smoothstep(0.3, 0.9, (k) * px))); }
+        VAGUE(0.35, 0.23, 0.15, 0.9)
+        VAGUE(1.95, 0.41, 0.08, 1.3)
+        VAGUE(2.80, 0.67, 0.045, 1.7)
+        VAGUE(4.10, 1.13, 0.022, 2.2)
+        VAGUE(5.30, 1.87, 0.012, 2.9)
+        vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
         vec3 vue = normalize(cameraPosition - vMonde);
         float fres = pow(1.0 - max(dot(n, vue), 0.0), 4.0);
         col = mix(col, uCiel, clamp(fres, 0.0, 0.7));
