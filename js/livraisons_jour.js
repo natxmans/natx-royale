@@ -1021,5 +1021,90 @@ export const LIVRAISONS_JOUR = [
     "fichier": "jour/2026-12-07_deltaplane.glb"
    }
   ]
+ },
+ {
+  "date": "2026-12-19",
+  "objets": [
+   {
+    "cat": "chapeau",
+    "id": "pion_coiffe",
+    "nom": "Pion Coiffé",
+    "rarete": "commun",
+    "desc": "Un gros pion rouge sur la tête. À toi de jouer !",
+    "fichier": "jour/2026-12-19_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "de_porte_bonheur",
+    "nom": "Dé Porte-Bonheur",
+    "rarete": "rare",
+    "desc": "Un dé géant posé sur son coussin. Il fait toujours un bon score.",
+    "fichier": "jour/2026-12-19_chapeau.glb"
+   },
+   {
+    "cat": "chapeau",
+    "id": "tour_d_echecs",
+    "nom": "Tour d'Échecs",
+    "rarete": "epique",
+    "desc": "Une tour en ivoire avec ses créneaux et son petit drapeau. Échec et mat !",
+    "fichier": "jour/2026-12-19_chapeau.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "domino_geant",
+    "nom": "Domino Géant",
+    "rarete": "commun",
+    "desc": "Un domino six-trois sur le dos. Ne tombe pas, sinon tout le monde tombe.",
+    "fichier": "jour/2026-12-19_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "boite_de_jeux",
+    "nom": "Boîte de Jeux",
+    "rarete": "rare",
+    "desc": "La boîte du dimanche après-midi, avec les pions et le dé qui dépassent.",
+    "fichier": "jour/2026-12-19_dos.glb"
+   },
+   {
+    "cat": "dos",
+    "id": "sablier_de_partie",
+    "nom": "Sablier de Partie",
+    "rarete": "epique",
+    "desc": "Le sable coule... Dépêche-toi, c'est bientôt la fin du tour !",
+    "fichier": "jour/2026-12-19_dos.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "marteau_domino",
+    "nom": "Marteau Domino",
+    "rarete": "commun",
+    "desc": "Un domino planté au bout d'un manche. Ça tape double.",
+    "fichier": "jour/2026-12-19_pioche.glb"
+   },
+   {
+    "cat": "pioche",
+    "id": "sceptre_du_roi",
+    "nom": "Sceptre du Roi",
+    "rarete": "rare",
+    "desc": "Le roi des échecs au bout d'un bâton. Il avance d'une case à la fois.",
+    "fichier": "jour/2026-12-19_pioche.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "damier_volant",
+    "nom": "Damier Volant",
+    "rarete": "rare",
+    "desc": "Un plateau de dames qui plane, avec ses pions encore dessus.",
+    "fichier": "jour/2026-12-19_deltaplane.glb"
+   },
+   {
+    "cat": "deltaplane",
+    "id": "eventail_de_cartes",
+    "nom": "Éventail de Cartes",
+    "rarete": "legendaire",
+    "desc": "Cinq cartes géantes en éventail aux symboles qui brillent. Belle main !",
+    "fichier": "jour/2026-12-19_deltaplane.glb"
+   }
+  ]
  }
 ];
