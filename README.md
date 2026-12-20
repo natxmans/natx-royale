@@ -21,6 +21,9 @@ Une bataille royale cartoon à jouer entre potes, directement dans le navigateur
 
 - **Saison 2 : Le Grand Réveil** : une cinématique raconte l'histoire de la saison à la première ouverture du jeu, et la
   collab **NATX × LinkCode** (Bip le robot) remplace la collab 2K27 (ceux qui ont ses objets les gardent).
+- **Nouveaux sons et vraies musiques** (20 décembre) : tous les bruitages refaits, et des musiques pour l'accueil, le
+  dirigeable et la cinématique. Dans la cinématique, on voit maintenant chaque personnage quand il parle (gros plans,
+  portrait à côté du sous-titre, Bip le robot en 3D). Une grosse mise à jour arrive ensuite !
 - **Une île avec ses secrets**, deux fois plus large et deux fois plus longue depuis la saison 2 : 17 lieux (Labo de Bip,
   Cité Turbo, Néo-Cité, Fort Bancal, Port Moussaillon…), 3 montagnes, 2 rivières, 3 lacs, des
   **passages secrets** (des trappes cachées dans les buissons qui mènent à l'autre bout de l'île), des **salles
@@ -81,10 +84,11 @@ admin aussi.
   sous la même licence CC BY-NC-SA (pas d'usage commercial).
 - **Maison « cottage »** (`modeles/house_cottage_v001.glb`, pas encore utilisée dans le jeu) : d'après
   « Free GameReady Cottage » de **Gerhald3D** (TurboSquid) ; l'auteur autorise tout usage sauf la revente.
-- **Bruitages** (`sons/`) : 48 sons de [Pixabay](https://pixabay.com/sound-effects/), sous la
-  [licence de contenu Pixabay](https://pixabay.com/service/license-summary/). La liste des sons et de leurs auteurs est dans
-  [`sons/CREDITS.md`](sons/CREDITS.md). Ils ne doivent pas être réutilisés seuls, hors du jeu.
+- **Bruitages et musiques** (`sons/`, `sons/musique/`) : de [Pixabay](https://pixabay.com/) ([bruitages](https://pixabay.com/sound-effects/),
+  [musiques](https://pixabay.com/music/)), sous la [licence de contenu Pixabay](https://pixabay.com/service/license-summary/).
+  La liste des sons, des musiques et de leurs auteurs est dans [`sons/CREDITS.md`](sons/CREDITS.md). Ils ne doivent pas être
+  réutilisés seuls, hors du jeu.
 - [three.js](https://threejs.org/) et [PeerJS](https://peerjs.com/) : licence MIT.
-- Tout le reste (code, personnages, esprits, décors, objets, cosmétiques, musiques) : créé pour NATX ROYALE.
+- Tout le reste (code, personnages, esprits, décors, objets, cosmétiques) : créé pour NATX ROYALE.
 
 NATX ROYALE est un jeu gratuit, sans publicité ni achat.

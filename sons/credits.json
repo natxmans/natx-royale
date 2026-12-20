@@ -1,181 +1,238 @@
 {
- "_aide": "Bruitages du jeu, téléchargés sur pixabay.com (Pixabay Content License). cle = nom du fichier dans sons/ ; pixabay = numéro du son sur le site.",
+ "_aide": "Sons et musiques du jeu, téléchargés sur pixabay.com le 18 déc. 2026 (Pixabay Content License). cle = nom du fichier dans sons/ (ou sons/musique/) ; pixabay = numéro du son sur le site ; duree_s = durée du fichier ; sert_a = où le jeu l'utilise. Les anciens sons (avant le 18 déc.) sont gardés pour comparer dans .claude/tests/sons_anciens/. Le 18 déc. au soir : vision.mp3 et verre.mp3 remplacés (meilleure qualité : 44,1 et 48 kHz), menu.mp3 et histoire.mp3 baissés de 1,5 dB et réencodés (256 kb/s) pour qu'ils ne soient plus écrêtés au décodage. Le 19 déc. 2026 : sons de l'event « Noël Givré » ajoutés (musique/noel.mp3, grelots, neige_lancer, neige_impact, neige_impact2, neige_touche, calendrier, gros_lot, papier_dechire, papier_cadeau, guirlande), tous de Pixabay.",
+ "total_octets_bruitages": 3300355,
+ "total_octets_musiques": 8191051,
  "sons": [
   {
    "cle": "pistolet",
    "fichier": "pistolet.mp3",
-   "titre": "Pistol shot",
-   "auteur": "mrfriends",
-   "pixabay": 233473,
-   "octets": 55170
+   "titre": "Powerful Pistol Gunshot",
+   "auteur": "Universfield",
+   "pixabay": 636239,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-powerful-pistol-gunshot-636239/",
+   "octets": 56842,
+   "duree_s": 1.78,
+   "sert_a": "tir du pistolet"
   },
   {
    "cle": "smg",
    "fichier": "smg.mp3",
-   "titre": "Gunshot",
-   "auteur": "Universfield",
-   "pixabay": 352466,
-   "octets": 33792
+   "titre": "Gun shot 1",
+   "auteur": "EAGLAXLE",
+   "pixabay": 530788,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-gun-shot-1-530788/",
+   "octets": 35328,
+   "duree_s": 1.1,
+   "sert_a": "tir de la mitraillette"
   },
   {
    "cle": "fusil",
    "fichier": "fusil.mp3",
-   "titre": "Rifle gunshot",
-   "auteur": "freesound_community",
-   "pixabay": 99749,
-   "octets": 37440
+   "titre": "Gunshot",
+   "auteur": "Universfield",
+   "pixabay": 352466,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-gunshot-352466/",
+   "octets": 33792,
+   "duree_s": 1.06,
+   "sert_a": "tir du fusil d'assaut"
   },
   {
    "cle": "pompe",
    "fichier": "pompe.mp3",
-   "titre": "Shotgun blast",
-   "auteur": "Universfield",
-   "pixabay": 352038,
-   "octets": 95232
+   "titre": "Shotgun Firing (3)",
+   "auteur": "freesound_community",
+   "pixabay": 14483,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-shotgun-firing-3-14483/",
+   "octets": 39360,
+   "duree_s": 1.97,
+   "sert_a": "tir du fusil à pompe"
   },
   {
    "cle": "sniper",
    "fichier": "sniper.mp3",
-   "titre": "Sniper rifle",
+   "titre": "Sniper Rifle Firing Shot (1)",
    "auteur": "freesound_community",
-   "pixabay": 5989,
-   "octets": 52320
+   "pixabay": 39789,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-sniper-rifle-firing-shot-1-39789/",
+   "octets": 93600,
+   "duree_s": 4.68,
+   "sert_a": "tir du fusil de précision"
   },
   {
    "cle": "roquette",
    "fichier": "roquette.mp3",
-   "titre": "Rocket launcher",
-   "auteur": "Pixabay (49053354)",
-   "pixabay": 307512,
-   "octets": 11520
+   "titre": "Missile Blast 2",
+   "auteur": "freesound_community",
+   "pixabay": 95177,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-missile-blast-2-95177/",
+   "octets": 42720,
+   "duree_s": 2.14,
+   "sert_a": "départ de la roquette"
+  },
+  {
+   "cle": "lancer",
+   "fichier": "lancer.mp3",
+   "titre": "Movement Swipe Whoosh 3",
+   "auteur": "floraphonic",
+   "pixabay": 186577,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-movement-swipe-whoosh-3-186577/",
+   "octets": 33436,
+   "duree_s": 1.04,
+   "sert_a": "lancer une grenade"
   },
   {
    "cle": "explosion",
    "fichier": "explosion.mp3",
-   "titre": "Medium explosion",
-   "auteur": "freesound_community",
-   "pixabay": 40472,
-   "octets": 43200
+   "titre": "Epic Cinematic Explosion",
+   "auteur": "Universfield",
+   "pixabay": 454857,
+   "adresse": "https://pixabay.com/sound-effects/epic-cinematic-explosion-454857/",
+   "octets": 95294,
+   "duree_s": 2.98,
+   "sert_a": "explosion"
   },
   {
    "cle": "recharge",
    "fichier": "recharge.mp3",
-   "titre": "1911 reload",
-   "auteur": "freesound_community",
-   "pixabay": 6248,
-   "octets": 21120
+   "titre": "Gun Reload",
+   "auteur": "Universfield",
+   "pixabay": 123781,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-gun-reload-123781/",
+   "octets": 30929,
+   "duree_s": 0.97,
+   "sert_a": "recharger"
   },
   {
    "cle": "vide",
    "fichier": "vide.mp3",
-   "titre": "Pistol cock",
+   "titre": "Empty Gun Shot",
    "auteur": "freesound_community",
-   "pixabay": 6014,
-   "octets": 16800
+   "pixabay": 6209,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-empty-gun-shot-6209/",
+   "octets": 7837,
+   "duree_s": 0.39,
+   "sert_a": "chargeur vide"
   },
   {
-   "cle": "souffle",
-   "fichier": "souffle.mp3",
-   "titre": "Whoosh effect",
-   "auteur": "DRAGON-STUDIO",
-   "pixabay": 382717,
-   "octets": 18390
-  },
-  {
-   "cle": "elan",
-   "fichier": "elan.mp3",
-   "titre": "Dramatic whoosh swing",
-   "auteur": "DRAGON-STUDIO",
-   "pixabay": 487667,
-   "octets": 61440
+   "cle": "pioche",
+   "fichier": "pioche.mp3",
+   "titre": "Whoosh",
+   "auteur": "freesound_community",
+   "pixabay": 6316,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-whoosh-6316/",
+   "octets": 9600,
+   "duree_s": 0.48,
+   "sert_a": "coup de pioche dans le vide"
   },
   {
    "cle": "bois",
    "fichier": "bois.mp3",
-   "titre": "Giant axe strike hitting solid wood 3",
-   "auteur": "yodguard",
-   "pixabay": 450247,
-   "octets": 33024
+   "titre": "Chopping wood",
+   "auteur": "freesound_community",
+   "pixabay": 96709,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-chopping-wood-96709/",
+   "octets": 15360,
+   "duree_s": 0.77,
+   "sert_a": "pioche sur un arbre"
   },
   {
    "cle": "pierre",
    "fichier": "pierre.mp3",
-   "titre": "Pickaxe blow",
-   "auteur": "creatorshome",
-   "pixabay": 333695,
-   "octets": 37632
+   "titre": "Hit Rock 02",
+   "auteur": "u_xjrmmgxfru",
+   "pixabay": 266304,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-hit-rock-02-266304/",
+   "octets": 19968,
+   "duree_s": 0.62,
+   "sert_a": "pioche sur un rocher"
   },
   {
    "cle": "arbre",
    "fichier": "arbre.mp3",
-   "titre": "Old tree falls",
-   "auteur": "nematoki",
-   "pixabay": 493329,
-   "octets": 83712
+   "titre": "Heavy Object Falling",
+   "auteur": "Universfield",
+   "pixabay": 291096,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-heavy-object-falling-291096/",
+   "octets": 69120,
+   "duree_s": 2.16,
+   "sert_a": "arbre qui tombe"
   },
   {
    "cle": "construire",
    "fichier": "construire.mp3",
-   "titre": "Wooden thud mono",
-   "auteur": "freesound_community",
-   "pixabay": 6244,
-   "octets": 11520
+   "titre": "Pop!",
+   "auteur": "DRAGON-STUDIO",
+   "pixabay": 402323,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-pop-402323/",
+   "octets": 23040,
+   "duree_s": 0.72,
+   "sert_a": "poser une construction"
   },
   {
    "cle": "casse",
    "fichier": "casse.mp3",
-   "titre": "Wood crate destory 2",
+   "titre": "Crate Break 1",
    "auteur": "freesound_community",
-   "pixabay": 97263,
-   "octets": 37920
+   "pixabay": 93926,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-crate-break-1-93926/",
+   "octets": 40124,
+   "duree_s": 1.25,
+   "sert_a": "construction cassée"
   },
   {
    "cle": "touche",
    "fichier": "touche.mp3",
-   "titre": "Classic punch impact",
+   "titre": "Punch Impact Hit",
    "auteur": "Universfield",
-   "pixabay": 352711,
-   "octets": 23040
+   "pixabay": 567196,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-punch-impact-hit-567196/",
+   "octets": 50991,
+   "duree_s": 1.59,
+   "sert_a": "mon tir touche"
   },
   {
    "cle": "tete",
    "fichier": "tete.mp3",
-   "titre": "Ding",
-   "auteur": "u_31vnwfmzt6",
-   "pixabay": 126626,
-   "octets": 36096
+   "titre": "086230_Headshot.wav",
+   "auteur": "freesound_community",
+   "pixabay": 40654,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-086230-headshotwav-40654/",
+   "octets": 32256,
+   "duree_s": 1.01,
+   "sert_a": "tir dans la tête"
   },
   {
    "cle": "aie",
    "fichier": "aie.mp3",
-   "titre": "Punch",
+   "titre": "Power Punch",
    "auteur": "Universfield",
-   "pixabay": 140236,
-   "octets": 48483
+   "pixabay": 192118,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-power-punch-192118/",
+   "octets": 25077,
+   "duree_s": 0.78,
+   "sert_a": "je suis touché"
   },
   {
    "cle": "verre",
    "fichier": "verre.mp3",
-   "titre": "Glass bottle smash",
+   "titre": "Glass Bottle Smash",
    "auteur": "Universfield",
    "pixabay": 277554,
-   "octets": 69120
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-glass-bottle-smash-277554/",
+   "octets": 69120,
+   "duree_s": 2.16,
+   "sert_a": "bouclier cassé"
   },
   {
    "cle": "mort",
    "fichier": "mort.mp3",
-   "titre": "Marimba game over",
+   "titre": "Sad Trumpet",
    "auteur": "Universfield",
-   "pixabay": 250960,
-   "octets": 90624
-  },
-  {
-   "cle": "niveau",
-   "fichier": "niveau.mp3",
-   "titre": "Level up",
-   "auteur": "Universfield",
-   "pixabay": 191997,
-   "octets": 58514
+   "pixabay": 278822,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-sad-trumpet-278822/",
+   "octets": 92928,
+   "duree_s": 2.9,
+   "sert_a": "je suis éliminé"
   },
   {
    "cle": "elimination",
@@ -183,207 +240,664 @@
    "titre": "Video game bonus",
    "auteur": "Universfield",
    "pixabay": 323603,
-   "octets": 47616
+   "adresse": "https://pixabay.com/sound-effects/323603/",
+   "octets": 47616,
+   "duree_s": 1.49,
+   "sert_a": "j'élimine quelqu'un (gardé : choisi par le propriétaire du jeu le 22 nov. 2026)"
   },
   {
-   "cle": "victoire",
-   "fichier": "victoire.mp3",
-   "titre": "Success fanfare trumpets",
-   "auteur": "freesound_community",
-   "pixabay": 6185,
-   "octets": 78240
-  },
-  {
-   "cle": "ramasser",
-   "fichier": "ramasser.mp3",
-   "titre": "Item pickup",
-   "auteur": "freesound_community",
-   "pixabay": 37089,
-   "octets": 10560
-  },
-  {
-   "cle": "coffre",
-   "fichier": "coffre.mp3",
-   "titre": "Material chest open",
-   "auteur": "freesound_gamestudio",
-   "pixabay": 394472,
-   "octets": 20898
-  },
-  {
-   "cle": "magie",
-   "fichier": "magie.mp3",
-   "titre": "Magic spell 02",
+   "cle": "serie",
+   "fichier": "serie.mp3",
+   "titre": "Game Bonus 02",
    "auteur": "Universfield",
-   "pixabay": 250240,
-   "octets": 98304
-  },
-  {
-   "cle": "scintille",
-   "fichier": "scintille.mp3",
-   "titre": "Magic twinkle",
-   "auteur": "Universfield",
-   "pixabay": 244951,
-   "octets": 90624
-  },
-  {
-   "cle": "soin",
-   "fichier": "soin.mp3",
-   "titre": "Health pickup",
-   "auteur": "freesound_community",
-   "pixabay": 6860,
-   "octets": 22569
-  },
-  {
-   "cle": "rebond",
-   "fichier": "rebond.mp3",
-   "titre": "Spring boing",
-   "auteur": "Universfield",
-   "pixabay": 229170,
-   "octets": 60672
-  },
-  {
-   "cle": "pasHerbe1",
-   "fichier": "pasHerbe1.mp3",
-   "titre": "Walk on grass 1",
-   "auteur": "JoeNTNT",
-   "pixabay": 291984,
-   "octets": 15046
-  },
-  {
-   "cle": "pasHerbe2",
-   "fichier": "pasHerbe2.mp3",
-   "titre": "Walk on grass 2",
-   "auteur": "JoeNTNT",
-   "pixabay": 291985,
-   "octets": 10867
-  },
-  {
-   "cle": "pasHerbe3",
-   "fichier": "pasHerbe3.mp3",
-   "titre": "Walk on grass 3",
-   "auteur": "JoeNTNT",
-   "pixabay": 291986,
-   "octets": 15882
-  },
-  {
-   "cle": "pasBois",
-   "fichier": "pasBois.mp3",
-   "titre": "Wood step sample 1",
-   "auteur": "freesound_community",
-   "pixabay": 47664,
-   "octets": 12480
-  },
-  {
-   "cle": "pasNeige",
-   "fichier": "pasNeige.mp3",
-   "titre": "Footstep in the snow 03 raw",
-   "auteur": "freesound_community",
-   "pixabay": 101949,
-   "octets": 32640
-  },
-  {
-   "cle": "pasSable",
-   "fichier": "pasSable.mp3",
-   "titre": "Running on sand",
-   "auteur": "bubu07audio",
-   "pixabay": 357373,
-   "octets": 96768
-  },
-  {
-   "cle": "eau",
-   "fichier": "eau.mp3",
-   "titre": "Water splash",
-   "auteur": "freesound_community",
-   "pixabay": 46402,
-   "octets": 18720
-  },
-  {
-   "cle": "clic",
-   "fichier": "clic.mp3",
-   "titre": "Click button",
-   "auteur": "Universfield",
-   "pixabay": 140881,
-   "octets": 15882
-  },
-  {
-   "cle": "arrivee",
-   "fichier": "arrivee.mp3",
-   "titre": "New notification 010",
-   "auteur": "Universfield",
-   "pixabay": 352755,
-   "octets": 40704
-  },
-  {
-   "cle": "message",
-   "fichier": "message.mp3",
-   "titre": "New notification 3",
-   "auteur": "DRAGON-STUDIO",
-   "pixabay": 398649,
-   "octets": 16128
-  },
-  {
-   "cle": "zone",
-   "fichier": "zone.mp3",
-   "titre": "Beep warning",
-   "auteur": "freesound_community",
-   "pixabay": 6387,
-   "octets": 56006
+   "pixabay": 294436,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-game-bonus-02-294436/",
+   "octets": 59136,
+   "duree_s": 1.85,
+   "sert_a": "série d'éliminations"
   },
   {
    "cle": "coeur",
    "fichier": "coeur.mp3",
-   "titre": "Heartbeat single",
+   "titre": "Heartbeat loop",
+   "auteur": "freesound_community",
+   "pixabay": 96879,
+   "adresse": "https://pixabay.com/sound-effects/people-heartbeat-loop-96879/",
+   "octets": 15840,
+   "duree_s": 0.79,
+   "sert_a": "battement de cœur (peu de vie)"
+  },
+  {
+   "cle": "ramasser",
+   "fichier": "ramasser.mp3",
+   "titre": "Key Collect SFX",
+   "auteur": "LitUpSubway",
+   "pixabay": 522219,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-key-collect-sfx-522219/",
+   "octets": 27585,
+   "duree_s": 0.86,
+   "sert_a": "ramasser un objet"
+  },
+  {
+   "cle": "eclat",
+   "fichier": "eclat.mp3",
+   "titre": "snd_fragment_retrieve.wav",
+   "auteur": "freesound_community",
+   "pixabay": 14728,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-snd-fragment-retrievewav-14728/",
+   "octets": 35040,
+   "duree_s": 1.75,
+   "sert_a": "ramasser un éclat d'esprit"
+  },
+  {
+   "cle": "coffre",
+   "fichier": "coffre.mp3",
+   "titre": "Short Success Sound Glockenspiel Treasure Video Game",
+   "auteur": "freesound_community",
+   "pixabay": 6346,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-short-success-sound-glockenspiel-treasure-video-game-6346/",
+   "octets": 50880,
+   "duree_s": 2.54,
+   "sert_a": "ouvrir un coffre (et le coffre doré)"
+  },
+  {
+   "cle": "ravito",
+   "fichier": "ravito.mp3",
+   "titre": "New Notification 051",
    "auteur": "Universfield",
-   "pixabay": 383748,
-   "octets": 36096
+   "pixabay": 494246,
+   "adresse": "https://pixabay.com/sound-effects/technology-new-notification-051-494246/",
+   "octets": 78576,
+   "duree_s": 2.46,
+   "sert_a": "ravitaillement annoncé"
+  },
+  {
+   "cle": "soin",
+   "fichier": "soin.mp3",
+   "titre": "084373_Heal",
+   "auteur": "freesound_community",
+   "pixabay": 36672,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-084373-heal-36672/",
+   "octets": 25920,
+   "duree_s": 1.3,
+   "sert_a": "se soigner"
+  },
+  {
+   "cle": "rebond",
+   "fichier": "rebond.mp3",
+   "titre": "Cartoon jump",
+   "auteur": "freesound_community",
+   "pixabay": 6462,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-cartoon-jump-6462/",
+   "octets": 35520,
+   "duree_s": 1.78,
+   "sert_a": "champignon rebondissant"
   },
   {
    "cle": "teleport",
    "fichier": "teleport.mp3",
-   "titre": "Teleport",
+   "titre": "teleport",
    "auteur": "freesound_community",
-   "pixabay": 90137,
-   "octets": 24960
+   "pixabay": 14639,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-teleport-14639/",
+   "octets": 18390,
+   "duree_s": 0.57,
+   "sert_a": "passage secret"
   },
   {
    "cle": "chute",
    "fichier": "chute.mp3",
-   "titre": "Impact thud",
+   "titre": "Ground Impact",
    "auteur": "Universfield",
-   "pixabay": 291047,
-   "octets": 46080
+   "pixabay": 352053,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-ground-impact-352053/",
+   "octets": 46080,
+   "duree_s": 1.44,
+   "sert_a": "atterrissage brutal"
   },
   {
-   "cle": "feu",
-   "fichier": "feu.mp3",
-   "titre": "Fireball whoosh 1",
+   "cle": "saut",
+   "fichier": "saut.mp3",
+   "titre": "Simple Whoosh",
+   "auteur": "DRAGON-STUDIO",
+   "pixabay": 382724,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-simple-whoosh-382724/",
+   "octets": 18390,
+   "duree_s": 0.57,
+   "sert_a": "saut du dirigeable / deltaplane"
+  },
+  {
+   "cle": "clic",
+   "fichier": "clic.mp3",
+   "titre": "Button Press",
+   "auteur": "DRAGON-STUDIO",
+   "pixabay": 382713,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-button-press-382713/",
+   "octets": 18390,
+   "duree_s": 0.57,
+   "sert_a": "clic dans les menus"
+  },
+  {
+   "cle": "niveau",
+   "fichier": "niveau.mp3",
+   "titre": "Cute Level Up 3",
    "auteur": "floraphonic",
-   "pixabay": 179125,
-   "octets": 49152
+   "pixabay": 189853,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-cute-level-up-3-189853/",
+   "octets": 65280,
+   "duree_s": 2.04,
+   "sert_a": "niveau gagné"
   },
   {
-   "cle": "foudre",
-   "fichier": "foudre.mp3",
-   "titre": "Electric zap 001",
+   "cle": "ameliorer",
+   "fichier": "ameliorer.mp3",
+   "titre": "Power Up Sparkle 1",
+   "auteur": "floraphonic",
+   "pixabay": 177983,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-power-up-sparkle-1-177983/",
+   "octets": 82944,
+   "duree_s": 2.59,
+   "sert_a": "un esprit monte de niveau"
+  },
+  {
+   "cle": "victoire",
+   "fichier": "victoire.mp3",
+   "titre": "success 1",
    "auteur": "freesound_community",
-   "pixabay": 6374,
-   "octets": 25077
+   "pixabay": 6297,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-success-1-6297/",
+   "octets": 67200,
+   "duree_s": 3.36,
+   "sert_a": "victoire"
   },
   {
-   "cle": "glace",
-   "fichier": "glace.mp3",
-   "titre": "Ice freezing",
-   "auteur": "tanweraman",
-   "pixabay": 445024,
-   "octets": 54720
+   "cle": "zone",
+   "fichier": "zone.mp3",
+   "titre": "Warning Notification",
+   "auteur": "Universfield",
+   "pixabay": 199277,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-warning-notification-199277/",
+   "octets": 49319,
+   "duree_s": 1.54,
+   "sert_a": "alerte de la zone"
+  },
+  {
+   "cle": "cadeau",
+   "fichier": "cadeau.mp3",
+   "titre": "Level Up 03",
+   "auteur": "Universfield",
+   "pixabay": 199576,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-level-up-03-199576/",
+   "octets": 68545,
+   "duree_s": 2.14,
+   "sert_a": "cadeau reçu"
+  },
+  {
+   "cle": "message",
+   "fichier": "message.mp3",
+   "titre": "New Notification 09",
+   "auteur": "Universfield",
+   "pixabay": 352705,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-new-notification-09-352705/",
+   "octets": 36864,
+   "duree_s": 1.15,
+   "sert_a": "message reçu"
+  },
+  {
+   "cle": "arrivee",
+   "fichier": "arrivee.mp3",
+   "titre": "Notification Sound Effect",
+   "auteur": "DRAGON-STUDIO",
+   "pixabay": 372475,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-notification-sound-effect-372475/",
+   "octets": 35108,
+   "duree_s": 1.1,
+   "sert_a": "un joueur arrive"
+  },
+  {
+   "cle": "pasHerbe1",
+   "fichier": "pasHerbe1.mp3",
+   "titre": "St1 - Footstep sfx",
+   "auteur": "Yarzur_ofc",
+   "pixabay": 323053,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-st1-footstep-sfx-323053/",
+   "octets": 13374,
+   "duree_s": 0.42,
+   "sert_a": "pas dans l'herbe"
+  },
+  {
+   "cle": "pasHerbe2",
+   "fichier": "pasHerbe2.mp3",
+   "titre": "St2 - Footstep sfx",
+   "auteur": "Yarzur_ofc",
+   "pixabay": 323055,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-st2-footstep-sfx-323055/",
+   "octets": 12538,
+   "duree_s": 0.39,
+   "sert_a": "pas dans l'herbe"
+  },
+  {
+   "cle": "pasHerbe3",
+   "fichier": "pasHerbe3.mp3",
+   "titre": "St3 - Footstep sfx",
+   "auteur": "Yarzur_ofc",
+   "pixabay": 323056,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-st3-footstep-sfx-323056/",
+   "octets": 14210,
+   "duree_s": 0.44,
+   "sert_a": "pas dans l'herbe"
+  },
+  {
+   "cle": "pasSable1",
+   "fichier": "pasSable1.mp3",
+   "titre": "Walk On Dirt 1",
+   "auteur": "joentnt",
+   "pixabay": 291981,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-walk-on-dirt-1-291981/",
+   "octets": 14210,
+   "duree_s": 0.44,
+   "sert_a": "pas dans le sable"
+  },
+  {
+   "cle": "pasSable2",
+   "fichier": "pasSable2.mp3",
+   "titre": "Walk On Dirt 2",
+   "auteur": "joentnt",
+   "pixabay": 291982,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-walk-on-dirt-2-291982/",
+   "octets": 15046,
+   "duree_s": 0.47,
+   "sert_a": "pas dans le sable"
+  },
+  {
+   "cle": "pasSable3",
+   "fichier": "pasSable3.mp3",
+   "titre": "Walk On Dirt 3",
+   "auteur": "joentnt",
+   "pixabay": 291983,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-walk-on-dirt-3-291983/",
+   "octets": 11702,
+   "duree_s": 0.37,
+   "sert_a": "pas dans le sable"
+  },
+  {
+   "cle": "pasNeige1",
+   "fichier": "pasNeige1.mp3",
+   "titre": "Foot Step Snow 4",
+   "auteur": "floraphonic",
+   "pixabay": 189865,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-foot-step-snow-4-189865/",
+   "octets": 17554,
+   "duree_s": 0.55,
+   "sert_a": "pas dans la neige"
+  },
+  {
+   "cle": "pasNeige2",
+   "fichier": "pasNeige2.mp3",
+   "titre": "Foot Step Snow 12",
+   "auteur": "floraphonic",
+   "pixabay": 189872,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-foot-step-snow-12-189872/",
+   "octets": 21733,
+   "duree_s": 0.68,
+   "sert_a": "pas dans la neige"
+  },
+  {
+   "cle": "pasBois",
+   "fichier": "pasBois.mp3",
+   "titre": "Footsteps on Wood",
+   "auteur": "DRAGON-STUDIO",
+   "pixabay": 397989,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-footsteps-on-wood-397989/",
+   "octets": 138762,
+   "duree_s": 4.34,
+   "sert_a": "pas sur du bois"
+  },
+  {
+   "cle": "pasEau",
+   "fichier": "pasEau.mp3",
+   "titre": "water step",
+   "auteur": "freesound_community",
+   "pixabay": 90358,
+   "adresse": "https://pixabay.com/sound-effects/household-water-step-90358/",
+   "octets": 19200,
+   "duree_s": 0.6,
+   "sert_a": "pas dans l'eau"
+  },
+  {
+   "cle": "scintille",
+   "fichier": "scintille.mp3",
+   "titre": "Sound Effect: Twinkle/Sparkle",
+   "auteur": "ShidenBeatsMusic",
+   "pixabay": 115095,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-sound-effect-twinklesparkle-115095/",
+   "octets": 65201,
+   "duree_s": 2.04,
+   "sert_a": "coffre doré, esprit rare"
+  },
+  {
+   "cle": "magie",
+   "fichier": "magie.mp3",
+   "titre": "Heal Up",
+   "auteur": "freesound_community",
+   "pixabay": 39285,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-heal-up-39285/",
+   "octets": 19226,
+   "duree_s": 0.6,
+   "sert_a": "esprit : soin"
+  },
+  {
+   "cle": "elan",
+   "fichier": "elan.mp3",
+   "titre": "Boost",
+   "auteur": "freesound_community",
+   "pixabay": 100537,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-boost-100537/",
+   "octets": 36000,
+   "duree_s": 1.8,
+   "sert_a": "esprit : mobilité"
   },
   {
    "cle": "bouclier",
    "fichier": "bouclier.mp3",
-   "titre": "Sci-fi energy shield activation",
+   "titre": "Spell Casting",
+   "auteur": "Universfield",
+   "pixabay": 229208,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-spell-casting-229208/",
+   "octets": 79872,
+   "duree_s": 2.5,
+   "sert_a": "esprit : protection"
+  },
+  {
+   "cle": "vision",
+   "fichier": "vision.mp3",
+   "titre": "Deepsea Sonar",
+   "auteur": "DRAGON-STUDIO",
+   "pixabay": 386156,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-deepsea-sonar-386156/",
+   "octets": 35108,
+   "duree_s": 1.1,
+   "sert_a": "esprit : vision"
+  },
+  {
+   "cle": "batisseur",
+   "fichier": "batisseur.mp3",
+   "titre": "080245_SFX Magic",
+   "auteur": "freesound_community",
+   "pixabay": 84935,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-080245-sfx-magic-84935/",
+   "octets": 38400,
+   "duree_s": 1.92,
+   "sert_a": "esprit : bâtisseur"
+  },
+  {
+   "cle": "feu",
+   "fichier": "feu.mp3",
+   "titre": "Fire Torch Whoosh 2",
+   "auteur": "floraphonic",
+   "pixabay": 186586,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-fire-torch-whoosh-2-186586/",
+   "octets": 19200,
+   "duree_s": 0.6,
+   "sert_a": "esprit : feu"
+  },
+  {
+   "cle": "glace",
+   "fichier": "glace.mp3",
+   "titre": "iceSpell",
+   "auteur": "freesound_community",
+   "pixabay": 89677,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-icespell-89677/",
+   "octets": 13920,
+   "duree_s": 0.7,
+   "sert_a": "esprit : glace ; aussi, tout bas, le petit frisson quand une boule de neige me touche (Noël Givré)"
+  },
+  {
+   "cle": "foudre",
+   "fichier": "foudre.mp3",
+   "titre": "Lightning Spell",
+   "auteur": "DRAGON-STUDIO",
+   "pixabay": 386163,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-lightning-spell-386163/",
+   "octets": 35108,
+   "duree_s": 1.1,
+   "sert_a": "esprit : foudre"
+  },
+  {
+   "cle": "vent",
+   "fichier": "vent.mp3",
+   "titre": "Fast Whoosh",
+   "auteur": "StudioKolomna",
+   "pixabay": 118248,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-fast-whoosh-118248/",
+   "octets": 38452,
+   "duree_s": 1.2,
+   "sert_a": "esprit : vent"
+  },
+  {
+   "cle": "nature",
+   "fichier": "nature.mp3",
+   "titre": "Leaves Rustle 03",
+   "auteur": "TanwerAman",
+   "pixabay": 329001,
+   "adresse": "https://pixabay.com/sound-effects/nature-leaves-rustle-03-329001/",
+   "octets": 50991,
+   "duree_s": 1.59,
+   "sert_a": "esprit : nature"
+  },
+  {
+   "cle": "ombre",
+   "fichier": "ombre.mp3",
+   "titre": "Dark Magic Loop",
+   "auteur": "freesound_community",
+   "pixabay": 47178,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-dark-magic-loop-47178/",
+   "octets": 27840,
+   "duree_s": 1.39,
+   "sert_a": "esprit : ombre"
+  },
+  {
+   "cle": "temps",
+   "fichier": "temps.mp3",
+   "titre": "FX time freeze",
+   "auteur": "freesound_community",
+   "pixabay": 107808,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-fx-time-freeze-107808/",
+   "octets": 37920,
+   "duree_s": 1.9,
+   "sert_a": "esprit : temps"
+  },
+  {
+   "cle": "eau",
+   "fichier": "eau.mp3",
+   "titre": "Splash",
+   "auteur": "freesound_community",
+   "pixabay": 6213,
+   "adresse": "https://pixabay.com/sound-effects/nature-splash-6213/",
+   "octets": 27840,
+   "duree_s": 1.39,
+   "sert_a": "esprit : eau"
+  },
+  {
+   "cle": "chance",
+   "fichier": "chance.mp3",
+   "titre": "Drop Coin",
+   "auteur": "freesound_gamestudio",
+   "pixabay": 384921,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-drop-coin-384921/",
+   "octets": 35108,
+   "duree_s": 1.1,
+   "sert_a": "esprit : chance"
+  },
+  {
+   "cle": "etoile",
+   "fichier": "etoile.mp3",
+   "titre": "Fairy Sparkle",
+   "auteur": "humordome",
+   "pixabay": 451414,
+   "adresse": "https://pixabay.com/sound-effects/fairy-sparkle-451414/",
+   "octets": 61022,
+   "duree_s": 1.91,
+   "sert_a": "esprit : étoile"
+  },
+  {
+   "cle": "grelots",
+   "fichier": "grelots.mp3",
+   "titre": "Sleigh Bells Steady Shake Loop",
    "auteur": "Vadim_Makes_Sound",
-   "pixabay": 566095,
-   "octets": 64365
+   "pixabay": 632056,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-sleigh-bells-steady-shake-loop-632056/",
+   "octets": 192768,
+   "duree_s": 6.02,
+   "sert_a": "Noël Givré : grelots du traîneau volant (morceaux de 1,62 s, rejoués en boucle)"
+  },
+  {
+   "cle": "neige_lancer",
+   "fichier": "neige_lancer.mp3",
+   "titre": "Swing Whoosh 5",
+   "auteur": "floraphonic",
+   "pixabay": 198498,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-swing-whoosh-5-198498/",
+   "octets": 7680,
+   "duree_s": 0.24,
+   "sert_a": "Noël Givré : lancer une boule de neige"
+  },
+  {
+   "cle": "neige_impact",
+   "fichier": "neige_impact.mp3",
+   "titre": "Snowball Hit 02",
+   "auteur": "Alex_Jauk",
+   "pixabay": 279698,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-snowball-hit-02-279698/",
+   "octets": 17554,
+   "duree_s": 0.55,
+   "sert_a": "Noël Givré : boule de neige qui s'écrase (un des deux sons, au hasard)"
+  },
+  {
+   "cle": "neige_impact2",
+   "fichier": "neige_impact2.mp3",
+   "titre": "Hitting Snow",
+   "auteur": "Alex_Jauk",
+   "pixabay": 283338,
+   "adresse": "https://pixabay.com/sound-effects/nature-hitting-snow-283338/",
+   "octets": 27585,
+   "duree_s": 0.86,
+   "sert_a": "Noël Givré : boule de neige qui s'écrase (un des deux sons, au hasard)"
+  },
+  {
+   "cle": "neige_touche",
+   "fichier": "neige_touche.mp3",
+   "titre": "Snowball Hit 01",
+   "auteur": "Alex_Jauk",
+   "pixabay": 279699,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-snowball-hit-01-279699/",
+   "octets": 17554,
+   "duree_s": 0.55,
+   "sert_a": "Noël Givré : je suis touché par une boule de neige (avec un petit frisson : glace.mp3 tout bas)"
+  },
+  {
+   "cle": "calendrier",
+   "fichier": "calendrier.mp3",
+   "titre": "Christmas Twinkle Effect",
+   "auteur": "DRAGON-STUDIO",
+   "pixabay": 451850,
+   "adresse": "https://pixabay.com/sound-effects/musical-christmas-twinkle-effect-451850/",
+   "octets": 65280,
+   "duree_s": 2.04,
+   "sert_a": "Noël Givré : ouvrir une case du calendrier de l'Avent (avec papier_dechire.mp3)"
+  },
+  {
+   "cle": "gros_lot",
+   "fichier": "gros_lot.mp3",
+   "titre": "Win Jingle",
+   "auteur": "Chisper",
+   "pixabay": 638340,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-win-jingle-638340/",
+   "octets": 96000,
+   "duree_s": 3.0,
+   "sert_a": "Noël Givré : case du 25 décembre, le gros cadeau (avec papier_dechire.mp3)"
+  },
+  {
+   "cle": "papier_dechire",
+   "fichier": "papier_dechire.mp3",
+   "titre": "Paper Rip Fast",
+   "auteur": "TanwerAman",
+   "pixabay": 252617,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-paper-rip-fast-252617/",
+   "octets": 33436,
+   "duree_s": 1.05,
+   "sert_a": "Noël Givré : papier déchiré, joué avec les cases du calendrier"
+  },
+  {
+   "cle": "papier_cadeau",
+   "fichier": "papier_cadeau.mp3",
+   "titre": "Crumpling paper wrapping",
+   "auteur": "OxidVideos",
+   "pixabay": 478933,
+   "adresse": "https://pixabay.com/sound-effects/household-crumpling-paper-wrapping-478933/",
+   "octets": 52992,
+   "duree_s": 1.66,
+   "sert_a": "Noël Givré : coffre-cadeau qui s'ouvre (papier froissé, joué avec coffre.mp3)"
+  },
+  {
+   "cle": "guirlande",
+   "fichier": "guirlande.mp3",
+   "titre": "Magic Twinkle",
+   "auteur": "Universfield",
+   "pixabay": 244951,
+   "adresse": "https://pixabay.com/sound-effects/film-special-effects-magic-twinkle-244951/",
+   "octets": 90624,
+   "duree_s": 2.83,
+   "sert_a": "Noël Givré : guirlandes qui s'allument (petit scintillement)"
+  }
+ ],
+ "musiques": [
+  {
+   "cle": "menu",
+   "fichier": "musique/menu.mp3",
+   "titre": "Adventure - Adventure Music",
+   "auteur": "JonasBlakewood",
+   "pixabay": 528059,
+   "adresse": "https://pixabay.com/music/orchestral-adventure-adventure-music-528059/",
+   "octets": 2041311,
+   "duree_s": 63.74,
+   "sert_a": "musique : accueil et salon (en boucle)",
+   "note": "baissée de 1,5 dB et réencodée en MP3 256 kb/s (LAME 3.100) le 18 déc. 2026 : la version de Pixabay dépassait le maximum une fois décodée"
+  },
+  {
+   "cle": "dirigeable",
+   "fichier": "musique/dirigeable.mp3",
+   "titre": "Suspense Adventure Loop - Positive Cartoon Music",
+   "auteur": "Cyberwave-Orchestra",
+   "pixabay": 249645,
+   "adresse": "https://pixabay.com/music/sneaky-suspense-adventure-loop-positive-cartoon-music-249645/",
+   "octets": 1281462,
+   "duree_s": 40.05,
+   "sert_a": "musique : dans le dirigeable, avant le saut (en boucle)"
+  },
+  {
+   "cle": "histoire",
+   "fichier": "musique/histoire.mp3",
+   "titre": "Toward the Mountains! Epic Adventure Music",
+   "auteur": "JoelFazhari",
+   "pixabay": 7581,
+   "adresse": "https://pixabay.com/music/main-title-toward-the-mountains-epic-adventure-music-7581/",
+   "octets": 2562816,
+   "duree_s": 80.04,
+   "sert_a": "musique : cinématique « Le Grand Réveil » de la saison 2 (une fois)",
+   "note": "baissée de 1,5 dB et réencodée en MP3 256 kb/s (LAME 3.100) le 18 déc. 2026 : la version de Pixabay dépassait le maximum une fois décodée"
+  },
+  {
+   "cle": "noel",
+   "fichier": "musique/noel.mp3",
+   "titre": "Jingle For Christmas Santa - Loop",
+   "auteur": "Sonican",
+   "pixabay": 637722,
+   "adresse": "https://pixabay.com/music/christmas-jingle-for-christmas-santa-loop-637722/",
+   "octets": 2305462,
+   "duree_s": 72.05,
+   "sert_a": "musique : accueil et salon pendant l'event « Noël Givré » (en boucle)",
+   "note": "instrumentale (grelots, glockenspiel, cordes en pizzicato), faite pour tourner en rond : 132 temps à 110 par minute (72 s pile), recollage calé à l'échantillon près, même force au début et à la fin ; enregistrée dans le Content ID de YouTube"
   }
  ]
 }
