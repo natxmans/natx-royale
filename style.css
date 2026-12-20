@@ -1104,6 +1104,20 @@ button.rouge { background: linear-gradient(#ff5d7a, #d3264a); color: #fff; }
 .cine-sous-titre.visible { opacity: 1; }
 .cine-sous-titre b { color: #ffd23f; }
 .cine-sous-titre.narrateur { font-style: italic; color: #e6e9ff; }
+/* réplique d'un perso : son portrait rond à gauche (il pulse pendant qu'il parle), son nom dans sa couleur au-dessus du texte */
+.cine-sous-titre.perso { display: flex; align-items: center; gap: 14px; text-align: left; padding: 8px 18px 8px 10px; border: 2px solid var(--coul, #ffd23f); }
+.cine-portrait { flex: 0 0 auto; width: clamp(46px, 6.5vw, 66px); height: clamp(46px, 6.5vw, 66px); border-radius: 50%; border: 3px solid var(--coul, #ffd23f); background: radial-gradient(circle at 50% 40%, #3b2a78, #120a2a 72%); box-shadow: 0 0 14px var(--coul, #ffd23f); overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 26px; animation: cine-parle .42s ease-in-out infinite alternate; }
+.cine-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cine-replique { flex: 1; min-width: 0; }
+.cine-replique b { display: block; font-family: 'Lilita One', system-ui; font-weight: 400; font-size: 1.08em; letter-spacing: .5px; line-height: 1.15; text-shadow: 0 2px 0 #000; }
+@keyframes cine-parle { from { transform: scale(1); } to { transform: scale(1.08); } }
+/* téléphone en paysage (peu de hauteur) : sous-titre plus bas et plus fin, le nom sur la même ligne que le texte */
+@media (max-height: 480px) {
+  .cine-sous-titre { bottom: calc(9vh + 6px); padding: 6px 14px; font-size: 15px; }
+  .cine-sous-titre.perso { gap: 10px; padding: 5px 14px 5px 6px; }
+  .cine-portrait { width: 44px; height: 44px; font-size: 22px; }
+  .cine-replique b { display: inline; margin-right: .35em; }
+}
 #cinePasser { position: absolute; right: max(14px, env(safe-area-inset-right)); top: calc(9vh + 10px); margin: 0; background: rgba(0, 0, 0, .55); }
 .cine-fondu { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .6s; }
 .cine-fondu.noir { opacity: 1; }
