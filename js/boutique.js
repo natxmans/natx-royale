@@ -384,7 +384,17 @@ const DEFIS = [
   { id: 'tete', texte: 'Touche {n} fois à la tête', n: [5, 10] },
   { id: 'parties', texte: 'Joue {n} parties', n: [2, 3] },
 ];
-export const RECOMPENSE_DEFI = { pieces: 250, xp: 300 };
+// Bonus lancés depuis l'espace admin (page « Annonce et bonus ») : cadeaux.js les reçoit du serveur et branche ici
+// une fonction qui donne le multiplicateur en cours d'une sorte de bonus (1 = pas de bonus).
+let multiplicateurBonus = () => 1;
+export const brancherBonus = f => { multiplicateurBonus = f; };
+const multBonus = type => { const m = +multiplicateurBonus(type); return Number.isFinite(m) && m >= 1 && m <= 10 ? m : 1; };
+// Récompense de chaque défi réussi, × le bonus « Défis du jour » s'il y en a un en ce moment (calculée au moment où on la lit)
+const RECOMPENSE_DEFI_BASE = { pieces: 250, xp: 300 };
+export const RECOMPENSE_DEFI = {
+  get pieces() { return Math.round(RECOMPENSE_DEFI_BASE.pieces * multBonus('defis')); },
+  get xp() { return Math.round(RECOMPENSE_DEFI_BASE.xp * multBonus('defis')); },
+};
 export function defisDuJour(p, d = new Date()) {
   const jour = jourCle(d);
   if (!p.defis || p.defis.jour !== jour || !Array.isArray(p.defis.liste)) {
@@ -470,13 +480,30 @@ export function jourCle(d = new Date()) {
 }
 
 // Bonus de connexion une fois par jour
+export const BONUS_JOUR = 150;
 export function bonusDuJour(p) {
   const j = jourCle();
   if (p.dernierBonus === j) return 0;
   p.dernierBonus = j;
-  p.pieces += 150;
+  p.pieces += BONUS_JOUR;
   sauverProfil(p);
-  return 150;
+  return BONUS_JOUR;
+}
+// Bonus « Cadeau de connexion × N » de l'admin : le jeu ne le connaît qu'après la réponse du serveur, donc il complète
+// le bonus du jour déjà reçu (une seule fois par jour, et seulement la différence si le multiplicateur monte).
+// Le jour qui compte est celui du SERVEUR (jourServeur) : changer la date de son ordinateur ne redonne pas le complément.
+export function completerBonusDuJour(p, jourServeur) {
+  const m = multBonus('connexion');
+  if (m <= 1 || !jourServeur || p.dernierBonus !== jourServeur || jourCle() !== jourServeur) return 0;
+  // multiplicateur déjà donné ce jour-là (gardé avec son jour : revenir à la bonne date ne le remet pas à zéro)
+  const x = p.bonusJourX && typeof p.bonusJourX === 'object' && p.bonusJourX.jour === jourServeur ? +p.bonusJourX.x : 1;
+  const deja = Number.isFinite(x) && x >= 1 ? x : 1;
+  if (m <= deja) return 0;
+  const extra = Math.round(BONUS_JOUR * (m - deja));
+  p.bonusJourX = { jour: jourServeur, x: m };
+  p.pieces += extra;
+  sauverProfil(p);
+  return extra;
 }
 
 // La boutique change tous les jours à minuit (pareille pour tout le monde)

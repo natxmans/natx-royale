@@ -1,0 +1,15 @@
+{
+  "source": "Poly Haven (https://polyhaven.com)",
+  "licence": "CC0 1.0 (domaine public) : https://creativecommons.org/publicdomain/zero/1.0/",
+  "telecharge_le": "2026-12-18",
+  "remarque": "Images 1K d'origine (couleur + normale OpenGL), réduites et recompressées en JPG (qualité 80-82) ; versions 512 px pour la qualité basse.",
+  "textures": [
+    { "nom": "herbe", "polyhaven": "leafy_grass", "titre": "Leafy Grass", "auteurs": ["Charlotte Baglioni"], "adresse": "https://polyhaven.com/a/leafy_grass", "taille_reelle_m": 2, "fichiers": ["herbe_couleur_1k.jpg", "herbe_couleur_512.jpg", "herbe_normale_1k.jpg"] },
+    { "nom": "foret", "polyhaven": "forrest_ground_01", "titre": "Forest Ground 01", "auteurs": ["Rob Tuytel"], "adresse": "https://polyhaven.com/a/forrest_ground_01", "taille_reelle_m": 2, "fichiers": ["foret_couleur_1k.jpg", "foret_couleur_512.jpg", "foret_normale_1k.jpg"] },
+    { "nom": "roche", "polyhaven": "rock_face_03", "titre": "Rock Face 03", "auteurs": ["Dario Barresi", "Rico Cilliers"], "adresse": "https://polyhaven.com/a/rock_face_03", "taille_reelle_m": 2.7, "fichiers": ["roche_couleur_1k.jpg", "roche_couleur_512.jpg", "roche_normale_1k.jpg"] },
+    { "nom": "sable", "polyhaven": "aerial_beach_01", "titre": "Aerial Beach 01", "auteurs": ["Rob Tuytel"], "adresse": "https://polyhaven.com/a/aerial_beach_01", "taille_reelle_m": 30, "fichiers": ["sable_couleur_1k.jpg", "sable_couleur_512.jpg", "sable_normale_1k.jpg"] },
+    { "nom": "neige", "polyhaven": "snow_02", "titre": "Snow 02", "auteurs": ["Rob Tuytel"], "adresse": "https://polyhaven.com/a/snow_02", "taille_reelle_m": 2, "fichiers": ["neige_couleur_1k.jpg", "neige_couleur_512.jpg", "neige_normale_1k.jpg"] },
+    { "nom": "chemin", "polyhaven": "rocky_trail", "titre": "Rocky Trail", "auteurs": ["Amal Kumar"], "adresse": "https://polyhaven.com/a/rocky_trail", "taille_reelle_m": 2, "fichiers": ["chemin_couleur_1k.jpg", "chemin_couleur_512.jpg", "chemin_normale_1k.jpg"] },
+    { "nom": "ecorce", "polyhaven": "pine_bark", "titre": "Pine Bark", "auteurs": ["Dimitrios Savva"], "adresse": "https://polyhaven.com/a/pine_bark", "taille_reelle_m": 2, "fichiers": ["ecorce_couleur_1k.jpg", "ecorce_couleur_512.jpg", "ecorce_normale_1k.jpg"] }
+  ]
+}

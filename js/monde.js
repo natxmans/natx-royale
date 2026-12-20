@@ -5,8 +5,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hasard, creerBruit, borner } from './outils.js';
 import { construireLieu, construireSecrets, rampe } from './lieux.js';
 import { modeleBlender } from './armes.js';
-import { modeleGlb, geometrieGlb, objetLivre, INTEGRATION } from './modeles.js';
+import { modeleGlb, geometrieGlb, objetLivre, partiesGlb, aModele, INTEGRATION } from './modeles.js';
 import { COLLAB_ACTIVE } from './saison.js';
+import { materiauSol, materiauRocher, materiauTronc, patcherFeuillage, patcherHerbe, patcherMaisons, creerHerbeProche, HERBE, FORET, CHEMIN, SABLE, NEIGE, ROCHE, UNI } from './realisme.js';
+
+// Poids des textures du sol (realisme.js) : on glisse vers la couche i avec la force k (comme Color.lerp pour les couleurs)
+const versPoids = (w, i, k) => { if (k <= 0) return; for (let j = 0; j < 7; j++) w[j] *= 1 - k; w[i] += k; };
 
 // Version abîmée (plus sombre) d'un matériau de construction Blender
 const matsAbimes = new Map();
@@ -37,20 +41,21 @@ class Lots {
     const b = blocDe(x, z);
     let l = this.blocs.get(b);
     if (!l) this.blocs.set(b, l = []);
-    l.push([m4.toArray(), couleur ? couleur.getHex() : null]);
+    // (couleur > 1 possible pour la déco de la saison 2, qui éclaircit les couleurs du modèle : gardée telle quelle)
+    l.push([m4.toArray(), !couleur ? null : couleur.r > 1 || couleur.g > 1 || couleur.b > 1 ? [couleur.r, couleur.g, couleur.b] : couleur.getHex()]);
     return { bloc: b, i: l.length - 1 };
   }
   construire(groupe, distants) {
     const m4 = new THREE.Matrix4(), c = new THREE.Color();
     for (const [b, l] of this.blocs) {
       const im = new THREE.InstancedMesh(this.geo, this.mat, l.length);
-      l.forEach(([m, col], i) => { im.setMatrixAt(i, m4.fromArray(m)); if (col !== null) im.setColorAt(i, c.setHex(col)); });
+      l.forEach(([m, col], i) => { im.setMatrixAt(i, m4.fromArray(m)); if (col !== null) im.setColorAt(i, typeof col === 'number' ? c.setHex(col) : c.setRGB(col[0], col[1], col[2])); });
       im.castShadow = this.ombres; im.receiveShadow = this.recoit;
       im.computeBoundingSphere();
       groupe.add(im);
       this.meshes.set(b, im);
       const cx = -DEMI + ((b % NB_BLOCS) + 0.5) * BLOC, cz = -DEMI + (Math.floor(b / NB_BLOCS) + 0.5) * BLOC;
-      if (this.distance < Infinity && distants) distants.push({ mesh: im, x: cx, z: cz, d: this.distance + BLOC * 0.71 });
+      if (this.distance < Infinity && distants && !this.loin) distants.push({ mesh: im, x: cx, z: cz, d: this.distance + BLOC * 0.71 });
       if (this.loin && distants) {
         // copie qui partage les matrices et les couleurs : un arbre coupé disparaît des deux
         const il = new THREE.InstancedMesh(this.loin.geo, this.loin.mat, l.length);
@@ -59,13 +64,214 @@ class Lots {
         il.computeBoundingSphere();
         groupe.add(il);
         distants.push({ mesh: im, x: cx, z: cz, d: this.loin.d + BLOC * 0.5 });
-        distants.push({ mesh: il, x: cx, z: cz, d: this.loin.d + BLOC * 0.5, loin: true });
+        // (avec une distance d'affichage, la forme simple n'est pas dessinée au-delà non plus)
+        distants.push({ mesh: il, x: cx, z: cz, d: this.loin.d + BLOC * 0.5, loin: true, ombres: this.ombres, max: this.distance < Infinity ? this.distance + BLOC * 0.71 : Infinity });
       }
     }
     this.blocs.clear();
     return this;
   }
   mesh(ref) { return ref ? this.meshes.get(ref.bloc) : null; }
+}
+
+// ---------- Déco de la saison 2 (modeles/deco_saison2_v001.glb) : seulement le DESSIN ----------
+// Les arbres, rochers, buissons, l'herbe et les fleurs gardent leurs places, tailles, tirages et collisions : seule la
+// forme dessinée change. La variante (a ou b) est choisie par un hachage des coordonnées, jamais par this.rng.
+// Si le fichier n'est pas (encore) chargé, formesS2() renvoie null et l'ancienne déco est dessinée.
+const hacher = (x, z, k = 0) => {
+  let h = Math.imul(Math.round(x * 8) | 0, 73856093) ^ Math.imul(Math.round(z * 8) | 0, 19349663) ^ Math.imul(k + 7, 83492791);
+  h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296; // entre 0 et 1, le même chez tout le monde
+};
+// Copie indexée des triangles gardés (garder(nomMatériau, r, v, b, y) avec la couleur et la hauteur moyennes du triangle)
+function extraireS2(parties, garder = () => true) {
+  const pos = [], nor = [], col = [], idx = [];
+  let double = false, sansNormales = false;
+  for (const p of parties) {
+    const g = p.geometrie, P = g.attributes.position, No = g.attributes.normal, C = g.attributes.color, I = g.index;
+    if (!No) sansNormales = true;
+    const nt = (I ? I.count : P.count) / 3, renum = new Map();
+    const sommet = i => {
+      let j = renum.get(i);
+      if (j === undefined) {
+        j = pos.length / 3; renum.set(i, j);
+        pos.push(P.getX(i), P.getY(i), P.getZ(i));
+        nor.push(No ? No.getX(i) : 0, No ? No.getY(i) : 1, No ? No.getZ(i) : 0);
+        col.push(C ? C.getX(i) : 1, C ? C.getY(i) : 1, C ? C.getZ(i) : 1);
+      }
+      return j;
+    };
+    for (let t = 0; t < nt; t++) {
+      const a = I ? I.getX(t * 3) : t * 3, b = I ? I.getX(t * 3 + 1) : t * 3 + 1, c = I ? I.getX(t * 3 + 2) : t * 3 + 2;
+      const moy = k => (C ? ([C.getX, C.getY, C.getZ][k].call(C, a) + [C.getX, C.getY, C.getZ][k].call(C, b) + [C.getX, C.getY, C.getZ][k].call(C, c)) / 3 : 1);
+      if (!garder(p.nom, moy(0), moy(1), moy(2), (P.getY(a) + P.getY(b) + P.getY(c)) / 3)) continue;
+      if (p.materiau && p.materiau.side === THREE.DoubleSide) double = true;
+      idx.push(sommet(a), sommet(b), sommet(c));
+    }
+  }
+  if (!idx.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  if (sansNormales) g.computeVertexNormals();
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  g.userData.double = double;
+  return g;
+}
+// couleur moyenne des sommets [r, v, b] (couleurs linéaires)
+function couleurMoyenneS2(g) {
+  const C = g.attributes.color, m = [0, 0, 0];
+  for (let i = 0; i < C.count; i++) { m[0] += C.getX(i); m[1] += C.getY(i); m[2] += C.getZ(i); }
+  return m.map(x => x / Math.max(1, C.count));
+}
+// forme simple du code (icosaèdre, dodécaèdre…) avec une couleur unie, pour les objets lointains
+// Une seule forme (position, normale, couleur) faite de plusieurs : pour dessiner un arbre lointain en un seul appel
+function fusionS2(...gs) {
+  const L = gs.map(g => (g.index ? g.toNonIndexed() : g)), out = new THREE.BufferGeometry();
+  for (const nom of ['position', 'normal', 'color']) {
+    const a = new Float32Array(L.reduce((s, g) => s + g.attributes[nom].count * 3, 0));
+    let o = 0;
+    for (const g of L) { const src = g.attributes[nom]; for (let i = 0; i < src.count; i++) { a[o++] = src.getX(i); a[o++] = src.getY(i); a[o++] = src.getZ(i); } }
+    out.setAttribute(nom, new THREE.BufferAttribute(a, 3));
+  }
+  out.computeBoundingBox(); out.computeBoundingSphere();
+  return out;
+}
+function uniS2(g, couleur, matrice = null) {
+  const s = (g.index ? g.toNonIndexed() : g.clone());
+  s.deleteAttribute('uv');
+  if (matrice) s.applyMatrix4(matrice);
+  const n = s.attributes.position.count, cc = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) cc.set(couleur, i * 3);
+  s.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+  return s;
+}
+// Teinte d'une instance de la saison 2 : les couleurs par sommet du modèle (moyenne « moy ») sont rapprochées de la
+// couleur que l'objet avait avant (« voulu », mêmes choix au hasard qu'avant) ; garde = part des couleurs du modèle gardée
+const teinteS2 = (c, voulu, moy, garde) => c.setRGB(
+  borner(Math.pow(borner(voulu[0] / Math.max(moy[0], 1e-3), 0.05, 20), 1 - garde), 0.25, 8),
+  borner(Math.pow(borner(voulu[1] / Math.max(moy[1], 1e-3), 0.05, 20), 1 - garde), 0.25, 8),
+  borner(Math.pow(borner(voulu[2] / Math.max(moy[2], 1e-3), 0.05, 20), 1 - garde), 0.25, 8));
+// Neige des sapins enneigés : le modèle la colore en gris-vert, on la remet blanche et on ravive le vert des aiguilles
+// (copie en mémoire seulement, le .glb ne change pas)
+function blanchirNeigeS2(g) {
+  const C = g.attributes.color;
+  for (let i = 0; i < C.count; i++) {
+    const r = C.getX(i), v = C.getY(i), b = C.getZ(i), mx = Math.max(r, v, b), mn = Math.min(r, v, b);
+    if (mx > 0.09 && (mx - mn) / mx < 0.3) C.setXYZ(i, r + (0.8 - r) * 0.85, v + (0.84 - v) * 0.85, b + (0.9 - b) * 0.85);
+    else if (v >= r && v >= b) C.setXYZ(i, r * 1.08, v * 1.65, b * 0.85); // (aiguilles : du vert des sapins, pas gris-bleu)
+  }
+}
+// Les arbres entiers de la saison 2, par espèce du jeu (variantes a / b)
+const ARBRES_S2 = { feuillu: ['arbre_feuillu_a', 'arbre_feuillu_b'], sapin: ['arbre_sapin_a', 'arbre_sapin_b'], sapinNeige: ['arbre_sapin_neige_a', 'arbre_sapin_neige_b'], palmier: ['arbre_palmier_a', 'arbre_palmier_b'], cactus: ['arbre_cactus_a'] };
+// Objets du « Grand Réveil » (l'île vient de remonter de la mer) : aucun ne bloque, aucun ne compte dans le jeu
+const REVEIL_S2 = ['deco_coquillage_a', 'deco_coquillage_b', 'deco_etoile_mer', 'deco_algues', 'deco_laisse_mer', 'deco_corail_a', 'deco_corail_b', 'deco_ancre', 'deco_epave_barque', 'deco_bouee_a', 'deco_bouee_b', 'deco_lanterne_a', 'deco_lanterne_b', 'deco_bois_flotte'];
+const GRANDS_S2 = new Set(['deco_ancre', 'deco_epave_barque', 'deco_lanterne_b', 'deco_bois_flotte', 'deco_laisse_mer']); // (vus de plus loin)
+const OMBRES_S2 = new Set(['deco_ancre', 'deco_epave_barque', 'deco_lanterne_b', 'deco_bois_flotte']); // (font une ombre)
+let FORMES_S2 = null;
+// Prépare (une seule fois) les formes de la saison 2 pour les InstancedMesh ; null si le fichier n'est pas chargé
+function formesS2() {
+  if (!INTEGRATION.decoS2) return null;
+  if (FORMES_S2) return FORMES_S2;
+  const F = { arbres: {}, especes: {}, rochers: [], buissons: {}, herbe: {}, fleurs: [], reveil: {} };
+  // feuillage = matériau « deux faces » (aiguilles, palmes) ou triangle vert assez haut ; le reste = bois (tronc,
+  // branches, racines). Les racines et la mousse du pied sont vertes elles aussi : un triangle vert « une face » à moins
+  // de 2 m du sol reste du bois (sinon de grandes lames vertes au pied du tronc, qui bougent avec le vent du feuillage).
+  // (couronnes des feuillus : à partir de 2,5 m environ ; aiguilles des sapins : toutes « deux faces »)
+  const vert = (n, r, v, b, y = 9) => n === 'deco_s2_double' || (y >= 2 && v > r * 1.12 && v > b * 1.05);
+  const bois = (n, r, v, b, y) => !vert(n, r, v, b, y);
+  for (const [esp, noms] of Object.entries(ARBRES_S2)) {
+    for (const nom of noms) {
+      const pc = partiesGlb('s2:' + nom), pl = partiesGlb('s2:' + nom + '_loin');
+      if (!pc) continue;
+      const couper = p => (!p ? null : esp === 'cactus' ? { bois: null, feuilles: extraireS2(p) } : { bois: extraireS2(p, bois), feuilles: extraireS2(p, vert) });
+      const complet = couper(pc), leger = couper(pl) || complet;
+      if (!complet.feuilles || !leger.feuilles) continue;
+      if (esp === 'sapinNeige') { blanchirNeigeS2(complet.feuilles); if (leger !== complet) blanchirNeigeS2(leger.feuilles); }
+      const bb = complet.feuilles.boundingBox;
+      F.arbres[nom] = {
+        nom, espece: esp, complet, leger, double: complet.feuilles.userData.double,
+        centreY: Math.round((bb.min.y + (bb.max.y - bb.min.y) * (esp === 'sapin' || esp === 'sapinNeige' ? 0.42 : 0.5)) * 100) / 100,
+        moyBois: complet.bois ? couleurMoyenneS2(complet.bois) : null, moyFeuilles: couleurMoyenneS2(complet.feuilles),
+      };
+      (F.especes[esp] = F.especes[esp] || []).push(nom);
+    }
+  }
+  // rochers (même repère que inst_rocher_N) : au loin, un dodécaèdre de la couleur moyenne
+  for (const nom of ['rocher_a', 'rocher_b', 'rocher_c']) {
+    const p = partiesGlb('s2:' + nom), g = p && extraireS2(p);
+    if (!g) continue;
+    const moy = couleurMoyenneS2(g);
+    F.rochers.push({ geo: g, moy, loin: uniS2(new THREE.DodecahedronGeometry(1, 0), moy, new THREE.Matrix4().makeScale(1, 0.76, 0.86).setPosition(0, 0.14, 0)) });
+  }
+  // buissons : a dans la prairie, b (sec) dans le désert ; au loin, un icosaèdre de la couleur moyenne
+  for (const [cle, nom] of [['prairie', 'buisson_a'], ['desert', 'buisson_b']]) {
+    const p = partiesGlb('s2:' + nom), g = p && extraireS2(p);
+    if (!g) continue;
+    const moy = couleurMoyenneS2(g), bb = g.boundingBox;
+    F.buissons[cle] = { geo: g, moy, loin: uniS2(new THREE.IcosahedronGeometry(1, 0), moy, new THREE.Matrix4().makeScale((bb.max.x - bb.min.x) / 2, (bb.max.y - bb.min.y) / 2, (bb.max.z - bb.min.z) / 2).setPosition(0, (bb.max.y + bb.min.y) / 2, 0)) };
+  }
+  // touffes d'herbe (a : prairie, b : herbe sèche des dunes) ; normales vers le ciel (éclairées comme le sol)
+  for (const [cle, nom] of [['a', 'herbe_touffe_a'], ['b', 'herbe_touffe_b']]) {
+    const p = partiesGlb('s2:' + nom), g = p && extraireS2(p);
+    if (!g) continue;
+    const n = g.attributes.normal;
+    for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+    F.herbe[cle] = { geo: g, moy: couleurMoyenneS2(g) };
+  }
+  // fleurs : la tige garde sa couleur ; les pétales passent en gris clair (la couleur vient de l'instance, comme avant)
+  for (const nom of ['fleur_a', 'fleur_b']) {
+    const p = partiesGlb('s2:' + nom);
+    if (!p) continue;
+    const tige = extraireS2(p, n => n !== 'deco_s2_double'), petales = extraireS2(p, n => n === 'deco_s2_double');
+    if (!petales) continue;
+    const C = petales.attributes.color, lum = i => 0.2126 * C.getX(i) + 0.7152 * C.getY(i) + 0.0722 * C.getZ(i);
+    let m = 0; for (let i = 0; i < C.count; i++) m += lum(i);
+    const k = 0.8 / Math.max(1e-3, m / C.count);
+    for (let i = 0; i < C.count; i++) { const l = Math.min(1.2, lum(i) * k); C.setXYZ(i, l, l, l); }
+    F.fleurs.push({ tige, petales });
+  }
+  // objets du réveil : un groupe par matériau (une face, deux faces, lumière)
+  for (const nom of REVEIL_S2) {
+    const p = partiesGlb('s2:' + nom);
+    if (!p) continue;
+    const geos = [], sortes = [];
+    for (const q of p) {
+      const g = extraireS2([q]);
+      if (!g) continue;
+      geos.push(g); sortes.push(/^lumiere/.test(q.nom) ? 'lumiere' : q.materiau && q.materiau.side === THREE.DoubleSide ? 'double' : 'simple');
+    }
+    const geo = geos.length > 1 ? mergeGeometries(geos, true) : geos[0];
+    if (geo) { geo.computeBoundingBox(); geo.computeBoundingSphere(); F.reveil[nom] = { geo, sortes: geos.length > 1 ? sortes : [sortes[0]] }; }
+  }
+  FORMES_S2 = F;
+  return F;
+}
+// Vent sur un arbre entier de la saison 2 : bois et feuillage bougent ensemble, le pied reste fixe, le haut bouge le plus
+function ventS2(m, uVent) {
+  const avant = m.onBeforeCompile, cle = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    avant.call(m, sh, r);
+    sh.uniforms.uVent = uVent;
+    sh.vertexShader = 'uniform float uVent;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      float phS2 = instanceMatrix[3].x * 0.13 + instanceMatrix[3].z * 0.11;
+      float kS2 = max(position.y - 0.8, 0.0) / 5.5; kS2 *= kS2;
+      transformed.x += sin(uVent * 1.3 + phS2) * 0.16 * kS2;
+      transformed.z += cos(uVent * 1.05 + phS2) * 0.12 * kS2;
+      #endif`);
+  };
+  m.customProgramCacheKey = () => cle.call(m) + '-ventS2';
+  return m;
+}
+// Écorce sur les troncs de la saison 2 (en mètres, pas en hauteur 0 à 1) : motif moins tassé en hauteur
+function ecorceS2(m) {
+  const avant = m.onBeforeCompile, cle = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => { avant.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('vLocE.y * 3.0', 'vLocE.y * 0.85'); };
+  m.customProgramCacheKey = () => cle.call(m) + '-s2';
+  return m;
 }
 export const CASE = 4;               // taille d'une case de construction
 const CH = 8;                        // taille d'une cellule de la grille de collision
@@ -1476,7 +1682,16 @@ export class Monde {
           const a = this.arbres[s.id];
           if (!a || !a.vivant) { this.secousses.splice(n, 1); continue; }
           e.set(ang, a.id * 1.7, ang * 0.6); q.setFromEuler(e);
-          const it = this.lotsTroncs.mesh(a.lotT), im = this.lotsCouronnes[a.espece].mesh(a.lotC);
+          const [[lt, rt], [lc, rc]] = this.morceauxArbre(a);
+          const it = lt && lt.mesh(rt), im = lc && lc.mesh(rc);
+          if (a.s2) {
+            // arbre de la saison 2 : bois et feuillage ont la même matrice (l'arbre entier)
+            if (!im) { this.secousses.splice(n, 1); continue; }
+            this.matriceArbreS2(a, q, m4, v, sc);
+            for (const [x, ref] of [[it, rt], [im, rc]]) if (x) { x.setMatrixAt(ref.i, m4); x.instanceMatrix.needsUpdate = true; }
+            if (fin) this.secousses.splice(n, 1);
+            continue;
+          }
           if (!it || !im) continue;
           this.matriceTronc(a, q, m4, v, sc); it.setMatrixAt(a.lotT.i, m4);
           this.matriceCouronne(a, q, m4, v, sc);
@@ -1501,34 +1716,170 @@ export class Monde {
     else if (a.espece === 'cactus') m4.compose(v.set(a.x, a.y, a.z), q, sc.set(s, s, s));
     else m4.compose(v.set(a.x, a.y + 6.3 * s, a.z), q, sc.set(s, s, s));
   }
+  // Arbre entier de la saison 2 (pied du tronc à l'origine) : 10 cm sous le sol (pentes), même échelle s
+  matriceArbreS2(a, q, m4, v, sc) { m4.compose(v.set(a.x, a.y + 0.1, a.z), q, sc.set(a.s, a.s, a.s)); }
+  // Maison intégrée dessinée avec le modèle de la saison 2 (maison_s2_<id>) : seulement le dessin, les collisions
+  // restent celles de modeles/integration.json (copiées à l'identique dans le modèle). De près le modèle complet,
+  // au loin sa version légère sans intérieur (THREE.LOD) ; en qualité basse, toujours la version légère.
+  maisonS2(m, qualite, ombres) {
+    const nom = 's2:maison_s2_' + m.modele.id;
+    if (!aModele(nom)) return null;
+    const mats = this._matsMaisonsS2 || (this._matsMaisonsS2 = new Map());
+    const materiau = mt => {
+      if (!mt || mt.toneMapped === false || /^lumiere/.test(mt.name)) return mt; // (parties lumineuses : telles quelles)
+      if (!mats.has(mt)) {
+        const o = { vertexColors: true, side: mt.side };
+        mats.set(mt, qualite === 'basse' ? new THREE.MeshLambertMaterial(o)
+          : patcherMaisons(new THREE.MeshStandardMaterial({ ...o, roughness: mt.roughness ?? 0.86, metalness: 0, envMapIntensity: 0.55 })));
+      }
+      return mats.get(mt);
+    };
+    const preparer = o => {
+      if (o) o.traverse(x => { if (x.isMesh && !/^COL[_.-]/i.test(x.userData.name || x.name || '')) x.material = Array.isArray(x.material) ? x.material.map(materiau) : materiau(x.material); });
+      return o;
+    };
+    const loin = aModele(nom + '_loin') ? preparer(modeleGlb(nom + '_loin', { ombres })) : null;
+    const pres = qualite !== 'basse' || !loin ? preparer(modeleGlb(nom, { ombres })) : null;
+    if (!pres || !loin) return pres || loin;
+    const lod = new THREE.LOD();
+    lod.addLevel(pres, 0); lod.addLevel(loin, qualite === 'haute' ? 85 : 55);
+    return lod;
+  }
+  // Les deux morceaux dessinés d'un arbre : [Lots, place] du tronc (ou du bois) et de la couronne (ou du feuillage)
+  morceauxArbre(a) {
+    const L = a.s2 && this.lotsArbresS2 && this.lotsArbresS2[a.s2];
+    if (L) return [[L.t, a.lotT], [L.c, a.lotC]];
+    return [[this.lotsTroncs, a.lotT], [this.lotsCouronnes && this.lotsCouronnes[a.espece], a.lotC]];
+  }
 
   // ---------- Création des objets 3D du décor ----------
-  creerDecor({ ombres = true, herbe = 1, vegetationFine = true } = {}) {
+  // Poids des textures du sol (realisme.js), dans le même ordre de décisions que couleurSol (visuel seulement, aucun tirage) :
+  // herbe, forêt, chemin, sable, neige, roche, uni (sol fait par l'homme)
+  poidsSol(x, z, h, w) {
+    w.fill(0);
+    w[h < 1.1 ? SABLE : h > 30 ? NEIGE : h > 22 ? ROCHE : HERBE] = 1;
+    if (h >= 0.35) {
+      const fd = this.facteur(this.zoneDesert, x, z, 30), fn = this.facteur(this.zoneNeige, x, z, 30);
+      if (fd > 0) versPoids(w, SABLE, fd);
+      if (fn > 0 && h > 1.2) versPoids(w, NEIGE, fn * (h > 22 ? 1 : 0.95));
+    }
+    if (h < 1.1 || h > 28) return w;
+    for (const l of this.lieux) {
+      if (!l.sol) continue;
+      const d = Math.hypot(x - l.x, z - l.z);
+      if (d > l.rayon + 3) continue;
+      versPoids(w, l.sol === 'terre' ? CHEMIN : l.sol === 'neige' ? NEIGE : l.sol === 'sable' ? SABLE : UNI, borner((l.rayon + 3 - d) / 3, 0, 1));
+      return w;
+    }
+    for (const f of this.champs) {
+      if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) { w.fill(0); w[Math.floor((x - f.x0) / 1.8) % 2 ? FORET : HERBE] = 1; return w; }
+    }
+    const dr = this.distanceRoute(x, z);
+    if (dr < 3.2) versPoids(w, CHEMIN, borner((3.2 - dr) / 1.2, 0, 1));
+    return w;
+  }
+
+  creerDecor({ ombres = true, herbe = 1, vegetationFine = true, qualite = 'haute' } = {}) {
     const r = hasard(this.graine + 11);
     this.distants = []; // blocs dessinés seulement près de la caméra (herbe, fleurs, buissons)
+    this.qualiteRendu = qualite; this.ombresDecor = ombres;
     // Terrain (saison 2) : relief lisse ; les pentes deviennent de la roche ou de la terre ; les creux et le pied des
     // pentes sont un peu plus sombres (ombre « cuite » dans les couleurs, gratuite en jeu) ; grandes taches de couleur.
+    // + rendu réaliste : chaque sommet sait aussi quelles vraies textures mélanger (herbe, forêt, chemin, sable, neige, roche).
     const pos = new Float32Array(N * N * 3), col = new Float32Array(N * N * 3);
+    const poids = new Float32Array(N * N * 7), w7 = new Float32Array(7);
     const b = creerBruit(hasard(this.graine + 7)), bg = creerBruit(hasard(this.graine + 8));
     const c = new THREE.Color(), T2 = new THREE.Color();
     const H = this.H, hA = (ix, iz) => H[Math.min(N - 1, Math.max(0, iz)) * N + Math.min(N - 1, Math.max(0, ix))];
+    // (couleurSol puis poidsSol demandent la distance aux routes au même point : on garde la dernière réponse,
+    //  pour ne pas faire ce long calcul deux fois par sommet ; même résultat, île préparée plus vite)
+    const dRoute = Object.getPrototypeOf(this).distanceRoute;
+    let mx = NaN, mz = NaN, mv = 0;
+    this.distanceRoute = (x, z) => (x === mx && z === mz ? mv : (mx = x, mz = z, mv = dRoute.call(this, x, z)));
     for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
       const k = iz * N + ix, x = -DEMI + ix * PAS, z = -DEMI + iz * PAS, h = H[k];
       pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
       this.couleurSol(x, z, h, b(x / 12, z / 12), c);
+      this.poidsSol(x, z, h, w7);
       if (h > 1.2) {
         const gx = (hA(ix + 1, iz) - hA(ix - 1, iz)) / (2 * PAS), gz = (hA(ix, iz + 1) - hA(ix, iz - 1)) / (2 * PAS);
         const pente = Math.hypot(gx, gz);
         if (pente > 0.42 && !this.dansLieu(x, z, 2)) {
           const bio = this.biome(x, z);
           c.lerp(T2.set(bio === 'desert' ? '#b07b4f' : bio === 'neige' ? '#9aa1aa' : pente > 0.95 ? '#8b8a86' : '#7c6a50'), lisse(0.42, 1.0, pente) * 0.85);
+          versPoids(w7, bio === 'desert' ? CHEMIN : bio === 'neige' || pente > 0.95 ? ROCHE : FORET, lisse(0.42, 1.0, pente) * 0.85);
         }
         const moy = (hA(ix + 3, iz) + hA(ix - 3, iz) + hA(ix, iz + 3) + hA(ix, iz - 3)) * 0.25;
         c.multiplyScalar(borner(1 - (moy - h) * 0.05, 0.8, 1.04) * (0.94 + bg(x / 70, z / 70) * 0.12));
       }
       col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
+      poids.set(w7, k * 7);
     }
+    delete this.distanceRoute; // (on revient au calcul normal)
     this.colSol = col; // resservi par dessinerCarte (bien plus rapide que de tout recalculer pixel par pixel)
+    // sol de forêt (aiguilles, feuilles mortes) sous les arbres de la prairie
+    for (const a of this.arbres) {
+      if (a.espece !== 'sapin' && a.espece !== 'feuillu') continue;
+      const R = 3.4 * a.s, i0 = Math.max(0, Math.floor((a.x - R + DEMI) / PAS)), i1 = Math.min(N - 1, Math.ceil((a.x + R + DEMI) / PAS));
+      const j0 = Math.max(0, Math.floor((a.z - R + DEMI) / PAS)), j1 = Math.min(N - 1, Math.ceil((a.z + R + DEMI) / PAS));
+      for (let iz = j0; iz <= j1; iz++) for (let ix = i0; ix <= i1; ix++) {
+        const k = iz * N + ix, d = Math.hypot(-DEMI + ix * PAS - a.x, -DEMI + iz * PAS - a.z);
+        if (d >= R || poids[k * 7 + HERBE] < 0.5) continue;
+        const kk = 0.6 * (1 - d / R) * (1 - d / R);
+        for (let j = 0; j < 7; j++) poids[k * 7 + j] *= 1 - kk;
+        poids[k * 7 + FORET] += kk;
+      }
+    }
+    // Ombre douce « cuite » dans le sol au pied des arbres, des rochers et des maisons (rendu réaliste : les objets
+    // sont posés sur le sol, même de très loin, là où les vraies ombres ne vont pas). Visuel seulement, aucun tirage.
+    const occ = new Float32Array(N * N);
+    const tache = (cx, cz, R, force) => {
+      const i0 = Math.max(0, Math.floor((cx - R + DEMI) / PAS)), i1 = Math.min(N - 1, Math.ceil((cx + R + DEMI) / PAS));
+      const j0 = Math.max(0, Math.floor((cz - R + DEMI) / PAS)), j1 = Math.min(N - 1, Math.ceil((cz + R + DEMI) / PAS));
+      for (let iz = j0; iz <= j1; iz++) for (let ix = i0; ix <= i1; ix++) {
+        const d = Math.hypot(-DEMI + ix * PAS - cx, -DEMI + iz * PAS - cz);
+        if (d >= R) continue;
+        const u = 1 - d / R, o = force * u * u * (3 - 2 * u), k = iz * N + ix;
+        occ[k] = 1 - (1 - occ[k]) * (1 - o); // (plusieurs arbres serrés : sous-bois plus sombre)
+      }
+    };
+    // (tache un peu décalée à l'opposé du soleil de midi, comme une ombre)
+    const OMBRE_X = -0.45 / 0.62 * 0.35, OMBRE_Z = -0.32 / 0.62 * 0.35;
+    const TACHES = { sapin: [3.4, 3.9, 0.55], sapinNeige: [3.4, 3.9, 0.5], feuillu: [4.0, 4.1, 0.5], palmier: [3.0, 6.3, 0.3], cactus: [1.3, 1.5, 0.3] };
+    for (const a of this.arbres) {
+      const [R, hc, force] = TACHES[a.espece] || TACHES.feuillu;
+      tache(a.x + OMBRE_X * hc * a.s, a.z + OMBRE_Z * hc * a.s, R * a.s, force);
+    }
+    for (const ro of this.rochers) tache(ro.x, ro.z, 1.6 * ro.s + 0.6, 0.35);
+    for (const mm of this.maisons) {
+      const i0 = Math.max(0, Math.floor((mm.x0 - 3 + DEMI) / PAS)), i1 = Math.min(N - 1, Math.ceil((mm.x1 + 3 + DEMI) / PAS));
+      const j0 = Math.max(0, Math.floor((mm.z0 - 3 + DEMI) / PAS)), j1 = Math.min(N - 1, Math.ceil((mm.z1 + 3 + DEMI) / PAS));
+      for (let iz = j0; iz <= j1; iz++) for (let ix = i0; ix <= i1; ix++) {
+        const x = -DEMI + ix * PAS, z = -DEMI + iz * PAS;
+        const d = Math.hypot(Math.max(mm.x0 - x, 0, x - mm.x1), Math.max(mm.z0 - z, 0, z - mm.z1));
+        if (d >= 3) continue;
+        const u = 1 - d / 3, k = iz * N + ix;
+        occ[k] = 1 - (1 - occ[k]) * (1 - 0.42 * u * u);
+      }
+    }
+    const solA = new Uint8Array(N * N * 4), solB = new Uint8Array(N * N * 4);
+    for (let k = 0; k < N * N; k++) {
+      for (let j = 0; j < 4; j++) solA[k * 4 + j] = Math.round(poids[k * 7 + j] * 255);
+      for (let j = 0; j < 3; j++) solB[k * 4 + j] = Math.round(poids[k * 7 + 4 + j] * 255);
+      solB[k * 4 + 3] = Math.round(Math.min(0.8, occ[k]) * 255);
+    }
+    // Où pousse l'herbe dense autour du joueur (moyenne / haute) : prairie, pas sur les chemins, places, champs ni maisons
+    let masqueHerbe = null;
+    if (herbe > 0 && qualite !== 'basse') {
+      masqueHerbe = new Uint8Array(N * N);
+      for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
+        const k = iz * N + ix, h = H[k], w = poids[k * 7 + HERBE];
+        if (h < 1.25 || h > 20 || w < 0.25) continue;
+        const x = -DEMI + ix * PAS, z = -DEMI + iz * PAS;
+        if (this.biome(x, z) !== 'prairie' || this.dansChamp(x, z) || this.dansLieu(x, z, 1) || !this.libreDeMaison(x, z, 2.5)) continue;
+        masqueHerbe[k] = Math.round(Math.min(1, w * (1 - occ[k] * 0.6)) * 255);
+      }
+    }
     const tout = new Uint32Array((N - 1) * (N - 1) * 6);
     let ti = 0;
     for (let iz = 0; iz < N - 1; iz++) for (let ix = 0; ix < N - 1; ix++) {
@@ -1541,8 +1892,10 @@ export class Monde {
     g.setIndex(new THREE.BufferAttribute(tout, 1));
     g.computeVertexNormals();
     const aNor = g.getAttribute('normal');
+    const aSolA = new THREE.BufferAttribute(solA, 4, true), aSolB = new THREE.BufferAttribute(solB, 4, true);
     // 8 × 8 blocs qui partagent les mêmes sommets : three.js ne dessine que ceux qui sont dans la vue
-    const matSol = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // (sol réaliste : textures mélangées, relief en moyenne/haute ; voir realisme.js)
+    const matSol = materiauSol(qualite);
     this.matSol = matSol;
     const NBT = 8, Q = Math.ceil((N - 1) / NBT);
     for (let bz = 0; bz < NBT; bz++) for (let bx = 0; bx < NBT; bx++) {
@@ -1557,6 +1910,7 @@ export class Monde {
       }
       const gb = new THREE.BufferGeometry();
       gb.setAttribute('position', aPos); gb.setAttribute('color', aCol); gb.setAttribute('normal', aNor);
+      gb.setAttribute('aSolA', aSolA); gb.setAttribute('aSolB', aSolB);
       gb.setIndex(new THREE.BufferAttribute(idb, 1));
       const cx = -DEMI + (x0 + x1) / 2 * PAS, cz = -DEMI + (z0 + z1) / 2 * PAS, demi = (x1 - x0) * PAS / 2;
       gb.boundingBox = new THREE.Box3(new THREE.Vector3(cx - demi, hmin - 1, cz - demi), new THREE.Vector3(cx + demi, hmax + 1, cz + demi));
@@ -1567,7 +1921,9 @@ export class Monde {
     }
 
     // Bâtiments, vitres, lumières, écrans des postes de jeu
-    const matMaisons = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // (rendu réaliste : léger grain d'enduit / béton, lumière du ciel en moyenne et haute)
+    const physique = qualite !== 'basse';
+    const matMaisons = patcherMaisons(physique ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, envMapIntensity: 0.55 }) : new THREE.MeshLambertMaterial({ vertexColors: true }));
     for (const geo of this.geosMaisons) {
       const maisons = new THREE.Mesh(geo, matMaisons);
       maisons.castShadow = ombres; maisons.receiveShadow = true;
@@ -1638,22 +1994,97 @@ export class Monde {
       }
       return m;
     };
-    this.lotsTroncs = new Lots(troncV || tronc, matArbre(troncV || tronc), { ombres, loin: troncV ? { geo: tronc, mat: matArbre(tronc), d: LOIN } : null });
+    // rendu réaliste : écorce texturée sur les troncs ; couronnes arrondies, tachetées, lumière qui passe à travers
+    this.lotsTroncs = new Lots(troncV || tronc, materiauTronc(qualite, aCouleurs(troncV || tronc)), { ombres, loin: troncV ? { geo: tronc, mat: materiauTronc(qualite, false), d: LOIN } : null });
+    const CENTRES = { sapin: 0.45, sapinNeige: 0.45, feuillu: 0, palmier: -0.1 };
+    const matCouronne = (g, esp, side, force, bouge) => {
+      if (esp === 'cactus') return matArbre(g, side, force, bouge);
+      const o = { color: '#ffffff', vertexColors: force || aCouleurs(g), side };
+      const m = physique ? new THREE.MeshStandardMaterial({ ...o, roughness: 0.82, metalness: 0, envMapIntensity: 0.6 }) : new THREE.MeshLambertMaterial(o);
+      if (side === THREE.FrontSide) m.shadowSide = THREE.BackSide; // (pas de petites rayures d'ombre sur le feuillage arrondi)
+      return patcherFeuillage(m, { centreY: CENTRES[esp], vent: bouge && vent ? this.uVent : null, arrondi: esp === 'palmier' ? 0.3 : 0.6, cle: 'couronne' + (physique ? 'P' : 'L') + (o.vertexColors ? 'c' : '') + (side === THREE.DoubleSide ? 'd' : '') });
+    };
     this.lotsCouronnes = {};
     for (const esp of Object.keys(geos)) {
       const side = esp === 'palmier' ? THREE.DoubleSide : THREE.FrontSide, vc = esp === 'sapinNeige' || esp === 'palmier';
       const bouge = esp !== 'cactus';
-      const loin = geos[esp] !== simples[esp] ? { geo: simples[esp], mat: matArbre(simples[esp], side, vc, bouge), d: LOIN } : null;
-      this.lotsCouronnes[esp] = new Lots(geos[esp], matArbre(geos[esp], side, vc, bouge), { ombres, loin });
+      const loin = geos[esp] !== simples[esp] ? { geo: simples[esp], mat: matCouronne(simples[esp], esp, side, vc, bouge), d: LOIN } : null;
+      this.lotsCouronnes[esp] = new Lots(geos[esp], matCouronne(geos[esp], esp, side, vc, bouge), { ombres, loin });
     }
+    // (couleurs plus naturelles que les verts « dessin animé » de la saison 1 ; même choix par arbre)
     const COULEURS = {
-      sapin: ['#2f7d3b', '#27703a', '#3a8a45', '#22603a', '#336f3f'], feuillu: ['#5cb34c', '#4fa043', '#6cbd52', '#79c75a', '#4a9a48'],
-      cactus: ['#4f9a4a', '#5aa652', '#478c45'], sapinNeige: ['#ffffff', '#f0f6ff'], palmier: ['#ffffff', '#e8ffe0'],
+      sapin: ['#2f5b31', '#29502d', '#36623a', '#24472d', '#305735'], feuillu: ['#53803a', '#4a7533', '#5d8a3f', '#679245', '#447036'],
+      cactus: ['#587a4c', '#628455', '#4f6f45'], sapinNeige: ['#ffffff', '#f0f6ff'], palmier: ['#e8f0d8', '#d8e8c8'],
     };
-    const AUTOMNE = ['#e08a2c', '#e8b53a', '#d4552c', '#c9732c'];
+    const AUTOMNE = ['#c2782c', '#cba13c', '#b3512d', '#ad6a2e'];
     const BOIS_T = ['#7a4e2a', '#6b4423', '#8a5a33'];
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    // Saison 2 : arbres entiers modélisés (modeles/deco_saison2_v001.glb), variante a ou b choisie par hachage des
+    // coordonnées (aucun tirage). Le bois (écorce réaliste) et le feuillage (realisme.js) sont deux morceaux dessinés avec
+    // la même matrice. De près : le modèle complet (moyenne, haute) ou sa version légère (basse) ; au loin : la version
+    // légère (moyenne, haute) ou les formes simples du code, à la couleur moyenne du modèle (basse).
+    const S2 = formesS2();
+    this.lotsArbresS2 = {};
+    // (les modèles de la saison 2 ont plus de triangles : leur forme détaillée est gardée moins loin, par blocs de 208 m)
+    const LOIN_S2 = vegetationFine ? 70 : 40, LOIN_R2 = vegetationFine ? 60 : 30;
+    const REF_BOIS = new THREE.Color('#734a27'); // (même brun de référence que materiauTronc)
+    const matBoisS2 = S2 ? (vent ? ventS2(ecorceS2(materiauTronc(qualite, true)), this.uVent) : ecorceS2(materiauTronc(qualite, true))) : null;
+    const matsFeuillesS2 = {};
+    const matFeuillesS2 = f => {
+      if (matsFeuillesS2[f.espece]) return matsFeuillesS2[f.espece];
+      const o = { color: '#ffffff', vertexColors: true, side: f.double ? THREE.DoubleSide : THREE.FrontSide };
+      let m = physique ? new THREE.MeshStandardMaterial({ ...o, roughness: f.espece === 'cactus' ? 0.7 : 0.82, metalness: 0, envMapIntensity: 0.6 }) : new THREE.MeshLambertMaterial(o);
+      if (!f.double) m.shadowSide = THREE.BackSide; // (pas de petites rayures d'ombre sur le feuillage arrondi)
+      if (f.espece !== 'cactus') {
+        m = patcherFeuillage(m, { centreY: f.centreY, vent: null, arrondi: f.espece === 'palmier' ? 0.3 : 0.5, cle: 'couronneS2' + (physique ? 'P' : 'L') + (f.double ? 'd' : '') });
+        if (vent) m = ventS2(m, this.uVent);
+      }
+      return (matsFeuillesS2[f.espece] = m);
+    };
+    // formes simples du code dans le repère d'un arbre entier (pied 10 cm sous le sol), à la couleur moyenne du modèle
+    const simpleS2 = (g, ty, sx, sy, sz, couleur) => uniS2(g, couleur, new THREE.Matrix4().makeScale(sx, sy, sz).setPosition(0, ty, 0));
+    // sapin enneigé lointain (basse) : la forme du code garde sa neige blanche et ses aiguilles vertes (une seule couleur
+    // moyenne en ferait une tache gris-vert pâle, sans le contraste blanc / vert qu'on voyait avant à l'accueil)
+    const pinNeigeS2 = () => { const s = pinNeige.index ? pinNeige.toNonIndexed() : pinNeige.clone(); s.deleteAttribute('uv'); return s.applyMatrix4(new THREE.Matrix4().makeScale(2.3, 4.6, 2.3).setPosition(0, 1.5, 0)); };
+    const lotsArbreS2 = nom => {
+      if (this.lotsArbresS2[nom]) return this.lotsArbresS2[nom];
+      const f = S2.arbres[nom], esp = f.espece, pres = vegetationFine ? f.complet : f.leger;
+      let loin = f.leger;
+      if (!vegetationFine) {
+        const palm = esp === 'palmier';
+        loin = {
+          bois: f.moyBois ? simpleS2(tronc, -0.1, palm ? 0.55 : 1, palm ? 6.4 : 3.6, palm ? 0.55 : 1, f.moyBois) : null,
+          feuilles: esp === 'feuillu' ? simpleS2(feuillu, 4.0, 2.3, 2.0, 2.3, f.moyFeuilles) : esp === 'cactus' ? simpleS2(cactus, -0.1, 1, 1, 1, f.moyFeuilles)
+            : palm ? simpleS2(palme, 6.2, 1, 1, 1, f.moyFeuilles) : esp === 'sapinNeige' ? pinNeigeS2() : simpleS2(pin, 1.5, 2.3, 4.6, 2.3, f.moyFeuilles),
+        };
+      }
+      const mF = matFeuillesS2(f), aLoin = loin.feuilles !== pres.feuilles;
+      // au loin, bois et feuillage ne font qu'une forme (un seul dessin par bloc) avec le matériau du feuillage ;
+      // le bois détaillé (écorce) n'est gardé que de près, jusqu'à la même limite que le feuillage détaillé
+      const geoLoin = aLoin ? (loin.bois ? fusionS2(loin.bois, loin.feuilles) : loin.feuilles) : null;
+      return (this.lotsArbresS2[nom] = {
+        t: pres.bois ? new Lots(pres.bois, matBoisS2, { ombres, distance: aLoin ? LOIN_S2 + BLOC * (0.5 - 0.71) : Infinity }) : null,
+        c: new Lots(pres.feuilles, mF, { ombres, loin: aLoin ? { geo: geoLoin, mat: mF, d: LOIN_S2 } : null }),
+      });
+    };
     for (const a of this.arbres) {
+      const nomsS2 = S2 && S2.especes[a.espece];
+      if (nomsS2) {
+        const nom = nomsS2[Math.floor(hacher(a.x, a.z, 1) * nomsS2.length)], f = S2.arbres[nom], L = lotsArbreS2(nom);
+        e.set(0, a.id * 1.7, 0); q.setFromEuler(e);
+        this.matriceArbreS2(a, q, m4, v, sc);
+        a.s2 = nom;
+        // teintes : mêmes choix qu'avant (bois, palette, automne), rapprochées des vraies couleurs du modèle
+        // (bois : sa couleur moyenne visée = le brun de référence de l'écorce réaliste, un peu plus clair ou foncé selon
+        // l'arbre comme avant ; sinon l'écorce de realisme.js vire au gris-bleu)
+        const kB = a.espece === 'palmier' ? [1.12, 1.06, 1] : [[1, 1, 1], [0.86, 0.86, 0.86], [1.14, 1.12, 1.08]][a.id % 3];
+        a.lotT = L.t ? L.t.ajouter(a.x, a.z, m4, teinteS2(c, [REF_BOIS.r * kB[0], REF_BOIS.g * kB[1], REF_BOIS.b * kB[2]], f.moyBois, 0)) : null;
+        const l = COULEURS[a.espece], reel = a.espece === 'sapinNeige' || a.espece === 'palmier';
+        c.set(a.espece === 'feuillu' && a.teinte > 0.86 ? AUTOMNE[Math.floor((a.teinte - 0.86) / 0.14 * 4)] : l[Math.floor(a.teinte * l.length) % l.length]);
+        const voulu = reel ? f.moyFeuilles.map((x, i) => x * [c.r, c.g, c.b][i]) : [c.r * 0.95, c.g * 0.95, c.b * 0.95];
+        a.lotC = L.c.ajouter(a.x, a.z, m4, teinteS2(c, voulu, f.moyFeuilles, reel ? 0.35 : 0.2));
+        continue;
+      }
       e.set(a.espece === 'palmier' ? 0.08 : 0, a.id * 1.7, 0); q.setFromEuler(e);
       this.matriceTronc(a, q, m4, v, sc);
       a.lotT = this.lotsTroncs.ajouter(a.x, a.z, m4, c.set(a.espece === 'palmier' ? '#a07a50' : BOIS_T[a.id % 3]));
@@ -1663,23 +2094,42 @@ export class Monde {
     }
     this.lotsTroncs.construire(this.groupe, this.distants);
     for (const lot of Object.values(this.lotsCouronnes)) lot.construire(this.groupe, this.distants);
+    for (const L of Object.values(this.lotsArbresS2)) { if (L.t) L.t.construire(this.groupe, this.distants); L.c.construire(this.groupe, this.distants); }
 
     // Rochers
     // (3 formes modélisées qui alternent ; sinon le dodécaèdre du code. ro.forme / ro.iRocher = sa place dans this.iRochersFormes)
-    const formesR = [veg('rocher_1'), veg('rocher_2'), veg('rocher_3')].filter(Boolean);
-    if (!formesR.length) formesR.push(new THREE.DodecahedronGeometry(1, 0));
-    for (const ro of this.rochers) ro.forme = ro.id % formesR.length;
-    this.lotsRochers = formesR.map(g => new Lots(g, new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: aCouleurs(g) }), { ombres }));
+    // Saison 2 : les 3 rochers de deco_saison2_v001.glb (forme choisie par hachage) ; au loin, un dodécaèdre de leur couleur
+    const rS2 = S2 && S2.rochers.length ? S2.rochers : null;
+    if (rS2) {
+      const matR = materiauRocher(qualite, true); // (roche texturée, realisme.js)
+      this.lotsRochers = rS2.map(f => new Lots(f.geo, matR, { ombres, loin: { geo: f.loin, mat: matR, d: LOIN_R2 } }));
+      for (const ro of this.rochers) ro.forme = Math.floor(hacher(ro.x, ro.z, 2) * rS2.length);
+    } else {
+      const formesR = [veg('rocher_1'), veg('rocher_2'), veg('rocher_3')].filter(Boolean);
+      if (!formesR.length) formesR.push(new THREE.DodecahedronGeometry(1, 0));
+      for (const ro of this.rochers) ro.forme = ro.id % formesR.length;
+      this.lotsRochers = formesR.map(g => new Lots(g, materiauRocher(qualite, aCouleurs(g)), { ombres })); // (roche texturée, realisme.js)
+    }
     const GRIS = { prairie: ['#9a9ea6', '#8a8f98', '#a7a29a', '#7f858e'], desert: ['#c98b5a', '#b8774a', '#d49a68'], neige: ['#cfd6de', '#b9c2cc', '#dfe5ec'] };
     for (const ro of this.rochers) {
       e.set(0.3, ro.rot, 0.2); q.setFromEuler(e);
       m4.compose(v.set(ro.x, ro.y, ro.z), q, sc.set(ro.s * 1.1, ro.s * 0.85, ro.s));
       const l = GRIS[ro.biome] || GRIS.prairie;
-      ro.lot = this.lotsRochers[ro.forme].ajouter(ro.x, ro.z, m4, c.set(l[Math.floor(ro.teinte * l.length)]));
+      c.set(l[Math.floor(ro.teinte * l.length)]);
+      // (rochers de la montagne : assez clairs pour que realisme.js pose de la neige dessus, comme avant)
+      if (rS2) { const k = ro.biome === 'neige' ? 1.15 : 0.75; teinteS2(c, [c.r * k, c.g * k, c.b * k], rS2[ro.forme].moy, ro.biome === 'neige' ? 0 : 0.5); }
+      ro.lot = this.lotsRochers[ro.forme].ajouter(ro.x, ro.z, m4, c);
     }
-    for (const lot of this.lotsRochers) lot.construire(this.groupe);
+    for (const lot of this.lotsRochers) lot.construire(this.groupe, rS2 ? this.distants : undefined);
 
     this.creerVegetation(r, herbe, ombres, vegetationFine);
+    if (S2) this.poserReveil(S2, physique, ombres); // objets du « Grand Réveil » (saison 2), purement décoratifs
+    // herbe dense autour du joueur (realisme.js) : un tapis qui suit la caméra (haute : plus dense et plus loin)
+    if (masqueHerbe && this.matHerbe) {
+      const haute = qualite === 'haute';
+      this.herbeProche = creerHerbeProche({ H, masque: masqueHerbe, n: N, pas: PAS, demi: DEMI, nombre: haute ? 26000 : 10000, taille: haute ? 56 : 40, uTemps: this.matHerbe.userData.uTemps });
+      this.groupe.add(this.herbeProche);
+    }
 
     // Coffres (le couvercle s'ouvre)
     this.matCoffre = new THREE.MeshLambertMaterial({ color: '#e0a91f', emissive: '#7a5200', emissiveIntensity: 0.9 });
@@ -1724,8 +2174,9 @@ export class Monde {
     }
 
     // Maisons faites dans Blender (modeles/integration.json)
+    // (saison 2 : les 4 maisons de deco_saison2_v001.glb à la place, mêmes empreintes, mêmes collisions ; voir maisonS2)
     for (const m of this.maisonsModeles || []) {
-      const v = (m.modele.objet && modeleGlb('maison:' + m.modele.id + ':' + m.modele.objet, { ombres })) || m.modele.scene.clone(true);
+      const v = (S2 && this.maisonS2(m, qualite, ombres)) || (m.modele.objet && modeleGlb('maison:' + m.modele.id + ':' + m.modele.objet, { ombres })) || m.modele.scene.clone(true);
       v.traverse(o => { if (o.isMesh) { o.castShadow = ombres; o.receiveShadow = true; if (/^COL[_.-]/i.test(o.userData.name || o.name || '')) o.visible = false; } });
       v.position.set(m.x, m.h0, m.z); v.rotation.y = m.angle;
       this.groupe.add(v);
@@ -1820,10 +2271,13 @@ export class Monde {
       }
     }
     this.nuages = new THREE.Mesh(mergeGeometries(gn), matNuage);
+    // (plus affichés : de vrais nuages sont peints dans le ciel dans toutes les qualités, effets.js ; gardés pour les
+    //  tirages de « rr », qui placent aussi les îles au loin)
+    this.nuages.visible = false;
     this.groupe.add(this.nuages);
 
     // Îles au loin
-    const loin = new THREE.MeshLambertMaterial({ color: '#6a9a6a', flatShading: true });
+    const loin = new THREE.MeshLambertMaterial({ color: '#4f6a4c' }); // (plus sombres et adoucies : on les voit à travers l'air)
     for (let n = 0; n < 8; n++) {
       const a = n / 8 * Math.PI * 2 + rr(), d = DEMI * 2.3 + rr() * 300;
       const ile = new THREE.Mesh(new THREE.ConeGeometry(60 + rr() * 100, 25 + rr() * 60, 7), loin);
@@ -1937,75 +2391,230 @@ export class Monde {
     // Buissons (verts dans la prairie, secs dans le désert)
     const nbB = 340 * SURFACE;
     const buissonV = INTEGRATION.vegetation && vegetationFine ? geometrieGlb('inst_buisson') : null; // forme modélisée, sinon l'icosaèdre du code
-    const buissons = new Lots(buissonV || new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: !!(buissonV && buissonV.attributes.color) }), { ombres, distance: 430 });
+    // (feuillage réaliste : volume arrondi, taches, lumière qui passe à travers ; couleurs plus naturelles, mêmes tirages)
+    const physique = (this.qualiteRendu || 'haute') !== 'basse';
+    const oB = { color: '#ffffff', vertexColors: !!(buissonV && buissonV.attributes.color) };
+    const matBuisson = patcherFeuillage(physique ? new THREE.MeshStandardMaterial({ ...oB, roughness: 0.85, metalness: 0, envMapIntensity: 0.6 }) : new THREE.MeshLambertMaterial(oB), { centreY: 0, decalageOmbre: 0.3, cle: 'buisson' + (physique ? 'P' : 'L') + (oB.vertexColors ? 'c' : '') });
+    matBuisson.shadowSide = THREE.BackSide; // (pas de petites rayures d'ombre sur le feuillage arrondi)
+    const buissons = new Lots(buissonV || new THREE.IcosahedronGeometry(1, 0), matBuisson, { ombres, distance: 430 });
+    // Saison 2 : buisson a (prairie) et b (sec, désert) de deco_saison2_v001.glb, posés droits ; au loin (170 m) un
+    // icosaèdre de leur couleur. Mêmes places, tailles et tirages qu'avant.
+    const F = formesS2(), bS2 = F && F.buissons.prairie && F.buissons.desert ? F.buissons : null;
+    let bP = null, bD = null;
+    if (bS2) {
+      const oS2 = { color: '#ffffff', vertexColors: true };
+      const matBS2 = patcherFeuillage(physique ? new THREE.MeshStandardMaterial({ ...oS2, roughness: 0.85, metalness: 0, envMapIntensity: 0.6 }) : new THREE.MeshLambertMaterial(oS2), { centreY: 0.25, decalageOmbre: 0.3, cle: 'buissonS2' + (physique ? 'P' : 'L') });
+      matBS2.shadowSide = THREE.BackSide;
+      const dB = vegetationFine ? 60 : 30; // (forme détaillée gardée moins loin : plus de triangles qu'avant)
+      bP = new Lots(bS2.prairie.geo, matBS2, { ombres, distance: 430, loin: { geo: bS2.prairie.loin, mat: matBS2, d: dB } });
+      bD = new Lots(bS2.desert.geo, matBS2, { ombres, distance: 430, loin: { geo: bS2.desert.loin, mat: matBS2, d: dB } });
+    }
     for (let i = 0; i < nbB; i++) {
       const p = place(2, 1.3, 20, ['prairie', 'desert']); if (!p) continue;
       const desert = this.biome(p[0], p[2]) === 'desert';
       const s = (desert ? 0.4 : 0.6) + r() * 0.7;
-      e.set(r(), r() * 6, 0); q.setFromEuler(e);
+      const penche = r(), cap = r() * 6;
+      e.set(bS2 ? 0 : penche, cap, 0); q.setFromEuler(e);
       m4.compose(v.set(p[0], p[1] + 0.25 * s, p[2]), q, sc.set(1.2 * s, 0.85 * s, 1.1 * s));
-      buissons.ajouter(p[0], p[2], m4, desert ? c.setHSL(0.09 + r() * 0.04, 0.35, 0.38) : c.setHSL(0.27 + r() * 0.06, 0.5, 0.3 + r() * 0.08));
+      if (desert) c.setHSL(0.09 + r() * 0.04, 0.32, 0.16); else c.setHSL(0.25 + r() * 0.06, 0.5, 0.1 + r() * 0.05);
+      if (bS2) (desert ? bD : bP).ajouter(p[0], p[2], m4, teinteS2(c, [c.r, c.g, c.b], bS2[desert ? 'desert' : 'prairie'].moy, 0.3));
+      else buissons.ajouter(p[0], p[2], m4, c);
     }
     buissons.construire(this.groupe, this.distants);
+    if (bS2) { bP.construire(this.groupe, this.distants); bD.construire(this.groupe, this.distants); }
     if (herbe <= 0) return;
-    // Herbe qui bouge avec le vent
+    // Herbe qui bouge avec le vent : 7 brins par touffe (plus dense), plus sombres au pied et clairs à la pointe ;
+    // leurs normales regardent vers le ciel (éclairés comme le sol : pas de brins noirs ou blancs selon l'angle)
     const touffe = new THREE.BufferGeometry();
-    const P = [], C = [];
-    for (let k = 0; k < 4; k++) {
-      const a = k / 4 * Math.PI + 0.3, l = 0.07, hh = 0.42 + (k % 2) * 0.16, pench = 0.14;
-      const cx = Math.cos(a) * l, cz = Math.sin(a) * l, ox = Math.cos(a + 1.3) * 0.06, oz = Math.sin(a + 1.3) * 0.06;
+    const P = [], C = [], NO = [];
+    for (let k = 0; k < 7; k++) {
+      const a = k / 7 * Math.PI * 2 + 0.3, l = 0.05 + (k % 3) * 0.012, hh = 0.36 + ((k * 5) % 7) * 0.045, pench = 0.1 + (k % 2) * 0.08;
+      const rr = 0.05 + (k % 3) * 0.06, ox = Math.cos(a * 1.7) * rr, oz = Math.sin(a * 1.7) * rr;
+      const cx = Math.cos(a) * l, cz = Math.sin(a) * l;
       P.push(ox - cx, 0, oz - cz, ox + cx, 0, oz + cz, ox + Math.cos(a + 1.57) * pench, hh, oz + Math.sin(a + 1.57) * pench);
-      C.push(0.45, 0.6, 0.35, 0.45, 0.6, 0.35, 1.25, 1.3, 1.0);
+      const j = 0.92 + (k % 4) * 0.05; // chaque brin a sa propre nuance
+      C.push(0.36 * j, 0.46 * j, 0.28 * j, 0.36 * j, 0.46 * j, 0.28 * j, 1.12 * j, 1.2 * j, 0.8 * j);
+      NO.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
     }
     touffe.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     touffe.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-    touffe.computeVertexNormals();
+    touffe.setAttribute('normal', new THREE.Float32BufferAttribute(NO, 3));
     const matHerbe = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     matHerbe.userData.uTemps = { value: 0 };
-    matHerbe.onBeforeCompile = sh => {
-      sh.uniforms.uTemps = matHerbe.userData.uTemps;
-      sh.vertexShader = 'uniform float uTemps;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-        float ph = instanceMatrix[3].x * 0.21 + instanceMatrix[3].z * 0.17;
-        transformed.x += sin(uTemps * 2.1 + ph) * 0.09 * position.y * 2.0;
-        transformed.z += cos(uTemps * 1.7 + ph) * 0.06 * position.y * 2.0;
-        #endif`);
-    };
+    patcherHerbe(matHerbe, matHerbe.userData.uTemps); // vent en rafales, apparition douce, contre-jour (realisme.js)
     this.matHerbe = matHerbe;
     const nbH = Math.floor(11000 * SURFACE * herbe);
     const iHerbe = new Lots(touffe, matHerbe, { distance: 130 });
+    // Saison 2 : touffes modélisées (a : prairie ; b : herbe sèche, juste derrière les plages), mêmes places et tirages
+    // (au-delà du bloc proche, l'ancienne touffe de 7 brins, recolorée comme le modèle : 4 fois moins de triangles)
+    const hS2 = F && F.herbe.a ? F.herbe : null;
+    const touffeLoin = moy => {
+      const g = touffe.clone(), C = g.attributes.color, m0 = couleurMoyenneS2(touffe);
+      for (let i = 0; i < C.count; i++) C.setXYZ(i, C.getX(i) * moy[0] / m0[0], C.getY(i) * moy[1] / m0[1], C.getZ(i) * moy[2] / m0[2]);
+      return g;
+    };
+    const iHerbeA = hS2 ? new Lots(hS2.a.geo, matHerbe, { distance: 130, loin: { geo: touffeLoin(hS2.a.moy), mat: matHerbe, d: 30 } }) : null;
+    const iHerbeB = hS2 && hS2.b ? new Lots(hS2.b.geo, matHerbe, { distance: 130, loin: { geo: touffeLoin(hS2.b.moy), mat: matHerbe, d: 30 } }) : null;
     for (let i = 0; i < nbH; i++) {
       const p = place(0.8, 1.2, 20); if (!p) continue;
       const s = 0.8 + r() * 0.9;
       e.set(0, r() * 6.28, 0); q.setFromEuler(e);
       m4.compose(v.set(p[0], p[1] - 0.05, p[2]), q, sc.set(s, s, s));
-      iHerbe.ajouter(p[0], p[2], m4, c.setHSL(0.24 + r() * 0.08, 0.55, 0.42 + r() * 0.1));
+      c.setHSL(0.21 + r() * 0.07, 0.5, 0.15 + r() * 0.06); // (vert naturel, mêmes tirages)
+      if (hS2) {
+        const sec = iHerbeB && p[1] < 2.2;
+        (sec ? iHerbeB : iHerbeA).ajouter(p[0], p[2], m4, teinteS2(c, [c.r * 0.6, c.g * 0.7, c.b * 0.45], (sec ? hS2.b : hS2.a).moy, 0.55));
+      } else iHerbe.ajouter(p[0], p[2], m4, c);
     }
     iHerbe.construire(this.groupe, this.distants);
+    if (iHerbeA) iHerbeA.construire(this.groupe, this.distants);
+    if (iHerbeB) iHerbeB.construire(this.groupe, this.distants);
     const nbF = Math.floor(2600 * SURFACE * herbe);
     const tige = new THREE.BoxGeometry(0.03, 0.34, 0.03).translate(0, 0.17, 0);
     const petales = new THREE.BoxGeometry(0.16, 0.08, 0.16).translate(0, 0.36, 0);
     const iTiges = new Lots(tige, new THREE.MeshLambertMaterial({ color: '#3f8f3a' }), { distance: 110 });
     const iPetales = new Lots(petales, new THREE.MeshLambertMaterial({ color: '#ffffff' }), { distance: 110 });
+    // Saison 2 : fleurs modélisées a / b (choisies par hachage de la touffe) ; les pétales gardent les 6 couleurs d'avant
+    const fS2 = F && F.fleurs.length ? F.fleurs : null;
+    let lotsF = null;
+    if (fS2) {
+      const matTigeS2 = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const matPetalesS2 = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      lotsF = fS2.map(f => ({ t: f.tige ? new Lots(f.tige, matTigeS2, { distance: 110 }) : null, p: new Lots(f.petales, matPetalesS2, { distance: 110 }) }));
+    }
     const FLEURS = ['#ff5d73', '#ffd23f', '#ffffff', '#b552ff', '#ff8c1a', '#6ec8ff'];
     let nb = 0;
     for (let i = 0; i < nbF; i += 3) {
       const p = place(1, 1.4, 18); if (!p) continue;
       const col = FLEURS[Math.floor(r() * FLEURS.length)];
+      const LF = lotsF ? lotsF[Math.floor(hacher(p[0], p[2], 21) * lotsF.length)] : null;
       for (let k = 0; k < 3 && nb < nbF; k++) {
         const x = p[0] + (r() - 0.5) * 2, z = p[2] + (r() - 0.5) * 2;
         const s = 0.8 + r() * 0.6;
         e.set(0, r() * 6.28, 0); q.setFromEuler(e);
         m4.compose(v.set(x, this.hauteurTerrain(x, z) - 0.03, z), q, sc.set(s, s, s));
+        if (LF) { if (LF.t) LF.t.ajouter(x, z, m4); LF.p.ajouter(x, z, m4, c.set(col)); nb++; continue; }
         iTiges.ajouter(x, z, m4); iPetales.ajouter(x, z, m4, c.set(col)); nb++;
       }
     }
     iTiges.construire(this.groupe, this.distants); iPetales.construire(this.groupe, this.distants);
+    for (const L of lotsF || []) { if (L.t) L.t.construire(this.groupe, this.distants); L.p.construire(this.groupe, this.distants); }
+  }
+
+  // Objets du « Grand Réveil » (l'île vient de remonter de la mer) : coquillages, étoiles de mer, algues, laisse de mer,
+  // bois flotté, coraux, épaves, ancres, bouées, lanternes. Posés sur les plages, au bord des lacs et des rivières et autour
+  // du Labo de Bip, à des places choisies par HACHAGE (aucun tirage, aucune collision, rien ne compte dans le jeu).
+  // Les petits ne sont dessinés qu'à moins de ~80 m, les grands à moins de ~150 m (par blocs).
+  poserReveil(F, physique, ombres) {
+    const R = F.reveil;
+    if (!Object.keys(R).length) return;
+    const o = { vertexColors: true };
+    const M = {
+      simple: physique ? new THREE.MeshStandardMaterial({ ...o, roughness: 0.86, metalness: 0, envMapIntensity: 0.6 }) : new THREE.MeshLambertMaterial(o),
+      double: physique ? new THREE.MeshStandardMaterial({ ...o, roughness: 0.8, metalness: 0, envMapIntensity: 0.6, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ ...o, side: THREE.DoubleSide }),
+      lumiere: new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.644, 0.195).multiplyScalar(1.6), toneMapped: false }),
+    };
+    const lots = {};
+    const lot = nom => lots[nom] || (lots[nom] = new Lots(R[nom].geo, R[nom].sortes.length > 1 ? R[nom].sortes.map(s => M[s]) : M[R[nom].sortes[0]],
+      { ombres: ombres && OMBRES_S2.has(nom), distance: GRANDS_S2.has(nom) ? 150 : 80 }));
+    // place libre : aucune boîte (mur, arbre, rocher, construction) à moins de r mètres (lecture seule de la grille)
+    const libre = (x, z, r, h) => {
+      for (let cx = Math.floor((x - r) / CH); cx <= Math.floor((x + r) / CH); cx++) for (let cz = Math.floor((z - r) / CH); cz <= Math.floor((z + r) / CH); cz++) {
+        for (const b of this.cellules.get(cx * 1000 + cz) || []) if (b.maxY > h + 0.15 && b.minY < h + 3 && b.maxX > x - r && b.minX < x + r && b.maxZ > z - r && b.minZ < z + r) return false;
+      }
+      return true;
+    };
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qn = new THREE.Quaternion(), v = new THREE.Vector3(), un = new THREE.Vector3(1, 1, 1);
+    const haut = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3();
+    // pente du sol au point (x, z) : [dh/dx, dh/dz]
+    const pente = (x, z) => [(this.hauteurTerrain(x + 0.8, z) - this.hauteurTerrain(x - 0.8, z)) / 1.6, (this.hauteurTerrain(x, z + 0.8) - this.hauteurTerrain(x, z - 0.8)) / 1.6];
+    const poser = (nom, x, z, cap, droit = false, enfonce = 0) => {
+      if (!R[nom]) return;
+      const h = this.hauteurTerrain(x, z), [gx, gz] = pente(x, z);
+      q.setFromAxisAngle(haut, cap);
+      if (!droit) q.premultiply(qn.setFromUnitVectors(haut, nrm.set(-gx, 1, -gz).normalize())); // (posé à plat sur la pente)
+      m4.compose(v.set(x, h - 0.02 - enfonce, z), q, un);
+      lot(nom).ajouter(x, z, m4);
+    };
+    const choisir = (table, u) => { let t = 0; for (const [nom, p] of table) { t += p; if (u < t) return nom; } return null; };
+    const raide = (x, z, max = 0.45) => Math.hypot(...pente(x, z)) > max; // (pas sur les falaises ni les talus)
+    // barque (et ancre) : grandes, mais sans collision (balles et joueurs passent au travers) : la barque seulement au ras
+    // de l'eau, un peu enfoncée dans le sable ; les deux loin du butin et des coffres, là où personne ne cherche à
+    // s'abriter (lecture seule des points de butin et des coffres : rien ne change dans le jeu)
+    const loinDuButin = (x, z, d) => !this.pointsButin.some(p => Math.hypot(p.x - x, p.z - z) < d) && !this.coffres.some(c => Math.hypot(c.x - x, c.z - z) < d);
+    const PLAGE = [['deco_coquillage_a', 0.15], ['deco_coquillage_b', 0.1], ['deco_etoile_mer', 0.11], ['deco_algues', 0.14], ['deco_laisse_mer', 0.14], ['deco_bois_flotte', 0.1],
+      ['deco_corail_a', 0.07], ['deco_corail_b', 0.06], ['deco_bouee_a', 0.03], ['deco_bouee_b', 0.03], ['deco_epave_barque', 0.02], ['deco_ancre', 0.02], ['deco_lanterne_a', 0.03]];
+    const BERGE = [['deco_algues', 0.3], ['deco_bois_flotte', 0.25], ['deco_laisse_mer', 0.15], ['deco_coquillage_b', 0.12], ['deco_lanterne_a', 0.08], ['deco_lanterne_b', 0.1]];
+    const PRES_DU_LABO = [['deco_corail_a', 0.2], ['deco_corail_b', 0.18], ['deco_coquillage_a', 0.17], ['deco_etoile_mer', 0.15], ['deco_algues', 0.15], ['deco_bois_flotte', 0.15]];
+    // 1) plages de la mer, bords des lacs et des rivières : une grille de 4,5 m, un point secoué par case
+    const P = 4.5;
+    for (let gz = -DEMI + P / 2; gz < DEMI; gz += P) for (let gx = -DEMI + P / 2; gx < DEMI; gx += P) {
+      const x = gx + (hacher(gx, gz, 12) - 0.5) * P * 0.9, z = gz + (hacher(gx, gz, 13) - 0.5) * P * 0.9;
+      const h = this.hauteurTerrain(x, z);
+      if (h < 0.35 || h > 1.6) continue;
+      let zone;
+      if (this.presDunLac(x, z, 10)) zone = 'berge';
+      else if (this.distanceRiviere(x, z, 20) < 19) zone = 'berge';
+      else if (h < 1.05 && Math.hypot(x, z) > DEMI * 0.5) zone = 'plage';
+      else continue;
+      if (hacher(gx, gz, 11) > (zone === 'plage' ? 0.45 : 0.22)) continue;
+      const dr = this.distanceRoute(x, z);
+      if (dr < 2.6 || raide(x, z) || this.dansLieu(x, z, 1) || !this.libreDeMaison(x, z, 1.5) || !libre(x, z, 1.6, h)) continue;
+      let nom = choisir(zone === 'plage' ? PLAGE : BERGE, hacher(gx, gz, 14));
+      if (dr < 5 && zone === 'plage') nom = 'deco_lanterne_b'; // (une lanterne au bord des chemins qui arrivent à la plage)
+      if (nom === 'deco_epave_barque' && (h > 0.7 || !loinDuButin(x, z, 18))) nom = 'deco_laisse_mer';
+      if (nom === 'deco_ancre' && !loinDuButin(x, z, 12)) nom = 'deco_laisse_mer';
+      if (!nom) continue;
+      let cap = hacher(gx, gz, 15) * Math.PI * 2;
+      if (nom === 'deco_laisse_mer' || nom === 'deco_bois_flotte' || nom === 'deco_epave_barque') {
+        // le long du rivage : l'axe x du modèle suit la ligne de l'eau
+        const [px, pz] = pente(x, z);
+        if (Math.hypot(px, pz) > 1e-4) cap = Math.atan2(-px, -pz) + (hacher(gx, gz, 16) < 0.5 ? 0 : Math.PI);
+      }
+      poser(nom, x, z, cap, nom === 'deco_lanterne_b', nom === 'deco_epave_barque' ? 0.22 : 0);
+    }
+    // 2) autour du Labo de Bip (lieu de la collab) : un cercle de lanternes et des objets venus de la mer
+    const labo = this.lieux.find(l => l.type === 'arene');
+    if (labo) {
+      const RL = labo.rayon + 2.5, NBL = 18;
+      for (let k = 0; k < NBL; k++) {
+        const a = k / NBL * Math.PI * 2 + 0.17, x = labo.x + Math.cos(a) * RL, z = labo.z + Math.sin(a) * RL, h = this.hauteurTerrain(x, z);
+        if (h < 0.3 || raide(x, z, 0.8) || this.distanceRoute(x, z) < 2.2 || !this.libreDeMaison(x, z, 1) || !libre(x, z, 0.8, h)) continue;
+        poser('deco_lanterne_b', x, z, Math.atan2(Math.sin(a), -Math.cos(a)), true); // (la lanterne pend du côté du Labo)
+      }
+      for (let k = 0; k < 40; k++) {
+        const a = hacher(labo.x, labo.z, 100 + k) * Math.PI * 2, d = labo.rayon + 4 + hacher(labo.x, labo.z, 200 + k) * 12;
+        const x = labo.x + Math.cos(a) * d, z = labo.z + Math.sin(a) * d, h = this.hauteurTerrain(x, z);
+        if (h < 0.3 || raide(x, z) || this.distanceRoute(x, z) < 2.6 || this.dansLieu(x, z, 1) || !this.libreDeMaison(x, z, 1.5) || !libre(x, z, 1.2, h)) continue;
+        poser(choisir(PRES_DU_LABO, hacher(labo.x, labo.z, 300 + k)), x, z, hacher(labo.x, labo.z, 400 + k) * Math.PI * 2);
+      }
+    }
+    // 3) bouées échouées autour des ports
+    for (const l of this.lieux) {
+      if (l.type !== 'port') continue;
+      for (let k = 0; k < 14; k++) {
+        const a = hacher(l.x, l.z, 500 + k) * Math.PI * 2, d = l.rayon + 3 + hacher(l.x, l.z, 600 + k) * 14;
+        const x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d, h = this.hauteurTerrain(x, z);
+        if (h < 0.45 || h > 1.4 || raide(x, z) || this.dansLieu(x, z, 1) || this.distanceRoute(x, z) < 2.6 || !this.libreDeMaison(x, z, 1.5) || !libre(x, z, 1, h)) continue;
+        poser(hacher(l.x, l.z, 700 + k) < 0.5 ? 'deco_bouee_a' : 'deco_bouee_b', x, z, hacher(l.x, l.z, 800 + k) * Math.PI * 2);
+      }
+    }
+    for (const L of Object.values(lots)) L.construire(this.groupe, this.distants);
+    this.reveilS2 = lots; // (pour les tests : natx.etat.monde.reveilS2)
   }
 
   // Herbe, fleurs, buissons : seulement les blocs assez proches de la caméra (le reste n'est pas dessiné du tout)
-  majVisibilite(x, z) {
-    for (const d of this.distants || []) { const pres = Math.hypot(d.x - x, d.z - z) < d.d; d.mesh.visible = d.loin ? !pres : pres; }
+  majVisibilite(x, z, y) {
+    for (const d of this.distants || []) { const dist = Math.hypot(d.x - x, d.z - z), pres = dist < d.d; d.mesh.visible = d.loin ? !pres && !(dist >= d.max) : pres; }
+    // l'herbe dense n'est dessinée que si la caméra est près du sol (pas à l'accueil, vue d'avion)
+    if (this.herbeProche) this.herbeProche.visible = y === undefined || y - this.hauteurTerrain(x, z) < 30;
+  }
+
+  // Accueil (vue d'avion) : les arbres lointains (formes simples) font aussi leur ombre ; en partie, non (plus rapide)
+  ombresLointaines(oui) {
+    if (this._ombresLoin === oui) return;
+    this._ombresLoin = oui;
+    for (const d of this.distants || []) if (d.loin) d.mesh.castShadow = oui && !!this.ombresDecor && d.ombres !== false; // (pas l'herbe)
   }
 
   cacherInstance(im, i) {
@@ -2019,8 +2628,29 @@ export class Monde {
     if (!a || !a.vivant) return;
     a.vivant = false;
     this.retirerBoite(a.boite);
-    const it = this.lotsTroncs && this.lotsTroncs.mesh(a.lotT), ic = this.lotsCouronnes && this.lotsCouronnes[a.espece].mesh(a.lotC);
-    if (it && ic) {
+    // (arbre de la saison 2 : le bois et le feuillage ; un cactus n'a que son feuillage)
+    const [[lt, rt], [lc, rc]] = this.morceauxArbre(a);
+    const it = lt && lt.mesh(rt), ic = lc && lc.mesh(rc);
+    if (a.s2 && ic) {
+      const m4 = new THREE.Matrix4(), c = new THREE.Color();
+      const pivot = new THREE.Group(); pivot.position.set(a.x, a.y, a.z);
+      const inv = new THREE.Matrix4().makeTranslation(-a.x, -a.y, -a.z);
+      for (const [im, ref] of [[it, rt], [ic, rc]]) {
+        if (!im) continue;
+        im.getMatrixAt(ref.i, m4);
+        const mat = im.material.clone();
+        mat.onBeforeCompile = im.material.onBeforeCompile; mat.customProgramCacheKey = im.material.customProgramCacheKey;
+        if (im.instanceColor) { im.getColorAt(ref.i, c); mat.color.copy(c); }
+        const mesh = new THREE.Mesh(im.geometry, mat);
+        mesh.matrixAutoUpdate = false; mesh.matrix.multiplyMatrices(inv, m4);
+        mesh.castShadow = true;
+        pivot.add(mesh);
+        this.cacherInstance(im, ref.i);
+      }
+      const ang = Math.random() * Math.PI * 2;
+      this.groupe.add(pivot);
+      this.chutes.push({ pivot, axe: new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)), t: 0, y: a.y });
+    } else if (it && ic) {
       // copie de l'arbre qui tombe avant de disparaître
       const m4 = new THREE.Matrix4(), c = new THREE.Color();
       const pivot = new THREE.Group(); pivot.position.set(a.x, a.y, a.z);
@@ -2028,6 +2658,7 @@ export class Monde {
       const copie = (im, i) => {
         im.getMatrixAt(i, m4);
         const mat = im.material.clone();
+        mat.onBeforeCompile = im.material.onBeforeCompile; mat.customProgramCacheKey = im.material.customProgramCacheKey; // (garde l'écorce et le feuillage réalistes)
         if (im.instanceColor) { im.getColorAt(i, c); mat.color.copy(c); }
         const mesh = new THREE.Mesh(im.geometry, mat);
         mesh.matrixAutoUpdate = false; mesh.matrix.multiplyMatrices(inv, m4);

@@ -11,7 +11,7 @@ import { COLLAB_ACTIVE } from './saison.js';
 const VERSION = 2; // à augmenter quand un .glb change (évite le vieux cache du navigateur)
 const BIBLIO = {};           // nom de l'objet → Object3D (modèle d'origine, jamais affiché)
 const ANIMATIONS = {};       // nom de l'animation → AnimationClip (ex. soin_flotter, socle_tourner)
-export const INTEGRATION = { maisons: [], armes: [], esprits: [], socles: [], lod: [], mannequins: [], cosmetiques250: [], cargaisons: [], tenuesHD: false, vegetation: false, ensembleStaff: false, decors: false, pieges: false };
+export const INTEGRATION = { maisons: [], armes: [], esprits: [], socles: [], lod: [], mannequins: [], cosmetiques250: [], cargaisons: [], tenuesHD: false, vegetation: false, ensembleStaff: false, decors: false, pieges: false, decoS2: false };
 const chargeur = new GLTFLoader();
 const dejaCharges = new Map(); // un fichier partagé (ex. esprits_v001.glb) n'est chargé qu'une fois
 
@@ -51,6 +51,7 @@ async function chargerIntegration() {
     } else if (m.fichier) scene = await chargerFichier(m.fichier, 'maison:' + m.id + ':');
     INTEGRATION.maisons.push({ ...m, scene });
   }
+  finMaisons(); // (les maisons sont là : la grosse déco de la saison 2 peut se télécharger, voir decoS2Prete)
   for (const a of man.armes || []) {
     if (!a.actif || !a.fichier) continue;
     const scene = await chargerFichier(a.fichier, 'arme:' + a.id + ':');
@@ -129,11 +130,25 @@ async function chargerIntegration() {
   }
 }
 
+// Nouvelle déco de la saison 2 (modeles/deco_saison2_v001.glb) : arbres, rochers, buissons, herbe, fleurs, les 4 maisons
+// et les objets du « Grand Réveil ». Objets rangés sous « s2:<nom> ». js/monde.js s'en sert seulement pour le DESSIN
+// (aucune collision, aucun tirage) ; si le fichier manque ou n'est pas encore arrivé, l'ancienne déco reste.
+// Elle ne se télécharge qu'APRÈS les maisons de integration.json : les maisons changent les tirages de l'île (voir
+// cleMonde dans js/jeu.js), elles doivent arriver le plus vite possible (sinon un invité lent risque de commencer une
+// partie sans elles, avec une île différente de celle de l'hôte). js/jeu.js refait l'île de l'accueil si elle arrive tard.
+let finMaisons = () => {};
+const maisonsPretes = new Promise(ok => { finMaisons = ok; });
+export const decoS2Prete = maisonsPretes
+  .then(() => chargerFichier('deco_saison2_v001.glb', 's2:'))
+  .then(scene => { INTEGRATION.decoS2 = !!scene; });
+
 export const modelesDecorPrets = Promise.all([
   chargerFichier('decor.glb'),
   chargerFichier('constructions.glb'),
   chargerFichier('cosmetiques.glb'),
-  chargerIntegration(),
+  // (chargerIntegration n'est lancé qu'une fois : le relancer ajouterait les maisons deux fois)
+  chargerIntegration().finally(() => finMaisons()), // (pas de manifeste, ou une erreur : la déco S2 se charge quand même)
+  decoS2Prete,
 ]);
 
 export const aModele = nom => !!BIBLIO[nom];
@@ -144,6 +159,20 @@ export function geometrieGlb(nom) {
   let g = null;
   if (BIBLIO[nom]) BIBLIO[nom].traverse(o => { if (o.isMesh && !g) g = o.geometry; });
   return g;
+}
+// Tous les morceaux d'un objet livré (un par matériau), sans les boîtes COL_ : [{ geometrie, materiau, nom }].
+// La géométrie est rendue dans le repère de l'objet (lecture seule : ne pas la modifier). null s'il n'est pas chargé.
+export function partiesGlb(nom) {
+  const o = BIBLIO[nom];
+  if (!o) return null;
+  const l = [], inv = new THREE.Matrix4().copy(o.matrixWorld).invert(), rel = new THREE.Matrix4();
+  o.traverse(m => {
+    if (!m.isMesh || /^COL[_.-]/i.test(m.userData.name || m.name || '')) return;
+    rel.multiplyMatrices(inv, m.matrixWorld);
+    const geometrie = rel.equals(new THREE.Matrix4()) ? m.geometry : m.geometry.clone().applyMatrix4(rel);
+    for (const mat of [].concat(m.material)) l.push({ geometrie, materiau: mat, nom: (mat && mat.name) || '' });
+  });
+  return l;
 }
 
 // ---------- Cosmétiques chargés à la demande ----------

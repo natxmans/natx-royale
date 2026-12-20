@@ -8,6 +8,7 @@ import { nettoyerLook, lookAuHasard, LOOK_DEFAUT, lookAStaff, retirerStaffDuLook
 import { URL_API, verifierStaff, niveauxEsprits } from './retours.js';
 import { VERSION_REGLES } from './regles.js';
 import { SAISON, GRAINE_ILE } from './saison.js';
+import { bonusEnCours } from './cadeaux.js'; // bonus « Butin de fête » lancé depuis l'espace admin
 // rareté de collection de chaque esprit (aspect seulement) et référence publique (signalements) : vérifiées ici
 const RARETES_OK = new Set(['commun', 'rare', 'epique', 'legendaire']);
 function nettoyerEsp(e) {
@@ -291,8 +292,10 @@ export class Hote {
     this.nbUnites = new Set([...this.joueurs.values()].map(j => (j.equipe ? 'e' + j.equipe : j.id))).size;
     this.butins = new Map(); this.prochainButin = 1;
     const listeButins = [];
-    // butin de fête : coché dans le salon, voulu par le mode (Éclair), ou événement « butin de fête » du programme du jour
-    const feteJour = !this.options.entrainement && !!(this.jeu.evenementDuJour && this.jeu.evenementDuJour('fete'));
+    // butin de fête : coché dans le salon, voulu par le mode (Éclair), événement « butin de fête » du programme du jour,
+    // ou bonus « Butin de fête » lancé depuis l'espace admin. Lu ICI, au début de la partie : c'est l'hôte qui tire
+    // tout le butin (au sol et dans les coffres) et l'envoie aux autres, donc c'est pareil pour tous les joueurs.
+    const feteJour = !this.options.entrainement && !!((this.jeu.evenementDuJour && this.jeu.evenementDuJour('fete')) || bonusEnCours('fete'));
     const fete = this.fete = !!(this.options.fete || regles.fete || feteJour);
     for (const pt of monde.pointsButin) {
       if (pt.bonus || fete || r() < 0.75) listeButins.push(this.creerButin(tirerButin(r, !!pt.bonus, fete), pt.x, pt.y, pt.z, false));

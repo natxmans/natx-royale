@@ -3,19 +3,51 @@
 import * as THREE from 'three';
 
 export const SOLEIL = new THREE.Vector3(0.45, 0.62, 0.32).normalize();
+// (saison 2, rendu réaliste : bleu plus profond en haut, horizon voilé presque blanc, comme un vrai ciel d'été)
 export const COULEURS_CIEL = {
-  haut: new THREE.Color('#3f8ee8'), horizon: new THREE.Color('#bfe6ff'), bas: new THREE.Color('#9ad0f0'),
+  haut: new THREE.Color('#2f73d0'), horizon: new THREE.Color('#c4dcef'), bas: new THREE.Color('#9cc0dc'),
   zone: new THREE.Color('#5b2a9e'),
 };
 
 // ---------- Ciel ----------
-export function creerCiel() {
+// Dégradé « physique » simple : l'air épais près de l'horizon le rend plus clair ; halo et disque du soleil ;
+// avec nuages = true, de vrais nuages peints dans le ciel, éclairés par le soleil, qui avancent ; leger = true (qualité
+// basse) : les nuages sont lus dans une petite image de bruit faite une seule fois (2 lectures par pixel au lieu de
+// 8 couches de bruit calculées : presque rien à faire pour la carte graphique d'un téléphone).
+// Image de bruit des nuages (version légère) : même genre de bruit que fbm() du shader (5 couches), mais qui se répète
+// sans raccord (l'image couvre 8 unités de « p », p * 0.125 dans le shader). Faite une fois, 64 Ko.
+let texBruitNuages = null;
+function bruitNuages() {
+  if (texBruitNuages) return texBruitNuages;
+  const T = 256, B = 8, d = new Uint8Array(T * T);
+  const h = (x, y, o) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(o + 1, 2246822519); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+    let s = 0, a = 0.5;
+    for (let o = 0; o < 5; o++) {
+      const c = B << o, x = (i + 0.5) / T * c + o * 0.37, y = (j + 0.5) / T * c + o * 0.61, x0 = Math.floor(x), y0 = Math.floor(y);
+      let fx = x - x0, fy = y - y0; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      const v = (xx, yy) => h(((xx % c) + c) % c, ((yy % c) + c) % c, o); // (cases prises « modulo » : l'image se répète)
+      s += a * ((v(x0, y0) * (1 - fx) + v(x0 + 1, y0) * fx) * (1 - fy) + (v(x0, y0 + 1) * (1 - fx) + v(x0 + 1, y0 + 1) * fx) * fy);
+      a *= 0.5;
+    }
+    d[j * T + i] = Math.round(s * 255);
+  }
+  const t = new THREE.DataTexture(d, T, T, THREE.RedFormat, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return (texBruitNuages = t);
+}
+export function creerCiel({ nuages = false, leger = false } = {}) {
   const m = new THREE.ShaderMaterial({
     uniforms: {
       uHaut: { value: COULEURS_CIEL.haut.clone() }, uHorizon: { value: COULEURS_CIEL.horizon.clone() },
       uBas: { value: COULEURS_CIEL.bas.clone() }, uSoleil: { value: SOLEIL.clone() },
       uTeinte: { value: COULEURS_CIEL.zone.clone() }, uMelange: { value: 0 },
+      uTemps: { value: 0 }, uCouleurSoleil: { value: new THREE.Color(1.0, 0.9, 0.72) },
+      uBruitNuages: { value: nuages ? bruitNuages() : null }, // (lue seulement par la version légère)
     },
+    defines: nuages ? (leger ? { NUAGES: 1, NUAGES_LEGERS: 1 } : { NUAGES: 1 }) : {},
     vertexShader: `
       varying vec3 vDir;
       void main() {
@@ -24,15 +56,56 @@ export function creerCiel() {
         gl_Position = p.xyww;
       }`,
     fragmentShader: `
-      uniform vec3 uHaut, uHorizon, uBas, uSoleil, uTeinte; uniform float uMelange;
+      uniform vec3 uHaut, uHorizon, uBas, uSoleil, uTeinte, uCouleurSoleil; uniform float uMelange, uTemps;
+      #ifdef NUAGES_LEGERS
+      uniform sampler2D uBruitNuages;
+      #endif
       varying vec3 vDir;
+      float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+      float bruit(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float fbm(vec2 p, int n) {
+        float s = 0.0, a = 0.5;
+        for (int i = 0; i < 5; i++) { if (i >= n) break; s += a * bruit(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + vec2(3.1, 1.7); a *= 0.5; }
+        return s;
+      }
       void main() {
         vec3 d = normalize(vDir);
         float y = d.y;
-        vec3 c = mix(uHorizon, uHaut, smoothstep(0.0, 0.6, y));
-        c = mix(c, uBas, smoothstep(0.0, -0.2, y));
+        float hz = pow(1.0 - max(y, 0.0), 5.0);           // épaisseur d'air traversée
+        vec3 c = mix(uHaut, uHorizon, hz);
+        c = mix(c, uBas, smoothstep(0.0, -0.25, y));
         float s = max(dot(d, uSoleil), 0.0);
-        c += vec3(1.0, 0.86, 0.62) * (pow(s, 900.0) * 6.0 + pow(s, 40.0) * 0.35 + pow(s, 6.0) * 0.12);
+        // halo du soleil (plus large près de l'horizon) et horizon plus chaud du côté du soleil
+        c += uCouleurSoleil * (pow(s, 10.0) * 0.28 + pow(s, 80.0) * 0.5) * (0.55 + 0.45 * hz);
+        c = mix(c, c * uCouleurSoleil * 1.25, pow(s, 3.0) * hz * 0.4);
+        c += uCouleurSoleil * pow(s, 2200.0) * 22.0;       // disque du soleil
+        #ifdef NUAGES
+        if (y > 0.0) {
+          vec2 p = d.xz / (y + 0.07) * 0.85 + vec2(uTemps * 0.0035, uTemps * 0.0012);
+          #ifdef NUAGES_LEGERS
+          // (version légère : le bruit est lu dans l'image faite une fois, bruitNuages())
+          float n = texture2D(uBruitNuages, p * 0.125).r;
+          #else
+          float n = fbm(p, 5);
+          #endif
+          float couv = smoothstep(0.47, 0.76, n) * smoothstep(0.0, 0.14, y);
+          // éclairage du nuage : plus clair du côté du soleil (on regarde un peu plus loin vers le soleil)
+          #ifdef NUAGES_LEGERS
+          float n2 = texture2D(uBruitNuages, (p + normalize(uSoleil.xz + 1e-4) * 0.09) * 0.125).r * 0.903; // (même écart moyen qu'avec fbm(…, 3))
+          #else
+          float n2 = fbm(p + normalize(uSoleil.xz + 1e-4) * 0.09, 3);
+          #endif
+          float eclaire = clamp(0.66 + (n - n2) * 2.6, 0.3, 1.12);
+          vec3 ombre = mix(uHorizon, uHaut, 0.35) * 0.82;
+          vec3 cn = mix(ombre, uCouleurSoleil * 1.05, eclaire);
+          cn += uCouleurSoleil * pow(s, 8.0) * (1.0 - smoothstep(0.55, 0.9, n)) * 0.8; // bords dorés près du soleil
+          cn = mix(cn, uHorizon, hz * 0.55);                // nuages lointains voilés
+          c = mix(c, cn, couv * 0.95);
+        }
+        #endif
         c = mix(c, uTeinte * (0.7 + 0.5 * smoothstep(-0.2, 0.6, y)), uMelange);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
@@ -59,8 +132,10 @@ export function creerMer(monde) {
   const m = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTemps: { value: 0 }, uHauteurs: { value: null }, uDemi: { value: monde.DEMI }, uN: { value: N },
-      uSoleil: { value: SOLEIL.clone() }, uCiel: { value: COULEURS_CIEL.horizon.clone() },
-      uPeu: { value: new THREE.Color('#62e3d6') }, uFond: { value: new THREE.Color('#1667b8') }, uLarge: { value: new THREE.Color('#0d4a93') },
+      uSoleil: { value: SOLEIL.clone() }, uCiel: { value: COULEURS_CIEL.horizon.clone() }, uHaut: { value: COULEURS_CIEL.haut.clone() },
+      uCouleurSoleil: { value: new THREE.Color(1.0, 0.93, 0.78) },
+      // (rendu réaliste : eau peu profonde turquoise, puis bleu-vert profond, plus naturels)
+      uPeu: { value: new THREE.Color('#45c4b8') }, uFond: { value: new THREE.Color('#13609e') }, uLarge: { value: new THREE.Color('#0b3f78') },
     }]),
     vertexShader: `
       uniform float uTemps;
@@ -78,7 +153,7 @@ export function creerMer(monde) {
       }`,
     fragmentShader: `
       uniform sampler2D uHauteurs; uniform float uDemi, uN, uTemps;
-      uniform vec3 uSoleil, uCiel, uPeu, uFond, uLarge;
+      uniform vec3 uSoleil, uCiel, uHaut, uCouleurSoleil, uPeu, uFond, uLarge;
       varying vec3 vMonde; varying float vVague;
       #include <fog_pars_fragment>
       void main() {
@@ -102,11 +177,14 @@ export function creerMer(monde) {
         VAGUE(5.30, 1.87, 0.012, 2.9)
         vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
         vec3 vue = normalize(cameraPosition - vMonde);
-        float fres = pow(1.0 - max(dot(n, vue), 0.0), 4.0);
-        col = mix(col, uCiel, clamp(fres, 0.0, 0.7));
+        // reflet du ciel : la couleur du ciel dans la direction du reflet (horizon clair, haut plus bleu), selon Fresnel
+        vec3 rv = reflect(-vue, n);
+        vec3 cielR = mix(uCiel, uHaut, smoothstep(0.0, 0.5, rv.y));
+        float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, vue), 0.0), 5.0);
+        col = mix(col, cielR, clamp(fres * 1.15, 0.0, 0.85));
         vec3 r = reflect(-uSoleil, n);
-        float spec = pow(max(dot(r, vue), 0.0), 120.0);
-        col += vec3(1.0, 0.93, 0.78) * spec * 1.4;
+        float spec = pow(max(dot(r, vue), 0.0), 220.0);
+        col += uCouleurSoleil * (spec * 3.2 + pow(max(dot(r, vue), 0.0), 30.0) * 0.12);
         float ecume = 1.0 - smoothstep(0.0, 0.55, prof);
         float motif = 0.5 + 0.5 * sin(prof * 14.0 - uTemps * 2.6 + sin(q.x * 0.4 + q.y * 0.3) * 2.0);
         float vagueEcume = smoothstep(0.55, 1.1, prof) * (1.0 - smoothstep(1.1, 1.6, prof)) * step(0.82, 0.5 + 0.5 * sin(prof * 9.0 - uTemps * 2.0));

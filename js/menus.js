@@ -4,7 +4,7 @@ import { CATALOGUE, CATEGORIES, RARETES_COSM, COLLAB, objet, prixDe, possede, ac
   defisDuJour, texteDefi, xpPourNiveau, lookPossedeAuHasard, nettoyerLook, RECOMPENSE_DEFI,
   COLLECTIONS_250, collectionDe, collectionsVisibles, estDeBase, desequiper, LOOK_DEFAUT, promoDe, prixNormal, enVente, estRecentJour, livraisonDuJour } from './boutique.js';
 import { ESPRITS, TYPES_ESPRITS, PERSONNALITES, RARETES_ESPRIT, ORDRE_RARETES, meilleuresRaretes, replique, sonEsprit, PRIX_ECLATS, NIVEAUX } from './esprits.js';
-import { descriptionEsprit } from './cadeaux.js';
+import { descriptionEsprit, bonusEnCours, texteMultiplicateur } from './cadeaux.js';
 import { chargerCosmetiques, cosmetiquePret } from './modeles.js';
 import { vignette } from './icones.js';
 import { echapper } from './outils.js';
@@ -160,7 +160,9 @@ export class Menus {
       <p class="petit-texte">Prochain niveau : +${(p.niveau + 1) % 5 === 0 ? 300 : 100} 🪙</p>`;
     // défis du jour
     const defis = defisDuJour(p);
-    $('#defisJour').innerHTML = `<h3>🎯 Défis du jour <small>+${RECOMPENSE_DEFI.pieces} 🪙 · +${RECOMPENSE_DEFI.xp} XP chacun</small></h3>` + defis.map(d => {
+    // bonus « Défis du jour » de l'admin : les récompenses affichées sont déjà multipliées (RECOMPENSE_DEFI)
+    const bonusDefis = bonusEnCours('defis');
+    $('#defisJour').innerHTML = `<h3>🎯 Défis du jour <small>+${RECOMPENSE_DEFI.pieces} 🪙 · +${RECOMPENSE_DEFI.xp} XP chacun${bonusDefis ? ` · <b class="bonus-defis">bonus ${texteMultiplicateur(bonusDefis.multiplicateur)}</b>` : ''}</small></h3>` + defis.map(d => {
       const k = d.id === 'top' ? (d.fait ? 1 : 0) : Math.min(1, d.prog / d.n);
       const prog = d.id === 'top' ? (d.fait ? '✔' : '—') : `${Math.floor(Math.min(d.prog, d.n))} / ${d.n}`;
       return `<div class="defi${d.fait ? ' fait' : ''}"><span>${d.fait ? '✅' : '▫️'} ${echapper(texteDefi(d))}</span><b>${prog}</b><div class="barre-xp"><i style="width:${Math.round(k * 100)}%"></i></div></div>`;

@@ -24,6 +24,10 @@ Une bataille royale cartoon à jouer entre potes, directement dans le navigateur
 - **Nouveaux sons et vraies musiques** (20 décembre) : tous les bruitages refaits, et des musiques pour l'accueil, le
   dirigeable et la cinématique. Dans la cinématique, on voit maintenant chaque personnage quand il parle (gros plans,
   portrait à côté du sous-titre, Bip le robot en 3D). Une grosse mise à jour arrive ensuite !
+- **Une île bien plus réaliste** (20 décembre) : vraies textures au sol (herbe, terre, chemin, sable, neige, roche),
+  écorce et pierre, feuillages qui laissent passer la lumière, herbe dense près du joueur, vrais nuages dans le ciel,
+  lumière de cinéma et mer qui reflète le ciel. Nouvelle déco 3D : nouveaux arbres, sapins, palmiers, rochers et
+  buissons, et les objets du « Grand Réveil » échoués sur les plages.
 - **Une île avec ses secrets**, deux fois plus large et deux fois plus longue depuis la saison 2 : 17 lieux (Labo de Bip,
   Cité Turbo, Néo-Cité, Fort Bancal, Port Moussaillon…), 3 montagnes, 2 rivières, 3 lacs, des
   **passages secrets** (des trappes cachées dans les buissons qui mènent à l'autre bout de l'île), des **salles
@@ -88,6 +92,8 @@ admin aussi.
   [musiques](https://pixabay.com/music/)), sous la [licence de contenu Pixabay](https://pixabay.com/service/license-summary/).
   La liste des sons, des musiques et de leurs auteurs est dans [`sons/CREDITS.md`](sons/CREDITS.md). Ils ne doivent pas être
   réutilisés seuls, hors du jeu.
+- **Textures de l'île** (`textures/`) : photos de [Poly Haven](https://polyhaven.com/), licence CC0 (domaine public) ;
+  la liste est dans [`textures/CREDITS.md`](textures/CREDITS.md).
 - [three.js](https://threejs.org/) et [PeerJS](https://peerjs.com/) : licence MIT.
 - Tout le reste (code, personnages, esprits, décors, objets, cosmétiques) : créé pour NATX ROYALE.
 

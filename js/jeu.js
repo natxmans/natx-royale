@@ -7,10 +7,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Monde, DEMI, rayonBoite, CASE } from './monde.js';
 import { OBJETS, RARETES, modeleObjet, modelesPrets, remplacerModeleArme } from './armes.js';
 import { creerPersonnage, tenirObjet, animerPersonnage, creerEtiquette, corpsPret, coiffureParDefaut, cheveuxParDefaut, CHAUVE } from './personnage.js';
-import { modelesDecorPrets, modeleGlb, INTEGRATION, preparerArme, inspecterModele, clipAnimation, prechargerCosmetiques, chargerCosmetiques, cosmetiquePret, ficheEmote, ficheTrainee, QUALITE_TENUES } from './modeles.js';
+import { modelesDecorPrets, decoS2Prete, modeleGlb, INTEGRATION, preparerArme, inspecterModele, clipAnimation, prechargerCosmetiques, chargerCosmetiques, cosmetiquePret, ficheEmote, ficheTrainee, QUALITE_TENUES } from './modeles.js';
 import { signalerPartie, VERSION_JEU, demanderCargaison, reclamerCargaison, exporterEsprit, signalerJoueur, URL_API, soldeEclats, gagnerEclats, depenserEclats, perdreEsprit, recupererEsprit, accepterRegles } from './retours.js';
 import { initAvis, preparerAvis } from './avis.js';
-import { initCadeaux, bonusActif, texteMultiplicateur, synchroniserProfil, etatBoite, verifierBoite, evenementEnCours } from './cadeaux.js';
+import { initCadeaux, bonusActif, bonusEnCours, texteMultiplicateur, synchroniserProfil, etatBoite, verifierBoite, evenementEnCours } from './cadeaux.js';
 import { initCompte } from './compte.js';
 import { ESPRITS, creerEsprit, animerEsprit, jouerEsprit, boucleEsprit, creerSanctuaire, colorerSanctuaire, PORTEE_CAPTURE, EXPORT, VITESSE_MOBILITE, ENVOL, VISION, BOURGEON, COUT_BATISSEUR, FEU, GLACE, NATURE, VENT, TEMPS, EAU, CHANCE, ETOILE, OMBRE, replique, RARETES_ESPRIT, meilleuresRaretes, don, pouvoirDe, sonEsprit, NIVEAUX, ECLATS, PRIX_ECLATS, PRIX_RECUPERATION, prixAmelioration, niveauDe, forceEsprit, rechargeEsprit, plusFort, pouvoirAuNiveau } from './esprits.js';
 const TAILLE_NIVEAU = [1, 1, 1.14, 1.28]; // un esprit amélioré est un peu plus gros
@@ -20,6 +20,7 @@ import { etatZone, posDirigeable, cibleConstruction, COUT_CONSTR, posRavito, sim
 import { initSons, son, sonLoin, reglerVolume, reglerMusique, jouerMusique, arreterMusique, reglerVent } from './sons.js';
 import { borner, codeAleatoire, arrondi, echapper, angleVers } from './outils.js';
 import { creerCiel, creerMer, materiauZone, Particules, SOLEIL, COULEURS_CIEL } from './effets.js';
+import { chargerTextures, majSoleilRealisme, PasseAO } from './realisme.js';
 import { Apercu } from './apercu.js';
 import { htmlRegles, VERSION_REGLES } from './regles.js';
 import { SAISON, COLLAB_ACTIVE, dessinerBanderole, GRAINE_ILE } from './saison.js';
@@ -83,38 +84,54 @@ QUALITE_TENUES.hd = QUALITE_TENUES.base = reglages.qualite !== 'basse';
 
 // ---------- Rendu 3D ----------
 const canvas = $('#jeu');
+const LUM_SOLEIL = 3.0, LUM_CIEL = 1.2; // force du soleil et de la lumière du ciel en plein jour (saison 1 : 2,6 et 1,5)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, Q().ratio));
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.shadowMap.enabled = Q().ombres;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1.08;
+// rendu réaliste (saison 2) : courbe « filmique » comme au cinéma (hautes lumières douces, couleurs plus riches)
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(COULEURS_CIEL.horizon.clone(), 180, 640);
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 2200);
 camera.rotation.order = 'YXZ';
-const ciel = creerCiel();
+const ciel = creerCiel({ nuages: true, leger: reglages.qualite === 'basse' }); // (vrais nuages partout ; version plus légère à calculer en basse)
 scene.add(ciel);
-// Reflets du ciel sur les objets brillants (or, métal, vitres)
-{
-  const sceneCiel = new THREE.Scene(); sceneCiel.add(creerCiel());
-  const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(sceneCiel, 0.02).texture;
-  scene.environmentIntensity = 0.7;
+// Lumière et reflets du ciel (carte d'environnement) : refaite quand le soleil se couche (moyenne/haute)
+const sceneCiel = new THREE.Scene(); sceneCiel.add(new THREE.Mesh(ciel.geometry, ciel.material));
+const pmrem = new THREE.PMREMGenerator(renderer);
+let cibleEnv = null, soirEnv = -1;
+function majEnvironnement(k) {
+  const ancienne = cibleEnv;
+  cibleEnv = pmrem.fromScene(sceneCiel, 0.03);
+  scene.environment = cibleEnv.texture;
+  soirEnv = k;
+  if (ancienne) ancienne.dispose();
 }
-const hemi = new THREE.HemisphereLight('#dff1ff', '#6b8a4a', 1.5);
+majEnvironnement(0);
+scene.environmentIntensity = 0.65;
+// (rendu réaliste : soleil plus fort et lumière du ciel plus faible qu'en saison 1 : vraies ombres, volumes qui se voient)
+const hemi = new THREE.HemisphereLight('#dff1ff', '#6b8a4a', LUM_CIEL);
 scene.add(hemi);
-const soleil = new THREE.DirectionalLight('#fff0d4', 2.6);
+const soleil = new THREE.DirectionalLight('#fff0d4', LUM_SOLEIL);
 soleil.castShadow = true;
 soleil.shadow.mapSize.set(Q().carteOmbre, Q().carteOmbre);
 Object.assign(soleil.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 360 });
 soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.06;
 scene.add(soleil, soleil.target);
-// Lueur (bloom) sur ce qui brille, en qualité haute
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * Math.min(devicePixelRatio, Q().ratio), innerHeight * Math.min(devicePixelRatio, Q().ratio), { type: THREE.HalfFloatType, samples: 4 }));
+// textures du sol (Poly Haven, realisme.js) : chargées tout de suite, l'île les prend dès qu'elles arrivent
+chargerTextures(renderer, reglages.qualite);
+// Lueur (bloom) sur ce qui brille + occlusion ambiante (coins plus sombres), en qualité haute
+const rtComposer = new THREE.WebGLRenderTarget(innerWidth * Math.min(devicePixelRatio, Q().ratio), innerHeight * Math.min(devicePixelRatio, Q().ratio), { type: THREE.HalfFloatType, samples: 4 });
+rtComposer.depthTexture = new THREE.DepthTexture(rtComposer.width, rtComposer.height); // (profondeur gardée pour l'occlusion ambiante)
+const composer = new EffectComposer(renderer, rtComposer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.45, 0.92);
+const passeAO = new PasseAO(camera);
+passeAO.enabled = reglages.qualite === 'haute';
+composer.addPass(passeAO);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.26, 0.45, 0.95);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 composer.setSize(innerWidth, innerHeight);
@@ -125,6 +142,15 @@ function appliquerQualite() {
   renderer.setSize(innerWidth, innerHeight, false);
   composer.setPixelRatio(Math.min(devicePixelRatio, q.ratio));
   composer.setSize(innerWidth, innerHeight);
+  // rendu réaliste : nuages peints dans le ciel (toutes les qualités, plus légers en basse), occlusion ambiante (haute),
+  // textures fines (moyenne/haute). (Les anciens nuages en cubes de monde.js ne sont plus affichés du tout.)
+  const legers = reglages.qualite === 'basse';
+  if (!!ciel.material.defines.NUAGES_LEGERS !== legers) {
+    if (legers) ciel.material.defines.NUAGES_LEGERS = 1; else delete ciel.material.defines.NUAGES_LEGERS;
+    ciel.material.needsUpdate = true;
+  }
+  passeAO.enabled = reglages.qualite === 'haute';
+  chargerTextures(renderer, reglages.qualite);
   if (soleil.shadow.mapSize.x !== q.carteOmbre) {
     soleil.shadow.mapSize.set(q.carteOmbre, q.carteOmbre);
     if (soleil.shadow.map) { soleil.shadow.map.dispose(); soleil.shadow.map = null; }
@@ -167,13 +193,30 @@ function majJourNuit(k) {
   u.uBas.value.copy(COULEURS_CIEL.bas).lerp(CIEL_SOIR.bas, k);
   u.uSoleil.value.copy(dirSoleil);
   soleil.color.copy(couleurSoleil).lerp(couleurSoir, k);
-  soleil.intensity = 2.6 - k * 0.9;
-  hemi.intensity = 1.5 - k * 0.45;
+  soleil.intensity = LUM_SOLEIL - k * 1.05;
+  hemi.intensity = LUM_CIEL - k * 0.36;
   hemi.color.copy(hemiJour).lerp(hemiSoir, k); hemi.groundColor.copy(solJour).lerp(solSoir, k);
-  if (etat.mer) { etat.mer.material.uniforms.uSoleil.value.copy(dirSoleil); etat.mer.material.uniforms.uCiel.value.copy(cielHorizon); }
+  // rendu réaliste : couleur du soleil dans le ciel, sur la mer et à travers les feuilles ; lumière du ciel refaite au soir
+  u.uCouleurSoleil.value.setRGB(1.0, 0.9, 0.72).lerp(soleilCielSoir, k);
+  majSoleilRealisme(dirSoleil, soleil.color, soleil.intensity);
+  if (etat.mer) {
+    const um = etat.mer.material.uniforms;
+    um.uSoleil.value.copy(dirSoleil); um.uCiel.value.copy(cielHorizon);
+    // Le soir : le haut du ciel reflété est rapproché de l'horizon, et l'eau elle-même devient plus sombre et plus chaude
+    // (comme une vraie mer au coucher du soleil) ; sinon les vagues font de larges bandes violettes et orange, délavées.
+    // Le jour (k = 0), rien ne change. (Couleurs de jour de cette mer gardées dans userData : une nouvelle mer les reprend.)
+    if (um.uHaut) { um.uHaut.value.copy(u.uHaut.value).lerp(cielHorizon, k * 0.7); um.uCouleurSoleil.value.copy(soleil.color); }
+    if (um.uPeu && um.uFond && um.uLarge) {
+      const ej = etat.mer.userData.eauJour || (etat.mer.userData.eauJour = [um.uPeu.value.clone(), um.uFond.value.clone(), um.uLarge.value.clone()]);
+      [um.uPeu, um.uFond, um.uLarge].forEach((x, i) => x.value.copy(ej[i]).lerp(eauSoir, k * 0.3).multiplyScalar(1 - k * 0.4));
+    }
+  }
   if (scene.fog && etat.ecran !== 'jeu') scene.fog.color.copy(cielHorizon); // (en jeu, la zone reteinte la brume)
   if (etat.monde && etat.monde.matLumieres) etat.monde.matLumieres.color.setScalar(1.7 + k * 2.4);
+  if (reglages.qualite !== 'basse' && Math.abs(k - soirEnv) > 0.06) majEnvironnement(k);
 }
+const soleilCielSoir = new THREE.Color(1.0, 0.55, 0.3);
+const eauSoir = new THREE.Color('#4a3434'); // (teinte de l'eau au coucher du soleil, voir majJourNuit)
 
 // ---------- Mouettes au-dessus de la plage ----------
 const mouettes = (() => {
@@ -404,19 +447,25 @@ function viderJoueursEtButin() {
   for (const m of impacts) m.visible = false;
 }
 
+// Ce qui sert à fabriquer l'île : les maisons 3D (elles changent les tirages : l'île doit être la même que chez l'hôte),
+// la qualité, et la déco de la saison 2 (seulement le dessin : si elle arrive en retard, l'île est refaite avec elle)
+const cleMonde = () => INTEGRATION.maisons.length + '|' + reglages.qualite + '|' + (INTEGRATION.decoS2 ? 's2' : '-');
 function preparerMonde(graine) {
   // île encore neuve (pas encore jouée) et la même : on la garde (l'hôte la prépare, puis la reçoit dans 'debut')
-  const cle = INTEGRATION.maisons.length + '|' + reglages.qualite;
+  const cle = cleMonde();
   if (etat.monde && etat.monde.graine === graine && etat.mondeNeuf && etat.monde.cleConstr === cle) return etat.monde;
   viderJoueursEtButin();
+  // (la carte des hauteurs de la mer est une texture à part : on la libère aussi, sinon une de plus à chaque île)
+  if (etat.mer && etat.mer.material.uniforms.uHauteurs.value) etat.mer.material.uniforms.uHauteurs.value.dispose();
   if (etat.monde) liberer(etat.monde.groupe);
   liberer(etat.meshZone); liberer(etat.meshDirigeable);
   Monde.decorsLegers = reglages.qualite === 'basse'; // trappes, salles, tours… : modèles 3D ou boîtes du code (mêmes collisions)
   const m = new Monde(graine);
   m.cleConstr = cle; // ce qui a servi à la fabriquer (les maisons 3D changent les tirages : l'île doit être la même que chez l'hôte)
   // en qualité basse (téléphones), les arbres gardent leurs formes légères faites en code : 4 fois moins de triangles
-  m.creerDecor({ ombres: Q().ombres, herbe: Q().herbe, vegetationFine: reglages.qualite !== 'basse' });
+  m.creerDecor({ ombres: Q().ombres, herbe: Q().herbe, vegetationFine: reglages.qualite !== 'basse', qualite: reglages.qualite });
   etat.mer = creerMer(m);
+  soirActuel = -1; // (la nouvelle mer reprend tout de suite la lumière du moment)
   m.groupe.add(etat.mer);
   scene.add(m.groupe);
   etat.monde = m;
@@ -1776,7 +1825,9 @@ function donnerRecompense(place, gagne) {
   // programme du jour : « mode vedette » = l'XP de la partie compte double dans ce mode pendant l'événement
   const vedette = etat.options.entrainement ? null : evenementEnCours('mode');
   const xpDouble = !!vedette && vedette.mode === (etat.options.mode || 'solo');
-  const xp = xpPartie({ kills: moi.kills, place, nbJoueurs: etat.infos.size, gagne, degats: moi.degats, survie }) * (xpDouble ? 2 : 1) + finis.length * RECOMPENSE_DEFI.xp;
+  // bonus d'XP lancé depuis l'espace admin : avec le mode vedette, le plus fort des deux compte (pas les deux)
+  const bonusXp = bonusEnCours('xp'), multXp = Math.max(xpDouble ? 2 : 1, bonusXp ? bonusXp.multiplicateur : 1);
+  const xp = Math.round(xpPartie({ kills: moi.kills, place, nbJoueurs: etat.infos.size, gagne, degats: moi.degats, survie }) * multXp) + finis.length * RECOMPENSE_DEFI.xp;
   const niveaux = ajouterXP(profil, xp);
   for (const n of niveaux) details.push([`⭐ Niveau ${n.niveau} atteint`, n.pieces]);
   signalerPartie({ partie_id: etat.partieId, mode: etat.options.mode || 'solo', nb_joueurs: etat.infos.size, place, kills: moi.kills, duree: survie });
@@ -1789,7 +1840,7 @@ function donnerRecompense(place, gagne) {
   const pct = Math.round(profil.xp / xpPourNiveau(profil.niveau) * 100);
   moi.gainHtml = details.map(([t, v], i) => `<div class="ligne" style="animation-delay:${i * 0.12}s"><span>${echapper(t)}</span><span>+${v} 🪙</span></div>`).join('')
     + `<div class="total"><span>Total</span><span>+${total} 🪙</span></div>`
-    + `<div class="xp"><span>+${xp} XP${xpDouble ? ' (× 2, mode vedette 🎯)' : ''} · Niveau <b>${profil.niveau}</b></span><div class="barre-xp"><i style="width:${pct}%"></i></div></div>`
+    + `<div class="xp"><span>+${xp} XP${multXp > 1 ? ` (${texteMultiplicateur(multXp)}, ${bonusXp && bonusXp.multiplicateur >= multXp ? '⭐ ' + echapper(bonusXp.texte) : 'mode vedette 🎯'})` : ''} · Niveau <b>${profil.niveau}</b></span><div class="barre-xp"><i style="width:${pct}%"></i></div></div>`
     + (records.length ? `<div class="record">🏅 Nouveau record : ${records.map(echapper).join(', ')} !</div>` : '');
   return moi.gainHtml;
 }
@@ -2824,7 +2875,7 @@ function envoyerGainsEclats(vite = false) {
     etat.eclatsCredites = Math.max(etat.eclatsCredites | 0, d.credites | 0);
     if (d.plafond) {
       etat.eclatsCredites = Math.max(etat.eclatsCredites, total); // le reste ne sera pas compté : on ne le montre plus
-      if (!etat.eclatsPlafondDit) { etat.eclatsPlafondDit = true; ajouterFil('💠 Limite d\'éclats atteinte (150 par partie, 600 par jour) : les autres ne comptent pas', true); }
+      if (!etat.eclatsPlafondDit) { etat.eclatsPlafondDit = true; ajouterFil(`💠 Limite d'éclats atteinte (${(d.par_partie | 0) || 150} par partie, ${(d.par_jour | 0) || 600} par jour) : les autres ne comptent pas`, true); }
     }
     majSoldeMenu();
   }).catch(() => { if (etat.partieId === partie) minuteurEclats = setTimeout(() => envoyerGainsEclats(true), 10000); });
@@ -3027,16 +3078,25 @@ function majCamera(dt) {
   placerSoleil(sujet.x, sujet.y, sujet.z);
 }
 const _lx = new THREE.Vector3(), _ly = new THREE.Vector3(), _lp = new THREE.Vector3();
-function placerSoleil(x, y, z) {
+function placerSoleil(x, y, z, demi = 70) {
+  // zone des ombres : 140 m autour du joueur ; à l'accueil (vue d'avion), bien plus grande (rendu réaliste : toute
+  // la vue a ses ombres) et les arbres lointains font aussi leur ombre
+  // (grande zone : le soleil « virtuel » est placé plus loin, sinon une partie de l'île serait derrière lui)
+  const cam = soleil.shadow.camera, recul = demi > 100 ? 560 : 160;
+  if (cam.right !== demi) {
+    cam.left = cam.bottom = -demi; cam.right = cam.top = demi; cam.far = demi > 100 ? recul + 200 + demi * 0.6 : 360; cam.updateProjectionMatrix();
+    soleil.shadow.normalBias = 0.06 * demi / 70; soleil.shadow.bias = -0.0004 * 360 / cam.far;
+  }
+  if (etat.monde && etat.monde.ombresLointaines) etat.monde.ombresLointaines(demi > 100);
   // les ombres ne « grouillent » plus quand on bouge : la cible avance par pas d'un texel, dans le repère du soleil
-  const pas = 140 / soleil.shadow.mapSize.x;
+  const pas = demi * 2 / soleil.shadow.mapSize.x;
   _lx.set(0, 1, 0).cross(dirSoleil).normalize(); _ly.copy(dirSoleil).cross(_lx).normalize();
   _lp.set(x, y, z);
   const a = Math.round(_lp.dot(_lx) / pas) * pas, b = Math.round(_lp.dot(_ly) / pas) * pas, c = _lp.dot(dirSoleil);
   _lp.copy(_lx).multiplyScalar(a).addScaledVector(_ly, b).addScaledVector(dirSoleil, c);
   x = _lp.x; y = _lp.y; z = _lp.z;
   soleil.target.position.set(x, y, z);
-  soleil.position.set(x + dirSoleil.x * 160, y + dirSoleil.y * 160, z + dirSoleil.z * 160);
+  soleil.position.set(x + dirSoleil.x * recul, y + dirSoleil.y * recul, z + dirSoleil.z * recul);
 }
 
 // ---------- Zone ----------
@@ -4086,7 +4146,7 @@ function majTactile() {
 }
 
 // ---------- Boucle principale ----------
-let dernier = performance.now(), butinsVisT = 0;
+let dernier = performance.now(), butinsVisT = 0, ombresFixesT = 0, ombresFixesMonde = null;
 function boucle(maintenant) {
   requestAnimationFrame(boucle);
   const dt = Math.min(0.1, (maintenant - dernier) / 1000);
@@ -4100,7 +4160,7 @@ function boucle(maintenant) {
     loin = Math.max(loin, Math.min(1300, Math.hypot(camera.position.x - zm.position.x, camera.position.z - zm.position.z) + zm.scale.x + 20));
   }
   if (Math.abs(camera.far - loin) > 5) { camera.far = loin; camera.updateProjectionMatrix(); }
-  if (etat.monde && etat.monde.majVisibilite) etat.monde.majVisibilite(camera.position.x, camera.position.z);
+  if (etat.monde && etat.monde.majVisibilite) etat.monde.majVisibilite(camera.position.x, camera.position.z, camera.position.y);
   // objets par terre : seulement ceux qui sont assez près (les rares se voient de plus loin, avec leur rayon de lumière)
   butinsVisT -= dt;
   if (butinsVisT <= 0) {
@@ -4201,16 +4261,24 @@ function miseAJour(dt) {
     etat.monde.animer(dt);
   } else if (etat.monde) {
     majJourNuit(0);
-    scene.fog.far = 1000; scene.fog.near = 280; // (accueil : on voit la grande île, quel que soit le réglage de distance)
+    scene.fog.far = 1450; scene.fog.near = 300; // (accueil : on voit la grande île, quel que soit le réglage de distance ; air limpide, rendu réaliste)
     etat.angleMenu += dt * 0.04;
     camera.fov = 60; camera.updateProjectionMatrix();
     camera.position.set(Math.cos(etat.angleMenu) * 330, 120, Math.sin(etat.angleMenu) * 330); // (au-dessus de la grande île)
     camera.lookAt(0, 5, 0);
-    placerSoleil(0, 0, 0);
+    // ombres sur toute la partie visible de l'île ; elle ne bouge pas : la carte des ombres reste fixe et n'est
+    // redessinée que toutes les 1,5 s (au lieu de chaque image : l'accueil reste aussi rapide qu'avant), et tout de
+    // suite en arrivant à l'accueil (retour d'une partie) ou quand l'île vient d'être refaite
+    placerSoleil(0, 0, 0, 340);
+    ombresFixesT -= dt;
+    if (ombresFixesT <= 0 || ombresFixesMonde !== etat.monde) { ombresFixesT = 1.5; ombresFixesMonde = etat.monde; renderer.shadowMap.needsUpdate = true; }
+    renderer.shadowMap.autoUpdate = false;
     etat.monde.animer(dt);
     ambiance(dt);
   }
+  if (etat.ecran === 'jeu' || etat.ecran === 'cinematique') { renderer.shadowMap.autoUpdate = true; ombresFixesMonde = null; } // (en partie : ombres refaites à chaque image)
   if (etat.mer) etat.mer.material.uniforms.uTemps.value += dt;
+  ciel.material.uniforms.uTemps.value += dt; // (les nuages avancent doucement)
   etat.secousse = Math.max(0, etat.secousse - dt * 2.2);
   majMouettes(dt, performance.now() / 1000);
   // ping vers l'hôte (pour les invités)
@@ -4729,6 +4797,17 @@ chargerCosmetiques(clesLook(profil.equipe), true).then(() => { if (etat.ecran ==
 // tous les autres en douce un peu plus tard (pas en qualité basse : les téléphones chargent seulement ce qui sert)
 if (reglages.qualite !== 'basse') setTimeout(() => prechargerCosmetiques().catch(() => {}), 6000);
 preparerMonde(GRAINE_ILE); // l'île de la saison (la même pour tous)
+// Déco de la saison 2 arrivée après le démarrage (connexion lente) : l'île de l'accueil est refaite avec elle, dès qu'on
+// est sur l'accueil (pas pendant la cinématique). En partie ou dans un salon, rien : la prochaine partie la refait (cleMonde).
+decoS2Prete.then(() => {
+  const faire = () => {
+    if (!INTEGRATION.decoS2 || !etat.monde || !etat.mondeNeuf || etat.monde.cleConstr === cleMonde()) return true; // rien à refaire
+    if (etat.ecran !== 'menu' || etat.histoire) return false; // plus tard
+    preparerMonde(etat.monde.graine);
+    return true;
+  };
+  if (!faire()) { const t = setInterval(() => { if (faire()) clearInterval(t); }, 2000); }
+}).catch(() => {});
 // Cinématique de la saison : une seule fois par joueur (puis à la saison suivante), jamais en arrivant par un lien de partie
 requestAnimationFrame(boucle);
 if (histoireAJouer({ profil, reglages, params: new URLSearchParams(location.search) })) lancerHistoire();
@@ -4781,4 +4860,5 @@ window.natx = {
   },
   tirer(actif) { tirAppuye = actif; }, viser(actif) { viseeAppuye = actif; },
   explosionVisuelle, lancerProjectile, envoyerChat, majJourNuit, profil, reglages, inspecterModele, INTEGRATION,
+  composer, appliquerQualite, Q, // (pour mesurer le rendu dans les tests)
 };

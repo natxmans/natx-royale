@@ -1,8 +1,9 @@
-// Cadeaux (boîte de réception), codes cadeaux, annonce, bonus de pièces, avertissements de l'équipe.
+// Cadeaux (boîte de réception), codes cadeaux, annonce, bonus de l'admin (pièces, XP, éclats, cadeau de connexion,
+// défis, butin de fête), avertissements de l'équipe.
 // Le SERVEUR décide de ce qui est livré à qui et note chaque ouverture une seule fois ;
 // le profil garde en plus la liste des cadeaux déjà ouverts (un cadeau n'est jamais donné deux fois).
 // Sans serveur joignable, rien ne change dans le jeu.
-import { objet, sauverProfil, RARETES_COSM, CATEGORIES, appliquerConfigBoutique, ajouterCosmetiquesAdmin, appliquerStaff, CLES_STAFF } from './boutique.js';
+import { objet, sauverProfil, RARETES_COSM, CATEGORIES, appliquerConfigBoutique, ajouterCosmetiquesAdmin, appliquerStaff, CLES_STAFF, brancherBonus, completerBonusDuJour, jourCle } from './boutique.js';
 import { enregistrerAjouts } from './modeles.js';
 import { ESPRITS, reglerEspritsDisponibles } from './esprits.js';
 import { MODES } from './partage.js';
@@ -38,15 +39,60 @@ export function prochainEvenement() {
 }
 const heureMinute = t => new Date(t * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
 
-// Bonus de pièces : celui lancé par l'admin, sinon l'« heure dorée » du programme du jour (null s'il n'y en a pas)
+// Bonus de pièces : celui lancé par l'admin ou l'« heure dorée » du programme du jour ; les deux en même temps :
+// le plus fort compte (ils ne s'additionnent pas). null s'il n'y en a pas.
 export function bonusActif() {
   const b = etatJeu.bonus;
-  if (b && b.multiplicateur > 1 && b.fin * 1000 > Date.now()) return b;
+  const admin = b && b.multiplicateur > 1 && b.fin > heureServeur() ? b : null;
   const e = evenementEnCours('pieces');
-  return e ? { multiplicateur: 2, fin: e.fin, texte: e.nom, duJour: true } : null;
+  const doree = e ? { multiplicateur: 2, fin: e.fin, texte: e.nom, duJour: true } : null;
+  if (admin && doree) return doree.multiplicateur > admin.multiplicateur ? doree : admin;
+  return admin || doree;
 }
 export const texteMultiplicateur = m => '× ' + String(m).replace('.', ',');
 export const etatServeurJeu = () => etatJeu;
+
+// ---------- Les autres bonus lancés depuis l'espace admin (le serveur les envoie dans « bonus_plus ») ----------
+// Plusieurs peuvent tourner en même temps. Les éclats sont multipliés par le SERVEUR (le jeu ne fait que l'afficher).
+export const BONUS_JEU = {
+  pieces: { icone: '⚡', court: 'pièces' },
+  xp: { icone: '⭐', court: 'XP' },
+  eclats: { icone: '💠', court: 'éclats d\'esprit' },
+  connexion: { icone: '🎁', court: 'cadeau du jour' },
+  defis: { icone: '🎯', court: 'défis du jour' },
+  fete: { icone: '🌟', court: 'butin de fête', effet: 'plus d\'objets rares dans les coffres' },
+};
+// Le bonus de cette sorte s'il est en cours ({ multiplicateur (null pour le butin de fête), fin, texte }), sinon null
+export function bonusEnCours(type) {
+  if (type === 'pieces') return bonusActif();
+  const liste = etatJeu.bonus_plus && typeof etatJeu.bonus_plus === 'object' ? etatJeu.bonus_plus : {};
+  const b = BONUS_JEU[type] ? liste[type] : null;
+  if (!b || typeof b !== 'object' || !(b.fin > heureServeur())) return null;
+  const texte = typeof b.texte === 'string' && b.texte ? b.texte.slice(0, 40) : BONUS_JEU[type].court;
+  if (type === 'fete') return { multiplicateur: null, fin: b.fin, texte };
+  const m = +b.multiplicateur;
+  return Number.isFinite(m) && m > 1 && m <= 10 ? { multiplicateur: m, fin: b.fin, texte } : null;
+}
+// Tous les bonus de l'admin en cours, pour l'affichage (l'heure dorée, elle, est annoncée par le programme du jour)
+export function bonusAdminEnCours() {
+  const liste = [];
+  const p = etatJeu.bonus;
+  if (p && p.multiplicateur > 1 && p.fin > heureServeur()) liste.push({ type: 'pieces', multiplicateur: p.multiplicateur, fin: p.fin, texte: p.texte || 'Bonus de pièces' });
+  for (const type of Object.keys(BONUS_JEU)) {
+    const b = type === 'pieces' ? null : bonusEnCours(type);
+    if (b) liste.push({ type, ...b });
+  }
+  return liste;
+}
+// boutique.js (défis du jour, cadeau de connexion) demande le multiplicateur en cours ici
+brancherBonus(type => bonusEnCours(type)?.multiplicateur || 1);
+const effetBonus = b => (b.multiplicateur ? `${BONUS_JEU[b.type].court} ${texteMultiplicateur(b.multiplicateur)}` : BONUS_JEU[b.type].effet || BONUS_JEU[b.type].court);
+function finBonus(t) {
+  const d = new Date(t * 1000), dans = t - heureServeur();
+  return dans < 6 * 86400 ? d.toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+}
+const ligneBonus = b => `${BONUS_JEU[b.type].icone} ${b.texte} : ${effetBonus(b)} jusqu'à ${finBonus(b.fin)}`;
 
 // Ajoute un cadeau au profil : seulement des objets qui existent dans le jeu, jamais deux fois le même cadeau
 export function appliquerCadeau(profil, c) {
@@ -92,7 +138,7 @@ export function ajouterEsprit(profil, type, rarete) {
 function afficherAnnonce() {
   const barre = $('#annonceJeu');
   if (!barre) return;
-  const a = etatJeu.annonce, bonus = bonusActif(), b = bonus && !bonus.duJour ? bonus : null; // l'heure dorée est annoncée par le programme
+  const a = etatJeu.annonce, liste = bonusAdminEnCours(), b = liste.length ? liste : null; // l'heure dorée est annoncée par le programme
   $('#annonceTexte').textContent = a ? a.texte : '';
   $('#annonceTexte').classList.toggle('cache', !a);
   // programme du jour : l'événement en cours, sinon le prochain
@@ -103,11 +149,17 @@ function afficherAnnonce() {
     p.classList.toggle('cache', !enCours && !suivant);
     p.classList.toggle('en-cours', !!enCours);
   }
+  // bonus de l'admin : un seul → « ⭐ Week-end XP : XP × 2 jusqu'à samedi 20:00 » ; plusieurs → la liste courte
+  // (le détail de chacun s'ouvre d'un clic, et au survol)
+  const zone = $('#bonusTexte');
   if (b) {
-    const fin = new Date(b.fin * 1000).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
-    $('#bonusTexte').textContent = `⚡ ${b.texte} : pièces ${texteMultiplicateur(b.multiplicateur)} jusqu'à ${fin}`;
-  }
-  $('#bonusTexte').classList.toggle('cache', !b);
+    const memeFin = b.every(x => x.fin === b[0].fin);
+    zone.textContent = b.length === 1 ? ligneBonus(b[0])
+      : `🎉 ${b.length} bonus : ${b.map(x => `${BONUS_JEU[x.type].icone} ${BONUS_JEU[x.type].court}${x.multiplicateur ? ' ' + texteMultiplicateur(x.multiplicateur) : ''}`).join(' · ')}${memeFin ? ` jusqu'à ${finBonus(b[0].fin)}` : ''}`;
+    zone.title = b.map(ligneBonus).join('\n');
+  } else zone.removeAttribute('title');
+  zone.style.cursor = b && b.length > 1 ? 'pointer' : ''; // plusieurs bonus : un clic montre le détail de chacun
+  zone.classList.toggle('cache', !b);
   // « seul-programme » : rien d'autre à dire que le programme → sur petit écran le bandeau se pose par-dessus la scène, sans prendre de place
   barre.className = 'annonce-jeu ' + (a ? a.style : 'evenement') + (a || b || enCours || suivant ? '' : ' cache') + (!a && !b ? ' seul-programme' : '');
 }
@@ -391,16 +443,40 @@ export function espritsDisponibles() {
 }
 export const descriptionEsprit = t => (etatJeu.esprits && etatJeu.esprits[t] && etatJeu.esprits[t].description) || null;
 
+// En partie (menu caché, par exemple « Rejouer tout de suite » plusieurs fois de suite) : on relit SEULEMENT l'annonce,
+// les bonus et le programme du jour, pour qu'un bonus lancé ou arrêté par l'admin compte aussi à la fin des parties
+// suivantes. La boutique et les esprits ne changent pas pendant une partie.
+async function verifierBonusEnPartie() {
+  let d;
+  try { d = await chargerEtatJeu(); } catch (e) { return; /* serveur injoignable : on garde ce qu'on sait */ }
+  if (!d || typeof d !== 'object') return;
+  for (const cle of ['annonce', 'bonus', 'bonus_plus', 'programme', 'maintenant']) if (cle in d) etatJeu[cle] = d[cle];
+  if (Number.isFinite(d.maintenant)) decalageServeur = d.maintenant - Date.now() / 1000;
+}
+
 async function verifierJeu() {
-  try { etatJeu = await chargerEtatJeu(); } catch (e) { /* serveur injoignable : rien à afficher */ }
-  if (Number.isFinite(etatJeu.maintenant)) decalageServeur = etatJeu.maintenant - Date.now() / 1000;
+  let recu = false;
+  try { etatJeu = await chargerEtatJeu(); recu = true; } catch (e) { /* serveur injoignable : rien à afficher */ }
+  // l'heure du serveur : seulement d'une réponse toute fraîche (une ancienne décalerait l'horloge du temps passé depuis)
+  const heureConnue = recu && Number.isFinite(etatJeu.maintenant);
+  if (heureConnue) decalageServeur = etatJeu.maintenant - Date.now() / 1000;
   afficherAnnonce();
+  // bonus « Cadeau de connexion × N » : on complète le bonus du jour déjà reçu (une fois par jour, le jour du serveur)
+  const extra = completerBonusDuJour(ctx.profil, heureConnue ? jourCle(new Date(heureServeur() * 1000)) : null);
+  if (extra) {
+    const c = bonusEnCours('connexion');
+    ctx.menus.majPieces(true);
+    setTimeout(() => ctx.toast?.(`🎁 ${c ? c.texte + ' ' + texteMultiplicateur(c.multiplicateur) : 'Cadeau de connexion'} : +${extra} 🪙 en plus !`, 4500), 1600);
+    synchroniserProfil(true);
+  }
   // boutique : prix, promotions, rotation, objets retirés ou ajoutés par l'admin
   enregistrerAjouts(etatJeu.ajouts);
   ajouterCosmetiquesAdmin(etatJeu.ajouts);
   appliquerConfigBoutique(etatJeu);
   reglerEspritsDisponibles(espritsDisponibles());
   if (ctx.menus.page === 'boutique' && !$('#menu').classList.contains('cache')) ctx.menus.dessinerBoutique();
+  // accueil : les récompenses des défis du jour suivent le bonus « Défis du jour »
+  if (ctx.menus.page === 'jouer' && !$('#menu').classList.contains('cache')) ctx.menus.majStats();
   for (const f of ecouteurs) f(boite);
 }
 
@@ -468,6 +544,8 @@ export async function initCadeaux({ profil, menus, son, toast, reglages, version
 
   // programme du jour : la fenêtre, et le texte de l'accueil qui change tout seul quand un événement commence ou finit
   $('#programmeTexte').onclick = () => { son('clic'); ouvrirProgramme(); };
+  // bonus de l'admin : un clic montre le détail de chacun (utile sur téléphone, où il n'y a pas de survol)
+  $('#bonusTexte').onclick = () => { const l = bonusAdminEnCours(); if (l.length > 1) { son('clic'); for (const b of l) toast(ligneBonus(b), 6000); } };
   $('#fermerProgramme').onclick = () => $('#fenetreProgramme').classList.add('cache');
   $('#fenetreProgramme').addEventListener('pointerdown', e => { if (e.target.id === 'fenetreProgramme') e.target.classList.add('cache'); });
   setInterval(afficherAnnonce, 30000);
@@ -475,7 +553,12 @@ export async function initCadeaux({ profil, menus, son, toast, reglages, version
   synchroniserProfil(true);
   // nouveaux cadeaux pendant que le jeu est ouvert (menu ET partie) : on regarde toutes les 30 s
   setInterval(() => { if (document.visibilityState === 'visible') verifierBoite(); }, 30000);
-  setInterval(() => { if (document.visibilityState === 'visible' && !$('#menu').classList.contains('cache')) verifierJeu(); }, 180000);
+  // l'annonce et les bonus de l'admin : relus toutes les 3 minutes, dans le menu (tout) ET en partie (seulement les bonus)
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    if (!$('#menu').classList.contains('cache')) verifierJeu();
+    else verifierBonusEnPartie();
+  }, 180000);
   setInterval(() => synchroniserProfil(), 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verifierBoite(); });
 }
