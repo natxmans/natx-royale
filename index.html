@@ -18,7 +18,6 @@
 <script type="importmap">{ "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./js/annonce_maj.js": "./js/annonce_maj.js?v=31",
   "./js/apercu.js": "./js/apercu.js?v=31",
   "./js/armes.js": "./js/armes.js?v=31",
   "./js/avis.js": "./js/avis.js?v=31",
@@ -84,13 +83,6 @@
 </script>
 </head>
 <body class="demarrage">
-<!-- Annonce pour tout le monde : grosse mise à jour ce soir (js/annonce_maj.js, ajoutée dans la barre #annonceJeu) -->
-<style>
-  .annonce-maj { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; padding: 3px 10px; border-radius: 999px;
-    background: linear-gradient(90deg, #ff8a1f, #ff4f6d); color: #fff; font-weight: bold; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
-  @media (max-height: 480px) { .annonce-maj { position: absolute; right: 0; top: 30px; margin: 0; padding: 2px 8px; font-size: 12px; } }
-</style>
-<script type="module">import './js/annonce_maj.js';</script>
 <canvas id="jeu"></canvas>
 <div id="demarrage">
   <div class="boite"><img class="illustration" src="modeles/interface/illustrations/chargement_petit.webp" width="320" height="180" alt=""><div class="roue"></div><h2>Chargement de l'île…</h2>

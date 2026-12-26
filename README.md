@@ -23,7 +23,7 @@ Une bataille royale cartoon à jouer entre potes, directement dans le navigateur
   collab **NATX × LinkCode** (Bip le robot) remplace la collab 2K27 (ceux qui ont ses objets les gardent).
 - **Nouveaux sons et vraies musiques** (20 décembre) : tous les bruitages refaits, et des musiques pour l'accueil, le
   dirigeable et la cinématique. Dans la cinématique, on voit maintenant chaque personnage quand il parle (gros plans,
-  portrait à côté du sous-titre, Bip le robot en 3D). Une grosse mise à jour arrive ensuite !
+  portrait à côté du sous-titre, Bip le robot en 3D).
 - **Une île bien plus réaliste** (20 décembre) : vraies textures au sol (herbe, terre, chemin, sable, neige, roche),
   écorce et pierre, feuillages qui laissent passer la lumière, herbe dense près du joueur, vrais nuages dans le ciel,
   lumière de cinéma et mer qui reflète le ciel. Nouvelle déco 3D : nouveaux arbres, sapins, palmiers, rochers et
