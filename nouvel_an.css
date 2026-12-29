@@ -1,0 +1,236 @@
+/* Nouvel An 2027 · La Nuit des Étincelles (30 déc. 2026 → 3 janv. 2027) : accueil de l'event, fenêtre, compte à rebours,
+   « Bonne année 2027 ! », cartes de la rareté « Nouvel An ».
+   Chargé par js/nouvel_an_accueil.js SEULEMENT quand l'event est allumé (avec le même ?v=N que les fichiers js).
+   L'accueil doit tenir sur UN écran sans défilement (ordinateur ET téléphone en paysage 844 × 390) : rien ici n'ajoute
+   de hauteur à la page Jouer (le bandeau est posé PAR-DESSUS la scène du personnage, comme celui de Noël).
+   Couleurs : bleu nuit #0b1640 / #141c3f, violet #3b1f7a, or #ffd23f / #ffe066, rose #ff4f9a, cyan #3fe0ff, blanc chaud #fff6d8. */
+
+/* ---------- Confettis de minuit : sous les panneaux, devant l'île ---------- */
+.confettis-nouvel-an { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+/* ---------- Bouton 🎆 (barre du haut, à côté de la boîte de cadeaux) ---------- */
+.droite-entete button.petit.bouton-nouvel-an { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 3px 8px;
+  background: linear-gradient(#3b1f7a, #141c3f); border: 1px solid rgba(255, 224, 102, .7);
+  box-shadow: 0 0 12px rgba(255, 224, 102, .45), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.droite-entete button.petit.bouton-nouvel-an:hover { filter: brightness(1.15); }
+.bouton-nouvel-an img, .bouton-nouvel-an .secours-na { display: block; width: 28px; height: 28px; font-size: 20px; line-height: 28px; text-align: center; }
+.pastille-nouvel-an { position: absolute; top: -6px; right: -6px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #ff4f9a; color: #fff;
+  font: 900 12px/19px 'Nunito', system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px #0b1640; animation: pulse 1.2s infinite; }
+.pastille-banniere-na { display: none; } /* (seulement sur téléphone en paysage, voir plus bas) */
+
+/* ---------- Bandeau de l'accueil (en haut de la scène du personnage) ---------- */
+.banniere-nouvel-an { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 3; width: min(94%, 440px); margin: 0; padding: 0;
+  display: flex; flex-direction: column; align-items: center; background: none; border: 0; color: #fff; cursor: pointer; font: inherit;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .45)); transition: transform .12s; }
+.banniere-nouvel-an:hover { transform: translateX(-50%) translateY(-2px); }
+.banniere-nouvel-an picture { display: block; width: 100%; }
+.banniere-nouvel-an-img { display: block; width: 100%; height: auto; border-radius: 16px; border: 2px solid rgba(255, 224, 102, .85);
+  box-shadow: 0 0 18px rgba(155, 92, 255, .4); background: #0b1640; }
+.banniere-nouvel-an:hover .banniere-nouvel-an-img { border-color: #fff6d8; }
+.titre-nouvel-an-secours { display: none; }
+.banniere-nouvel-an.sans-image picture { display: none; }
+.banniere-nouvel-an.sans-image .titre-nouvel-an-secours { display: block; width: 100%; padding: 10px 12px 18px; border-radius: 16px; border: 2px solid #ffe066;
+  background: linear-gradient(160deg, #3b1f7a, #141c3f 65%); font-family: 'Lilita One', system-ui; font-size: 34px; letter-spacing: 2px; color: #ffe066;
+  text-shadow: 0 3px 0 #7a4a06, 0 0 14px rgba(255, 79, 154, .6); }
+.compte-banniere-na { position: relative; z-index: 1; margin-top: -13px; padding: 3px 13px; border-radius: 20px; white-space: nowrap;
+  background: linear-gradient(#3b1f7a, #1d1450); border: 2px solid #ffe066; font-weight: 900; font-size: 13px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .4); }
+.compte-banniere-na b { font-family: 'Lilita One', system-ui; font-weight: 400; font-size: 17px; letter-spacing: .5px; color: #fff6d8; }
+.compte-banniere-na .court { display: none; }
+.phrase-nouvel-an { margin-top: 4px; max-width: 100%; padding: 2px 10px; border-radius: 10px; background: rgba(6, 10, 32, .74); color: #f3ecff;
+  font-weight: 800; font-size: 12.5px; line-height: 1.3; }
+.phrase-nouvel-an:empty { display: none; }
+/* pendant le Nouvel An, son bandeau prend la place de celui de la collab (la collab reste dans la Boutique) */
+#sceneJouer.avec-nouvel-an .bandeau-collab { display: none; }
+
+/* fenêtre pas très haute : bandeau plus petit, sans la phrase */
+@media (max-height: 720px) {
+  .banniere-nouvel-an { width: min(90%, 340px); top: 8px; }
+  .phrase-nouvel-an { display: none; }
+  .compte-banniere-na { font-size: 12px; padding: 2px 11px; }
+  .compte-banniere-na b { font-size: 15px; }
+}
+/* téléphone (en paysage ou en hauteur) : une petite ligne avec le bandeau du téléphone et le compte à rebours court */
+@media (max-height: 520px), (max-width: 640px) and (orientation: portrait) {
+  .banniere-nouvel-an { flex-direction: row; align-items: center; gap: 0; width: auto; max-width: 96%; top: 6px; }
+  .banniere-nouvel-an picture { width: auto; flex: none; }
+  .banniere-nouvel-an-img { width: auto; height: 46px; border-radius: 10px; }
+  .compte-banniere-na { margin: 0 0 0 -10px; padding: 2px 10px; font-size: 11px; }
+  .compte-banniere-na .long { display: none; }
+  .compte-banniere-na .court { display: inline; font-size: 14px; }
+  .phrase-nouvel-an { display: none; }
+  .banniere-nouvel-an.sans-image .titre-nouvel-an-secours { padding: 6px 10px; font-size: 18px; border-radius: 10px; }
+}
+/* téléphone en paysage (844 × 390) : comme Noël, coin en haut à GAUCHE de la scène, sous la pilule « Prochain événement ».
+   La barre du haut est pleine : le bouton 🎆 est caché, et c'est le bandeau (qui ouvre aussi la fenêtre) qui porte la pastille. */
+@media (max-height: 520px) {
+  .banniere-nouvel-an { left: 6px; right: auto; top: 24px; transform: none; max-width: 46%; flex-direction: column; align-items: flex-start; }
+  .banniere-nouvel-an:hover { transform: translateY(-2px); }
+  .banniere-nouvel-an-img { height: 34px; }
+  .compte-banniere-na { margin: -6px 0 0 3px; padding: 1px 8px; }
+  .compte-banniere-na .court { font-size: 12.5px; }
+  .banniere-nouvel-an:not(.passe) .compte-banniere-na .debut { display: none; }
+  .banniere-nouvel-an:not(.passe) .compte-banniere-na .court::before { content: '🕛 '; font-family: system-ui, sans-serif; font-size: 10px; }
+  .banniere-nouvel-an.passe .compte-banniere-na { font-size: 10.5px; }
+  .droite-entete button.petit.bouton-nouvel-an { display: none; }
+  .banniere-nouvel-an .pastille-banniere-na:not(.cache) { display: block; top: -5px; right: auto; left: 76px; min-width: 17px; height: 17px; padding: 0 4px;
+    font-size: 11px; line-height: 17px; }
+  .banniere-nouvel-an.sans-image .pastille-banniere-na:not(.cache) { left: auto; right: -7px; }
+}
+@media (max-height: 340px) {
+  .banniere-nouvel-an-img { height: 32px; }
+  .compte-banniere-na .debut { display: none; }
+}
+
+/* ---------- Compte à rebours des 10 dernières secondes (chiffres SVG dorés, aucune police) ---------- */
+.compte-nouvel-an { position: fixed; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.chiffres-na { display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .55)) drop-shadow(0 0 24px rgba(255, 210, 63, .45)); }
+.chiffre-na { display: block; width: auto; height: min(38vh, 300px); }
+.chiffres-na .chiffre-na + .chiffre-na { margin-left: calc(min(38vh, 300px) * -0.09); } /* (« 10 » : chiffres rapprochés) */
+.secours-na.chiffre-na { width: auto; font-family: 'Lilita One', system-ui; font-size: min(30vh, 240px); line-height: 1; color: #ffe066;
+  -webkit-text-stroke: 4px #0b1640; text-shadow: 0 6px 0 #9a4f06; }
+.compte-nouvel-an.tic .chiffres-na { animation: tic-na .9s ease-out; }
+@keyframes tic-na { 0% { transform: scale(1.35); opacity: .2; } 25% { transform: scale(1); opacity: 1; } 100% { transform: scale(.94); opacity: .9; } }
+/* en partie : petits, en haut, jamais devant le viseur */
+.compte-nouvel-an.en-partie { align-items: flex-start; padding-top: max(10px, env(safe-area-inset-top)); }
+.compte-nouvel-an.en-partie .chiffre-na { height: 64px; }
+.compte-nouvel-an.en-partie .chiffres-na .chiffre-na + .chiffre-na { margin-left: -6px; }
+.compte-nouvel-an.en-partie .secours-na.chiffre-na { font-size: 54px; -webkit-text-stroke: 2px #0b1640; text-shadow: 0 3px 0 #9a4f06; }
+/* jamais pendant la cinématique */
+body.cinematique .compte-nouvel-an, body.cinematique .bonne-annee-nouvel-an { display: none !important; }
+
+/* ---------- « Bonne année 2027 ! » (fond transparent : le feu se voit derrière) ---------- */
+.bonne-annee-nouvel-an { position: fixed; left: 50%; top: 50%; z-index: 36; width: min(86vw, 900px); transform: translate(-50%, -50%); pointer-events: none;
+  animation: bonne-annee-na .7s cubic-bezier(.2, 1.4, .4, 1) both; transition: transform .7s ease-in, top .7s ease-in, opacity .7s ease-in; }
+.bonne-annee-img { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 20px rgba(0, 0, 0, .5)); }
+.bonne-annee-nouvel-an .secours-na { display: block; text-align: center; font-family: 'Lilita One', system-ui; font-size: min(11vw, 96px); line-height: 1.05; color: #ffe066;
+  -webkit-text-stroke: 3px #0b1640; text-shadow: 0 5px 0 #9a4f06, 0 0 22px rgba(255, 79, 154, .6); }
+/* il rétrécit vers le bandeau avant de partir */
+.bonne-annee-nouvel-an.retrecit { top: 14%; transform: translate(-50%, -50%) scale(.32); opacity: 0; }
+@keyframes bonne-annee-na { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+/* en partie : titre seul, petit, en haut, 3 s */
+.bonne-annee-nouvel-an.en-partie { top: max(12px, env(safe-area-inset-top)); width: min(60vw, 420px); transform: translateX(-50%); animation: bonne-annee-partie-na .5s ease-out both; }
+.bonne-annee-nouvel-an.en-partie .secours-na { font-size: min(6vw, 40px); -webkit-text-stroke: 2px #0b1640; }
+@keyframes bonne-annee-partie-na { from { transform: translate(-50%, -30px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+
+/* ---------- Fenêtre « Nouvel An 2027 » ---------- */
+.fenetre-nouvel-an { z-index: 45; padding: 10px; background: radial-gradient(ellipse at 50% 0%, rgba(155, 92, 255, .22), transparent 60%), rgba(4, 6, 22, .8); }
+.fenetre-nouvel-an .boite.boite-nouvel-an { position: relative; width: min(760px, 100%); max-height: 100%; overflow: hidden auto; padding: 14px 20px 14px; text-align: left;
+  background: radial-gradient(ellipse at 50% -10%, rgba(255, 224, 102, .16), transparent 55%), linear-gradient(170deg, rgba(59, 31, 122, .97), rgba(20, 28, 63, .97) 55%, rgba(8, 12, 36, .98));
+  border-color: rgba(255, 224, 102, .7); box-shadow: var(--ombre), 0 0 30px rgba(155, 92, 255, .25); }
+.tete-na { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.logo-na { flex: none; width: auto; height: 70px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .4)); }
+.titres-na h2 { margin: 0; font-size: 30px; color: #ffe066; }
+.titres-na p { margin: 2px 0 0; }
+.onglets-na { display: flex; gap: 6px; justify-content: center; margin: 10px 0 8px; flex-wrap: wrap; }
+.onglets-na button { position: relative; padding: 7px 14px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .07); color: #fff;
+  font: inherit; font-weight: 900; cursor: pointer; }
+.onglets-na button.actif { border-color: #ffe066; background: rgba(255, 224, 102, .16); color: #ffe066; }
+.pastille-onglet-na { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: #ff4f9a; color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+.panneau-na { min-height: 120px; }
+.compte-fenetre-na { margin: 4px 0 8px; text-align: center; font-weight: 900; font-size: 16px; }
+.compte-fenetre-na b { font-family: 'Lilita One', system-ui; font-weight: 400; font-size: 30px; color: #fff6d8; letter-spacing: .5px; }
+.horaires-na { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.horaires-na li { padding: 7px 12px; border-radius: 12px; background: rgba(255, 255, 255, .07); font-size: 14px; line-height: 1.35; }
+.revoir-na { display: block; margin: 4px auto 8px; }
+.pref-na { padding: 8px 12px; border-radius: 12px; background: rgba(6, 10, 32, .45); }
+.pref-na > span { font-weight: 900; }
+.choix-pref-na { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.choix-pref-na button { padding: 6px 12px; border-radius: 10px; border: 2px solid rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .08); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.choix-pref-na button.actif { border-color: #3fe0ff; background: rgba(63, 224, 255, .18); }
+.pref-na .petit-texte { margin: 6px 0 0; }
+/* cadeaux */
+.cadeaux-na { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.cadeau-na { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px; border-radius: 16px; background: rgba(255, 255, 255, .06);
+  border: 2px solid rgba(255, 255, 255, .12); text-align: center; }
+.cadeau-na img, .img-cadeau-na { display: block; width: 110px; height: 110px; font-size: 64px; line-height: 110px; }
+.cadeau-na.gros img, .cadeau-na.gros .img-cadeau-na { width: 128px; height: 128px; }
+.cadeau-na.gros { border-color: rgba(255, 224, 102, .55); background: radial-gradient(circle at 50% 35%, rgba(255, 224, 102, .2), transparent 70%), rgba(255, 255, 255, .05); }
+.cadeau-na.etat-pas_encore img { filter: grayscale(.55) brightness(.7); }
+.cadeau-na.etat-dans_la_boite { box-shadow: 0 0 16px rgba(255, 224, 102, .45); }
+.cadeau-na.etat-ouvert { border-color: rgba(79, 224, 111, .55); }
+.titre-cadeau-na { font-size: 15px; }
+.contenu-cadeau-na { font-size: 13px; color: var(--doux, #c9d3f0); }
+.etat-cadeau-na { font-weight: 900; font-size: 14px; }
+.cadeau-na button.petit { margin-top: 4px; }
+/* résolutions */
+.resolutions-na { display: grid; gap: 8px; margin-top: 6px; }
+.resolution-na { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 14px;
+  background: rgba(255, 255, 255, .06); border: 2px solid rgba(255, 255, 255, .1); }
+.resolution-na img, .img-resolution-na { display: block; width: 52px; height: 52px; font-size: 34px; line-height: 52px; text-align: center; }
+.texte-resolution-na { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.texte-resolution-na b { font-size: 15px; }
+.texte-resolution-na span, .texte-resolution-na small { font-size: 12.5px; color: var(--doux, #c9d3f0); }
+.barre-na { height: 9px; border-radius: 5px; background: rgba(0, 0, 0, .35); overflow: hidden; margin: 2px 0; }
+.barre-na i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #ffd23f, #ff4f9a); transition: width .4s; }
+.resolution-na.etat-tenue { border-color: #ffe066; box-shadow: 0 0 14px rgba(255, 224, 102, .4); }
+.resolution-na.etat-tenue .barre-na i, .resolution-na.etat-recuperee .barre-na i { background: linear-gradient(90deg, #4fe06f, #22a043); }
+.resolution-na.etat-recuperee { border-color: rgba(79, 224, 111, .45); }
+.action-na button.petit { margin: 0; white-space: nowrap; }
+.fait-na { font-weight: 900; font-size: 13px; color: #b8f5c6; white-space: nowrap; }
+.msg-na { margin: 6px 0 0; text-align: center; color: #ffb4c8; }
+/* écran assez large : les résolutions sur deux colonnes (la 5e, « toutes », sur toute la largeur) : la fenêtre tient sans défiler */
+@media (min-width: 700px) {
+  .resolutions-na { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .resolution-na:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .resolution-na { grid-template-columns: 44px 1fr auto; gap: 8px; }
+  .resolution-na img, .img-resolution-na { width: 44px; height: 44px; line-height: 44px; font-size: 30px; }
+}
+@media (min-width: 900px) {
+  .fenetre-nouvel-an .boite.boite-nouvel-an { width: min(860px, 100%); }
+}
+.boite-nouvel-an .boutons-cadeau { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.boite-nouvel-an .boutons-cadeau .gros { margin-top: 4px; }
+
+/* fenêtre pas très haute (portable) */
+@media (max-height: 720px) {
+  .logo-na { height: 52px; }
+  .titres-na h2 { font-size: 25px; }
+  .cadeau-na img, .img-cadeau-na { width: 88px; height: 88px; line-height: 88px; }
+  .cadeau-na.gros img, .cadeau-na.gros .img-cadeau-na { width: 100px; height: 100px; }
+}
+/* téléphone en paysage (844 × 390) : tout tient sans défiler la page (la fenêtre défile toute seule si besoin) */
+@media (max-height: 520px) {
+  .fenetre-nouvel-an { padding: 6px; }
+  .fenetre-nouvel-an .boite.boite-nouvel-an { padding: 8px 12px 8px; border-radius: 18px; }
+  .logo-na { height: 34px; }
+  .titres-na h2 { font-size: 20px; }
+  .titres-na p { display: none; }
+  .onglets-na { margin: 6px 0 4px; }
+  .onglets-na button { padding: 4px 10px; font-size: 14px; }
+  .compte-fenetre-na { margin: 2px 0 4px; }
+  .compte-fenetre-na b { font-size: 22px; }
+  .horaires-na li { padding: 4px 10px; font-size: 12.5px; }
+  .cadeaux-na { gap: 8px; }
+  .cadeau-na { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 6px; text-align: left; }
+  .cadeau-na img, .img-cadeau-na, .cadeau-na.gros img, .cadeau-na.gros .img-cadeau-na { width: 64px; height: 64px; line-height: 64px; font-size: 40px; }
+  .resolution-na { grid-template-columns: 38px 1fr auto; padding: 3px 8px; gap: 8px; }
+  .resolutions-na { gap: 5px; margin-top: 3px; }
+  .texte-resolution-na { gap: 0; }
+  .texte-resolution-na b { font-size: 13.5px; }
+  .texte-resolution-na span, .texte-resolution-na small { font-size: 11.5px; line-height: 1.25; }
+  .barre-na { height: 7px; }
+  .resolution-na img, .img-resolution-na { width: 38px; height: 38px; line-height: 38px; font-size: 26px; }
+  .boite-nouvel-an .boutons-cadeau .gros { padding: 7px 16px; font-size: 16px; }
+  .pref-na { padding: 5px 10px; font-size: 13px; }
+  .choix-pref-na { margin-top: 3px; }
+  .choix-pref-na button { padding: 3px 10px; font-size: 13px; }
+  .pref-na .petit-texte { margin-top: 3px; font-size: 11.5px; }
+  .boite-nouvel-an .boutons-cadeau { margin-top: 5px; }
+  .boite-nouvel-an .boutons-cadeau .gros { margin-top: 0; padding: 5px 14px; font-size: 15px; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .tete-na { flex-direction: column; gap: 4px; text-align: center; }
+  .cadeaux-na { grid-template-columns: 1fr; }
+}
+
+/* ---------- Cartes de la Boutique du Nouvel An (menus.js, branchement § 11.4) ---------- */
+.carte.r-nouvel_an { --rarete: #ffe066; background: radial-gradient(circle at 50% 30%, rgba(255, 224, 102, .28), transparent 60%), linear-gradient(160deg, #3b1f7a 0%, #141c3f 62%, #08102a 100%);
+  border-color: #ffe066; box-shadow: 0 8px 18px rgba(0, 0, 0, .35), 0 0 14px rgba(255, 224, 102, .4); }
+.carte.r-nouvel_an .carte-cat::after { content: ' · Nouvel An'; color: #ffe066; }
+
+/* « moins d'animations » demandé par l'appareil : rien ne bouge (le JS n'envoie pas non plus de confettis) */
+@media (prefers-reduced-motion: reduce) {
+  .pastille-nouvel-an, .compte-nouvel-an.tic .chiffres-na, .bonne-annee-nouvel-an, .bonne-annee-nouvel-an.en-partie { animation: none; transition: none; }
+  .confettis-nouvel-an { display: none; }
+}

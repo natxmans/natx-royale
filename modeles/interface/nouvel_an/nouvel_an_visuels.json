@@ -1,0 +1,150 @@
+{
+ "_aide": "Visuels 2D de l'event « Nouvel An 2027 · La Nuit des Étincelles » (30 déc. 2026 → 3 janv. 2027), faits par modeles/sources/construire_nouvel_an_2d.py. Tout en SVG, sans police ni image externe (lettres et chiffres dessinés en polygones). 100 % originaux, rien qui ressemble à de l'alcool. Chemins relatifs à modeles/.",
+ "couleurs": {
+  "rarete": "#ffe066",
+  "nuit": "#0b1640",
+  "nuit_carte": "#141c3f",
+  "violet_carte": "#3b1f7a",
+  "or": "#ffd23f",
+  "or_clair": "#ffe066",
+  "rose": "#ff4f9a",
+  "cyan": "#3fe0ff",
+  "violet": "#9b5cff",
+  "blanc_chaud": "#fff6d8"
+ },
+ "rarete": {
+  "id": "nouvel_an",
+  "couleur": "#ffe066",
+  "badge": "admin/raretes/badge_nouvel_an.svg",
+  "cadre": "admin/cadres/cadre_nouvel_an.svg",
+  "note": "même gabarit que les autres raretés : cadre 200 x 260, zone image (20, 22, 160, 160), bandeau du nom (0, 206, 200, 54) ; badge 64 x 64. Le panel doit ajouter 'nouvel_an' à VISUELS.raretes (serveur/admin/admin.js, plan 11.8) ; copier_visuels.py copie déjà cadres/ et raretes/."
+ },
+ "panel": {
+  "icone_page": "admin/icones/nouvel_an.svg",
+  "illustration": "admin/illustrations/event_nouvel_an.svg",
+  "note": "icône 24 x 24 en trait currentColor (classe ic-nouvel_an, plan 11.8) ; illustration 640 x 360 (VISUELS.pages : nouvel_an: 'event_nouvel_an.svg')."
+ },
+ "accueil": {
+  "banniere": {
+   "fichier": "interface/nouvel_an/banniere_nouvel_an.svg",
+   "taille": [
+    1600,
+    400
+   ],
+   "usage": "bandeau de l'accueil sur ordinateur"
+  },
+  "banniere_mobile": {
+   "fichier": "interface/nouvel_an/banniere_nouvel_an_mobile.svg",
+   "taille": [
+    800,
+    300
+   ],
+   "usage": "bandeau sur téléphone (écran étroit)"
+  },
+  "logo": {
+   "fichier": "interface/nouvel_an/logo_nouvel_an_2027.svg",
+   "taille": [
+    720,
+    283
+   ],
+   "usage": "logo seul (« NOUVEL AN » + panneau lumineux « 2027 »), fond transparent : bandeau HTML, fenêtre « Nouvel An 2027 », Nouveautés"
+  },
+  "bouton": {
+   "fichier": "interface/nouvel_an/icone_nouvel_an.svg",
+   "taille": [
+    64,
+    64
+   ],
+   "usage": "bouton « 🎆 Nouvel An » à côté de la boîte de cadeaux"
+  },
+  "bonne_annee": {
+   "fichier": "interface/nouvel_an/bonne_annee_2027.svg",
+   "taille": [
+    1200,
+    400
+   ],
+   "usage": "écran « Bonne année 2027 ! » à minuit (fond transparent : le feu se voit derrière) ; en partie, en petit en haut"
+  }
+ },
+ "compte_a_rebours": {
+  "chiffres": {
+   "0": "interface/nouvel_an/chiffre_0.svg",
+   "1": "interface/nouvel_an/chiffre_1.svg",
+   "2": "interface/nouvel_an/chiffre_2.svg",
+   "3": "interface/nouvel_an/chiffre_3.svg",
+   "4": "interface/nouvel_an/chiffre_4.svg",
+   "5": "interface/nouvel_an/chiffre_5.svg",
+   "6": "interface/nouvel_an/chiffre_6.svg",
+   "7": "interface/nouvel_an/chiffre_7.svg",
+   "8": "interface/nouvel_an/chiffre_8.svg",
+   "9": "interface/nouvel_an/chiffre_9.svg"
+  },
+  "taille": [
+   120,
+   160
+  ],
+  "note": "chiffres dorés à contour bleu nuit, fond transparent, même boîte pour tous (ils restent alignés). 10 → afficher chiffre_1 + chiffre_0 côte à côte (marge négative d'environ 12 % pour les rapprocher)."
+ },
+ "cadeaux": {
+  "bienvenue": {
+   "ferme": "interface/nouvel_an/cadeau_bienvenue_ferme.svg",
+   "ouvert": "interface/nouvel_an/cadeau_bienvenue_ouvert.svg",
+   "titre": "🎉 Prêt pour minuit !",
+   "note": "papier bleu nuit étoilé ; le Cône de Minuit posé dessus, puis qui sort de la boîte"
+  },
+  "minuit": {
+   "ferme": "interface/nouvel_an/cadeau_minuit_ferme.svg",
+   "ouvert": "interface/nouvel_an/cadeau_minuit_ouvert.svg",
+   "titre": "🎆 Bonne année 2027 !",
+   "note": "papier violet, horloge sur minuit ; ouvert : la pluie d'étincelles dorées"
+  },
+  "taille": [
+   160,
+   160
+  ],
+  "note": "ferme = « à minuit » / « dans ta boîte » (griser en CSS pour « pas encore ») ; ouvert = couvercle envolé, lumière, confettis et pastille verte. Le cadeau de minuit est doré : l'afficher un peu plus grand en CSS."
+ },
+ "resolutions": {
+  "jouer": "interface/nouvel_an/resolution_jouer.svg",
+  "podium": "interface/nouvel_an/resolution_podium.svg",
+  "courage": "interface/nouvel_an/resolution_courage.svg",
+  "endurance": "interface/nouvel_an/resolution_endurance.svg",
+  "toutes": "interface/nouvel_an/resolution_toutes.svg",
+  "taille": [
+   96,
+   96
+  ],
+  "note": "manette, podium, éclair, sablier, étoile cochée (même ordre que NA_RESOLUTIONS du serveur)"
+ },
+ "css_carte_jeu_suggere": ".carte.r-nouvel_an { --rarete: #ffe066; background: radial-gradient(circle at 50% 30%, rgba(255, 224, 102, .28), transparent 60%), linear-gradient(160deg, #3b1f7a 0%, #141c3f 62%, #08102a 100%); border-color: #ffe066; box-shadow: 0 8px 18px rgba(0, 0, 0, .35), 0 0 14px rgba(255, 224, 102, .4); } .carte.r-nouvel_an .carte-cat::after { content: ' · Nouvel An'; color: #ffe066; }",
+ "poids_ko": {
+  "admin/cadres/cadre_nouvel_an.svg": 27.5,
+  "admin/raretes/badge_nouvel_an.svg": 1.9,
+  "admin/icones/nouvel_an.svg": 0.4,
+  "admin/illustrations/event_nouvel_an.svg": 60.5,
+  "interface/nouvel_an/logo_nouvel_an_2027.svg": 21.4,
+  "interface/nouvel_an/banniere_nouvel_an.svg": 117.7,
+  "interface/nouvel_an/banniere_nouvel_an_mobile.svg": 71.3,
+  "interface/nouvel_an/bonne_annee_2027.svg": 34.1,
+  "interface/nouvel_an/chiffre_0.svg": 2.0,
+  "interface/nouvel_an/chiffre_1.svg": 1.8,
+  "interface/nouvel_an/chiffre_2.svg": 2.1,
+  "interface/nouvel_an/chiffre_3.svg": 2.5,
+  "interface/nouvel_an/chiffre_4.svg": 1.9,
+  "interface/nouvel_an/chiffre_5.svg": 2.2,
+  "interface/nouvel_an/chiffre_6.svg": 2.4,
+  "interface/nouvel_an/chiffre_7.svg": 1.7,
+  "interface/nouvel_an/chiffre_8.svg": 2.6,
+  "interface/nouvel_an/chiffre_9.svg": 2.4,
+  "interface/nouvel_an/icone_nouvel_an.svg": 7.5,
+  "interface/nouvel_an/cadeau_bienvenue_ferme.svg": 12.2,
+  "interface/nouvel_an/cadeau_bienvenue_ouvert.svg": 13.5,
+  "interface/nouvel_an/cadeau_minuit_ferme.svg": 12.3,
+  "interface/nouvel_an/cadeau_minuit_ouvert.svg": 15.7,
+  "interface/nouvel_an/resolution_jouer.svg": 2.1,
+  "interface/nouvel_an/resolution_podium.svg": 2.8,
+  "interface/nouvel_an/resolution_courage.svg": 1.8,
+  "interface/nouvel_an/resolution_endurance.svg": 2.1,
+  "interface/nouvel_an/resolution_toutes.svg": 1.7
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "_aide": "Vignettes 256 x 256 (WebP, fond transparent) des 8 cosmétiques et de la traînée de l'event « Nouvel An 2027 · La Nuit des Étincelles », même format que vignettes.json (« par_cle »). Faites par sources/construire_nouvel_an_vignettes_v001.py depuis nouvel_an_v001.glb (la traînée : forme « etincelle » de trainees_250_v001.png). Le vignettes.json d'origine n'est pas modifié : ce petit index est à fusionner (comme vignettes_noel.json et vignettes_passe.json).",
+ "par_cle": {
+  "chapeau:cone_de_minuit": "vignettes/chapeau/cone_de_minuit.webp",
+  "chapeau:minuit_pile": "vignettes/chapeau/minuit_pile.webp",
+  "dos:canon_a_confettis": "vignettes/dos/canon_a_confettis.webp",
+  "dos:ballons_2027": "vignettes/dos/ballons_2027.webp",
+  "pioche:mirliton_geant": "vignettes/pioche/mirliton_geant.webp",
+  "pioche:cierge_etincelant": "vignettes/pioche/cierge_etincelant.webp",
+  "deltaplane:bouquet_final": "vignettes/deltaplane/bouquet_final.webp",
+  "deltaplane:voile_de_minuit": "vignettes/deltaplane/voile_de_minuit.webp",
+  "trainee:pluie_d_etincelles": "vignettes/trainee/pluie_d_etincelles.webp"
+ },
+ "nombre_par_cle": 9,
+ "poids_total_ko": 57
+}

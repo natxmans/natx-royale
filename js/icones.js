@@ -82,6 +82,8 @@ export async function activerIcones() {
 let parCle = null;
 // les tenues « à ta couleur » gardent leur miniature faite en 3D (la vignette livrée est toujours bleue)
 const SANS_VIGNETTE = new Set(['tenue:classique', 'tenue:sportif']);
-export const vignettesPretes = fetch(DOSSIER_VIGNETTES + 'vignettes.json?v=1')
-  .then(r => (r.ok ? r.json() : null)).then(d => { parCle = (d && d.par_cle) || {}; }).catch(() => { parCle = {}; });
+// (Nouvel An 2027 : les vignettes de l'event sont dans un petit index à part, fusionné ici)
+export const vignettesPretes = Promise.all(['vignettes.json?v=1', 'vignettes_nouvel_an.json?v=1'].map(f =>
+  fetch(DOSSIER_VIGNETTES + f).then(r => (r.ok ? r.json() : null)).catch(() => null)))
+  .then(ds => { parCle = Object.assign({}, ...ds.map(d => (d && d.par_cle) || {})); });
 export const vignette = cle => (parCle && parCle[cle] && !SANS_VIGNETTE.has(cle) ? DOSSIER_VIGNETTES + parCle[cle] + '?v=1' : null);

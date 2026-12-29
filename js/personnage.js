@@ -291,7 +291,8 @@ function tenue(id, c, peau, hd = false, sansFiche = false) {
 
 // ---------- Chapeaux (par rapport au centre de la tête, rayon ≈ 0.25) ----------
 // Chapeaux faits dans Blender (cosmetiques.glb) : posés sur le crâne du perso Blender
-const CHAPEAUX_COUVRANTS = new Set(['casquette', 'bonnet', 'cowboy', 'toque', 'hautdeforme', 'viking', 'tricorne', 'helice', 'sorcier', 'casquepompier']);
+const CHAPEAUX_COUVRANTS = new Set(['casquette', 'bonnet', 'cowboy', 'toque', 'hautdeforme', 'viking', 'tricorne', 'helice', 'sorcier', 'casquepompier',
+  'cone_de_minuit', 'minuit_pile']); // Nouvel An 2027 : les cheveux ne passent pas à travers
 // casques et capuches qui enveloppent toute la tête (rapport de la session modélisation) : cheveux cachés
 const CHAPEAUX_CACHE_CHEVEUX = new Set(['casquette_code', 'heaume', 'heaume_des_ruines', 'casque_polaire', 'casque_retro', 'capuche_nuageuse', 'capuche_sylvestre', 'capuche_lunaire']);
 function chapeau(id, c, blender = false) {

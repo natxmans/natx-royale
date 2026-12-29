@@ -11,12 +11,15 @@ import { echapper } from './outils.js';
 import { NOUVEAUTES } from './nouveautes.js';
 import { dessinerIdees } from './avis.js';
 import { MODES } from './partage.js';
+import { nouvelAnActif } from './nouvel_an.js'; // Nouvel An 2027
+import { TRAINEE_NOUVEL_AN } from './nouvel_an_catalogue.js';
 
 const $ = s => document.querySelector(s);
 
 const DESSIN_TRAINEE = {
   aucune: ['#ffffff00'], fumee: ['#e8eef5', '#cfd8e3'], etincelles: ['#ffd23f', '#ffae1f', '#fff6c8'],
   coeurs: ['#ff5d8f', '#ff8fb1'], etoiles: ['#ffe27a', '#ffffff'], arcenciel: ['#e74c3c', '#ff8c1a', '#f1c40f', '#2ecc71', '#3d8dff', '#8e44ad'], neon2k27: ['#22e8ff', '#ff2e88', '#b026ff'],
+  pluie_d_etincelles: TRAINEE_NOUVEL_AN.couleurs, // Nouvel An 2027
 };
 // Image d'une traînée dessinée en 2D
 const cacheTrainees = new Map();
@@ -193,7 +196,7 @@ export class Menus {
     const serie = collectionDe(o);
     d.innerHTML = `<div class="carte-img">${img ? `<img src="${img}" alt="">` : '<span class="charge">…</span>'}</div>${o.nouveau250 || estRecentJour(o) ? '<span class="pastille-nouv">NOUVEAU</span>' : ''}
       <div class="carte-bas"><span class="carte-cat">${cat.icone} ${cat.un}${serie ? ` · <span class="carte-serie">📦 ${echapper(serie.nom)}</span>` : ''}</span><b>${echapper(o.nom)}</b>
-      ${possede(this.profil, o) ? '<span class="prix ok">✔ Possédé</span>' : !enVente(o) ? '<span class="prix">Pas en vente</span>' : this.textePrix(o)}</div>`;
+      ${possede(this.profil, o) ? '<span class="prix ok">✔ Possédé</span>' : !enVente(o) ? `<span class="prix">${o.offert ? '🎁 Offert' : 'Pas en vente'}</span>` : this.textePrix(o)}</div>`;
     d.style.setProperty('--rarete', r.couleur);
     if (!img) this.chargerMiniature(d.querySelector('.carte-img'), o);
     return d;
@@ -371,7 +374,7 @@ export class Menus {
 
   // Tout le catalogue en vente (tous les objets disponibles, filtrés, par pages de 24)
   dessinerCatalogue() {
-    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, staff: 5 };
+    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, nouvel_an: 4, staff: 5 };
     const liste = CATALOGUE.filter(o => !o.gratuit && (enVente(o) || possede(this.profil, o)) && this.passeFiltre(o, this.filtres))
       .sort((a, b) => (estRecentJour(b) ? 1 : 0) - (estRecentJour(a) ? 1 : 0) || (b.nouveau250 ? 1 : 0) - (a.nouveau250 ? 1 : 0) || ordre[a.rarete] - ordre[b.rarete] || a.nom.localeCompare(b.nom));
     const parPage = 24, pages = Math.max(1, Math.ceil(liste.length / parPage));
@@ -397,11 +400,18 @@ export class Menus {
     $('#titreLivraison').classList.toggle('cache', !liv.objets.length); gl.classList.toggle('cache', !liv.objets.length);
     for (const o of liv.objets) { const c = this.carte(o); c.onclick = () => this.choisirBoutique(o); gl.appendChild(c); }
     for (const o of COLLAB) { const c = this.carte(o); c.onclick = () => this.choisirBoutique(o); gc.appendChild(c); }
+    // Nouvel An 2027 : la Boutique du Nouvel An, seulement pendant l'event (7 objets en vente + les 2 offerts)
+    const nouvelAn = nouvelAnActif() ? CATALOGUE.filter(o => o.nouvelAn) : [], gna = $('#grilleNouvelAn');
+    if (gna) {
+      gna.innerHTML = '';
+      $('#titreNouvelAn')?.classList.toggle('cache', !nouvelAn.length); gna.classList.toggle('cache', !nouvelAn.length);
+      for (const o of nouvelAn) { const c = this.carte(o); if (o.offert) c.title = 'Offert par un cadeau du Nouvel An'; c.onclick = () => this.choisirBoutique(o); gna.appendChild(c); }
+    }
     for (const o of b.vedettes) { const c = this.carte(o, true); c.onclick = () => this.choisirBoutique(o); gv.appendChild(c); }
     for (const o of b.quotidiens) { const c = this.carte(o); c.onclick = () => this.choisirBoutique(o); gj.appendChild(c); }
     this.majCompteur();
     this.dessinerCatalogue();
-    this.choisirBoutique(this.selection && [...COLLAB, ...liv.objets, ...b.vedettes, ...b.quotidiens].includes(this.selection) ? this.selection
+    this.choisirBoutique(this.selection && [...COLLAB, ...nouvelAn, ...liv.objets, ...b.vedettes, ...b.quotidiens].includes(this.selection) ? this.selection
       : COLLAB.find(o => !o.gratuit) || COLLAB[0] || liv.objets[0] || b.vedettes[0] || b.quotidiens[0]);
   }
 
@@ -426,6 +436,7 @@ export class Menus {
     let bouton;
     const promo = promoDe(o);
     if (a) bouton = equipe ? '<button class="gros gris" disabled>✔ Équipé</button>' : '<button class="gros bleu" id="btnEquiper">Équiper</button>';
+    else if (o.offert) bouton = '<button class="gros gris" disabled>🎁 Offert par un cadeau du Nouvel An</button>'; // Nouvel An 2027
     else if (!enVente(o)) bouton = '<button class="gros gris" disabled>Pas en vente pour le moment</button>';
     else if (this.profil.pieces >= prix) bouton = `<button class="gros jaune" id="btnAcheter">Acheter · 🪙 ${prix}${promo ? ` <small>(-${promo.reduction} % · ${echapper(promo.nom)})</small>` : ''}</button>`;
     else bouton = `<button class="gros gris" disabled>Il te manque 🪙 ${prix - this.profil.pieces}</button>`;
@@ -485,10 +496,10 @@ export class Menus {
     const g = $('#grilleCasier');
     g.innerHTML = '';
     this.fileMini = [];
-    const tous = CATALOGUE.filter(o => o.cat === this.categorie && ((!o.reserve && !o.archive) || possede(this.profil, o))); // Tenue Staff, collab terminée : visibles seulement si on les a
+    const tous = CATALOGUE.filter(o => o.cat === this.categorie && ((!o.reserve && !o.archive && (!o.nouvelAn || nouvelAnActif())) || possede(this.profil, o))); // (Nouvel An 2027 : objets de l'event visibles pendant l'event ou si on les a) // Tenue Staff, collab terminée : visibles seulement si on les a
     const f = this.filtresCasier;
     const liste = tous.filter(o => this.passeFiltre(o, { texte: f.texte, rarete: f.rarete, serie: f.serie, possede: f.mes ? 'oui' : '' }));
-    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, staff: 5 };
+    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, nouvel_an: 4, staff: 5 };
     liste.sort((a, b) => (possede(this.profil, b) - possede(this.profil, a)) || ordre[a.rarete] - ordre[b.rarete]);
     for (const o of liste) {
       const c = this.carte(o);

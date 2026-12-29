@@ -28,6 +28,10 @@ import { Histoire, histoireAJouer } from './histoire.js';
 import { ACTIONS, chargerTouches, touchesPerso, traduire, toucheDe, choisirTouche, touchesParDefaut, nomTouche, chargerDisposition } from './touches.js';
 import { Menus, toast } from './menus.js';
 import { activerIcones } from './icones.js';
+import { nouvelAnActif } from './nouvel_an.js'; // Nouvel An 2027
+import { initNouvelAn, majNouvelAn, nuitAccueilNouvelAn } from './nouvel_an_accueil.js';
+import { appliquerDecorNouvelAn, retirerDecorNouvelAn } from './nouvel_an_decor.js';
+import { TRAINEE_NOUVEL_AN } from './nouvel_an_catalogue.js';
 import { chargerProfil, sauverProfil, bonusDuJour, recompense, nettoyerLook, xpPartie, ajouterXP, avancerDefis, texteDefi, enregistrerPartie, RECOMPENSE_DEFI, xpPourNiveau, objet } from './boutique.js';
 
 const $ = s => document.querySelector(s);
@@ -469,6 +473,7 @@ function preparerMonde(graine) {
   m.groupe.add(etat.mer);
   scene.add(m.groupe);
   etat.monde = m;
+  retirerDecorNouvelAn(); // Nouvel An 2027 : l'ancien décor était posé sur l'île d'avant (l'accueil remet le sien tout seul)
   etat.imageCarte = m.dessinerCarte(1024); // (saison 2 : 1 m par pixel sur l'île 2× plus grande)
   etat.meshZone = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 500, 96, 1, true), materiauZone());
   etat.meshZone.renderOrder = 3;
@@ -1565,6 +1570,10 @@ function distCam(x, y, z) { return Math.hypot(camera.position.x - x, camera.posi
 function debutPartie(m) {
   preparerMonde(Number.isInteger(m.ile) ? m.ile : m.graine);
   etat.mondeNeuf = false; // la partie va abîmer l'île (arbres coupés, coffres ouverts) : la suivante en refera une neuve
+  // Nouvel An 2027 : le décor « de partie » (le même pour toutes les qualités : rien qui cache un joueur chez les uns et
+  // pas chez les autres ; pas de stand de jus) ; aucune collision, aucun tirage de l'île
+  retirerDecorNouvelAn();
+  if (nouvelAnActif()) appliquerDecorNouvelAn({ scene, monde: etat.monde, qualite: reglages.qualite, partie: true });
   etat.options = m.options || {};
   envoyerGainsEclats(true); // les éclats de la partie d'avant qui ne sont pas encore partis (avant de changer de partie)
   etat.partieId = typeof m.partieId === 'string' ? m.partieId : null;
@@ -2747,6 +2756,7 @@ const COULEURS_TRAINEE = {
   fumee: ['#ffffff', '#e1e8f0'], etincelles: ['#ffd23f', '#ffae1f', '#fff3b0'], coeurs: ['#ff5d8f', '#ff8fb1'],
   etoiles: ['#ffe27a', '#ffffff', '#9fe0ff'], arcenciel: ['#ff4d4d', '#ff9a1f', '#ffe14d', '#4fe06f', '#4aa8ff', '#b552ff'], neon2k27: ['#22e8ff', '#ff2e88', '#b026ff'],
   staff: ['#14e0a2', '#ffffff', '#0b8f68'], // ensemble Staff
+  pluie_d_etincelles: TRAINEE_NOUVEL_AN.couleurs, // Nouvel An 2027 (cadeau de minuit)
 };
 // Traînées des 250 : une case de l'atlas livré (trainees_250_v001.png) + les réglages de la fiche
 let particules250 = null;
@@ -2775,16 +2785,16 @@ function trainee(e, type, dt) {
   e.traineeT = (e.traineeT || 0) - dt;
   if (e.traineeT > 0) return;
   e.traineeT = type === 'arcenciel' ? 0.015 : 0.035;
-  const forme = { fumee: 0, etincelles: 3, coeurs: 1, etoiles: 2, arcenciel: 0, neon2k27: 3, staff: 3 }[type];
+  const forme = { fumee: 0, etincelles: 3, coeurs: 1, etoiles: 2, arcenciel: 0, neon2k27: 3, staff: 3, pluie_d_etincelles: TRAINEE_NOUVEL_AN.forme }[type];
   const n = type === 'arcenciel' ? 1 : 2;
   for (let i = 0; i < n; i++) {
     e.traineeIdx = ((e.traineeIdx || 0) + 1) % cs.length;
     particules.ajouter({
       x: e.x + (Math.random() - 0.5) * 0.6, y: e.y + 1 + (Math.random() - 0.5) * 0.6, z: e.z + (Math.random() - 0.5) * 0.6,
-      vx: (Math.random() - 0.5) * 0.6, vy: 0.5, vz: (Math.random() - 0.5) * 0.6,
+      vx: (Math.random() - 0.5) * 0.6, vy: type === 'pluie_d_etincelles' ? -TRAINEE_NOUVEL_AN.chute : 0.5, vz: (Math.random() - 0.5) * 0.6,
       couleur: cs[type === 'arcenciel' ? e.traineeIdx : Math.floor(Math.random() * cs.length)], forme,
       taille: type === 'fumee' ? 0.8 : type === 'arcenciel' ? 0.9 : 0.5, tailleFin: type === 'fumee' ? 2 : 0.1,
-      vie: type === 'arcenciel' ? 1.6 : 1.1, additif: type !== 'fumee', alpha: type === 'fumee' ? 0.6 : 1,
+      vie: type === 'arcenciel' ? 1.6 : type === 'pluie_d_etincelles' ? TRAINEE_NOUVEL_AN.vie : 1.1, additif: type !== 'fumee', alpha: type === 'fumee' ? 0.6 : 1,
     });
   }
 }
@@ -4260,7 +4270,7 @@ function miseAJour(dt) {
     if (etat.histoire) etat.histoire.maj(dt);
     etat.monde.animer(dt);
   } else if (etat.monde) {
-    majJourNuit(0);
+    majJourNuit(nuitAccueilNouvelAn()); // Nouvel An 2027 : ciel de fête pendant les feux (0 le reste du temps)
     scene.fog.far = 1450; scene.fog.near = 300; // (accueil : on voit la grande île, quel que soit le réglage de distance ; air limpide, rendu réaliste)
     etat.angleMenu += dt * 0.04;
     camera.fov = 60; camera.updateProjectionMatrix();
@@ -4287,6 +4297,8 @@ function miseAJour(dt) {
   particules.maj(dt, camera, renderer.domElement.height);
   if (particules250) particules250.maj(dt, camera, renderer.domElement.height);
   majDegats(dt);
+  majNouvelAn(dt, { enPartie: !!enJeu(), ecran: etat.ecran, camera, soir: Math.max(0, soirActuel), qualite: reglages.qualite,
+    hauteurPx: renderer.domElement.height }); // Nouvel An 2027
 }
 
 // ---------- Écrans et menus ----------
@@ -4791,6 +4803,9 @@ const bonus = bonusDuJour(profil);
 if (bonus) setTimeout(() => { toast(`🎁 Bonus du jour : +${bonus} 🪙 !`, 4000); menus.majPieces(true); }, 900);
 initCadeaux({ profil, menus, son: n => { initSons(); son(n); }, toast, reglages, version: VERSION_JEU })
   .then(() => majChoixModes()).catch(() => {}); // le programme du jour est arrivé : la carte du « mode vedette » s'allume
+// Nouvel An 2027 : bandeau, compte à rebours, feu de minuit, cadeaux, résolutions, décor (js/nouvel_an_accueil.js)
+initNouvelAn({ scene, camera, renderer, profil, menus, son: n => { initSons(); son(n); }, toast, reglages,
+  surEclats: () => chargerSoldeEclats(), monde: () => etat.monde, enJeu: () => !!enJeu() });
 initCompte({ profil, reglages, toast });
 // Les cosmétiques livrés (les 250 nouveaux) se chargent après l'écran d'accueil, sans ralentir le démarrage
 chargerCosmetiques(clesLook(profil.equipe), true).then(() => { if (etat.ecran === 'menu' && menus.page === 'jouer') { menus.montrerPerso(); menus.apercu.presenter(3); } }).catch(() => {});

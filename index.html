@@ -14,39 +14,44 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <script type="importmap">{ "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "./js/apercu.js": "./js/apercu.js?v=31",
-  "./js/armes.js": "./js/armes.js?v=31",
-  "./js/avis.js": "./js/avis.js?v=31",
-  "./js/boutique.js": "./js/boutique.js?v=31",
-  "./js/cadeaux.js": "./js/cadeaux.js?v=31",
-  "./js/catalogue250.js": "./js/catalogue250.js?v=31",
-  "./js/compte.js": "./js/compte.js?v=31",
-  "./js/effets.js": "./js/effets.js?v=31",
-  "./js/esprits.js": "./js/esprits.js?v=31",
-  "./js/histoire.js": "./js/histoire.js?v=31",
-  "./js/hote.js": "./js/hote.js?v=31",
-  "./js/icones.js": "./js/icones.js?v=31",
-  "./js/jeu.js": "./js/jeu.js?v=31",
-  "./js/lieux.js": "./js/lieux.js?v=31",
-  "./js/livraisons_jour.js": "./js/livraisons_jour.js?v=31",
-  "./js/menus.js": "./js/menus.js?v=31",
-  "./js/modeles.js": "./js/modeles.js?v=31",
-  "./js/monde.js": "./js/monde.js?v=31",
-  "./js/nouveautes.js": "./js/nouveautes.js?v=31",
-  "./js/outils.js": "./js/outils.js?v=31",
-  "./js/partage.js": "./js/partage.js?v=31",
-  "./js/personnage.js": "./js/personnage.js?v=31",
-  "./js/realisme.js": "./js/realisme.js?v=31",
-  "./js/regles.js": "./js/regles.js?v=31",
-  "./js/reseau.js": "./js/reseau.js?v=31",
-  "./js/retours.js": "./js/retours.js?v=31",
-  "./js/saison.js": "./js/saison.js?v=31",
-  "./js/sons.js": "./js/sons.js?v=31",
-  "./js/touches.js": "./js/touches.js?v=31"
+  "./js/apercu.js": "./js/apercu.js?v=32",
+  "./js/armes.js": "./js/armes.js?v=32",
+  "./js/avis.js": "./js/avis.js?v=32",
+  "./js/boutique.js": "./js/boutique.js?v=32",
+  "./js/cadeaux.js": "./js/cadeaux.js?v=32",
+  "./js/catalogue250.js": "./js/catalogue250.js?v=32",
+  "./js/compte.js": "./js/compte.js?v=32",
+  "./js/effets.js": "./js/effets.js?v=32",
+  "./js/esprits.js": "./js/esprits.js?v=32",
+  "./js/histoire.js": "./js/histoire.js?v=32",
+  "./js/hote.js": "./js/hote.js?v=32",
+  "./js/icones.js": "./js/icones.js?v=32",
+  "./js/jeu.js": "./js/jeu.js?v=32",
+  "./js/lieux.js": "./js/lieux.js?v=32",
+  "./js/livraisons_jour.js": "./js/livraisons_jour.js?v=32",
+  "./js/menus.js": "./js/menus.js?v=32",
+  "./js/modeles.js": "./js/modeles.js?v=32",
+  "./js/monde.js": "./js/monde.js?v=32",
+  "./js/nouveautes.js": "./js/nouveautes.js?v=32",
+  "./js/nouvel_an.js": "./js/nouvel_an.js?v=32",
+  "./js/nouvel_an_accueil.js": "./js/nouvel_an_accueil.js?v=32",
+  "./js/nouvel_an_catalogue.js": "./js/nouvel_an_catalogue.js?v=32",
+  "./js/nouvel_an_decor.js": "./js/nouvel_an_decor.js?v=32",
+  "./js/nouvel_an_feux.js": "./js/nouvel_an_feux.js?v=32",
+  "./js/outils.js": "./js/outils.js?v=32",
+  "./js/partage.js": "./js/partage.js?v=32",
+  "./js/personnage.js": "./js/personnage.js?v=32",
+  "./js/realisme.js": "./js/realisme.js?v=32",
+  "./js/regles.js": "./js/regles.js?v=32",
+  "./js/reseau.js": "./js/reseau.js?v=32",
+  "./js/retours.js": "./js/retours.js?v=32",
+  "./js/saison.js": "./js/saison.js?v=32",
+  "./js/sons.js": "./js/sons.js?v=32",
+  "./js/touches.js": "./js/touches.js?v=32"
 } }</script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 <script>
@@ -186,6 +191,9 @@
       <div class="titre-boutique bandeau" style="--image: url('modeles/interface/illustrations/boutique.webp')"><h2>🛒 Boutique du jour</h2><span id="compteBoutique"></span></div>
       <div class="collab-entete cache" id="enteteCollab"></div>
       <div class="grille collab" id="grilleCollab"></div>
+      <!-- Nouvel An 2027 : Boutique du Nouvel An (js/menus.js, seulement pendant l'event) -->
+      <h3 id="titreNouvelAn" class="cache">🎆 Boutique du Nouvel An</h3>
+      <div class="grille cache" id="grilleNouvelAn"></div>
       <h3 id="titreLivraison" class="cache">📦 Livraison du jour : 10 nouveaux cosmétiques</h3>
       <div class="grille cache" id="grilleLivraison"></div>
       <h3>⭐ À la une</h3>
@@ -601,6 +609,6 @@
 <div id="chargement" class="ecran cache"><div class="boite"><img class="illustration" src="modeles/interface/illustrations/chargement_petit.webp" width="320" height="180" alt="" loading="lazy"><div class="roue"></div><h2 id="txtChargement">Connexion…</h2><p id="astuceChargement" class="petit-texte"></p></div></div>
 <div id="toasts"></div>
 
-<script type="module" src="js/jeu.js?v=31"></script>
+<script type="module" src="js/jeu.js?v=32"></script>
 </body>
 </html>

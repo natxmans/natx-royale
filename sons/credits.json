@@ -1,7 +1,7 @@
 {
- "_aide": "Sons et musiques du jeu, téléchargés sur pixabay.com le 18 déc. 2026 (Pixabay Content License). cle = nom du fichier dans sons/ (ou sons/musique/) ; pixabay = numéro du son sur le site ; duree_s = durée du fichier ; sert_a = où le jeu l'utilise. Les anciens sons (avant le 18 déc.) sont gardés pour comparer dans .claude/tests/sons_anciens/. Le 18 déc. au soir : vision.mp3 et verre.mp3 remplacés (meilleure qualité : 44,1 et 48 kHz), menu.mp3 et histoire.mp3 baissés de 1,5 dB et réencodés (256 kb/s) pour qu'ils ne soient plus écrêtés au décodage. Le 19 déc. 2026 : sons de l'event « Noël Givré » ajoutés (musique/noel.mp3, grelots, neige_lancer, neige_impact, neige_impact2, neige_touche, calendrier, gros_lot, papier_dechire, papier_cadeau, guirlande), tous de Pixabay.",
- "total_octets_bruitages": 3300355,
- "total_octets_musiques": 8191051,
+ "_aide": "Sons et musiques du jeu, téléchargés sur pixabay.com le 18 déc. 2026 (Pixabay Content License). cle = nom du fichier dans sons/ (ou sons/musique/) ; pixabay = numéro du son sur le site ; duree_s = durée du fichier ; sert_a = où le jeu l'utilise. Les anciens sons (avant le 18 déc.) sont gardés pour comparer dans .claude/tests/sons_anciens/. Le 18 déc. au soir : vision.mp3 et verre.mp3 remplacés (meilleure qualité : 44,1 et 48 kHz), menu.mp3 et histoire.mp3 baissés de 1,5 dB et réencodés (256 kb/s) pour qu'ils ne soient plus écrêtés au décodage. Le 19 déc. 2026 : sons de l'event « Noël Givré » ajoutés (musique/noel.mp3, grelots, neige_lancer, neige_impact, neige_impact2, neige_touche, calendrier, gros_lot, papier_dechire, papier_cadeau, guirlande), tous de Pixabay. Le 28 décembre 2026 : sons de l'event « Nouvel An 2027 » ajoutés (feu_depart.mp3, feu_boum.mp3, feu_boum_loin.mp3, feu_crepitement.mp3, compte_tic.mp3, bonne_annee.mp3, cotillon.mp3, confettis.mp3, resolution.mp3, musique/nouvel_an.mp3), tous de Pixabay.",
+ "total_octets_bruitages": 4436033,
+ "total_octets_musiques": 11028158,
  "sons": [
   {
    "cle": "pistolet",
@@ -849,6 +849,105 @@
    "octets": 90624,
    "duree_s": 2.83,
    "sert_a": "Noël Givré : guirlandes qui s'allument (petit scintillement)"
+  },
+  {
+   "cle": "feu_depart",
+   "fichier": "feu_depart.mp3",
+   "titre": "Firework Whistle",
+   "auteur": "Alex_Jauk",
+   "pixabay": 190306,
+   "adresse": "https://pixabay.com/sound-effects/190306/",
+   "octets": 42240,
+   "duree_s": 1.32,
+   "sert_a": "Nouvel An 2027 : sifflement d'une fusée de feu d'artifice qui monte"
+  },
+  {
+   "cle": "feu_boum",
+   "fichier": "feu_boum.mp3",
+   "titre": "Firework Explosion With Echo",
+   "auteur": "Alex_Jauk",
+   "pixabay": 147321,
+   "adresse": "https://pixabay.com/sound-effects/147321/",
+   "octets": 192000,
+   "duree_s": 6.0,
+   "sert_a": "Nouvel An 2027 : éclat d'un feu d'artifice proche"
+  },
+  {
+   "cle": "feu_boum_loin",
+   "fichier": "feu_boum_loin.mp3",
+   "titre": "086151_Distant Firework.wav",
+   "auteur": "freesound_community",
+   "pixabay": 80283,
+   "adresse": "https://pixabay.com/sound-effects/80283/",
+   "octets": 32256,
+   "duree_s": 1.01,
+   "sert_a": "Nouvel An 2027 : éclat de feu d'artifice lointain et sourd"
+  },
+  {
+   "cle": "feu_crepitement",
+   "fichier": "feu_crepitement.mp3",
+   "titre": "Crackling Fireworks 1",
+   "auteur": "TommyLynn",
+   "pixabay": 371030,
+   "adresse": "https://pixabay.com/sound-effects/371030/",
+   "octets": 301056,
+   "duree_s": 9.41,
+   "sert_a": "Nouvel An 2027 : crépitement d'un feu d'artifice"
+  },
+  {
+   "cle": "compte_tic",
+   "fichier": "compte_tic.mp3",
+   "titre": "Clock Ticking",
+   "auteur": "Universfield",
+   "pixabay": 149907,
+   "adresse": "https://pixabay.com/sound-effects/149907/",
+   "octets": 232385,
+   "duree_s": 7.26,
+   "sert_a": "Nouvel An 2027 : tic du compte à rebours de minuit"
+  },
+  {
+   "cle": "bonne_annee",
+   "fichier": "bonne_annee.mp3",
+   "titre": "Tada fanfare",
+   "auteur": "KoiRoylers",
+   "pixabay": 356032,
+   "adresse": "https://pixabay.com/sound-effects/356032/",
+   "octets": 67709,
+   "duree_s": 2.12,
+   "sert_a": "Nouvel An 2027 : petite fanfare de « Bonne année 2027 ! » à minuit"
+  },
+  {
+   "cle": "cotillon",
+   "fichier": "cotillon.mp3",
+   "titre": "Party Blower 5",
+   "auteur": "floraphonic",
+   "pixabay": 211734,
+   "adresse": "https://pixabay.com/sound-effects/211734/",
+   "octets": 42240,
+   "duree_s": 1.32,
+   "sert_a": "Nouvel An 2027 : mirliton (fenêtre du Nouvel An, Mirliton Géant)"
+  },
+  {
+   "cle": "confettis",
+   "fichier": "confettis.mp3",
+   "titre": "Sparkle Burst",
+   "auteur": "Chisper",
+   "pixabay": 645301,
+   "adresse": "https://pixabay.com/sound-effects/645301/",
+   "octets": 84480,
+   "duree_s": 2.64,
+   "sert_a": "Nouvel An 2027 : « pof » de confettis à minuit"
+  },
+  {
+   "cle": "resolution",
+   "fichier": "resolution.mp3",
+   "titre": "Achievement Unlock",
+   "auteur": "Universfield",
+   "pixabay": 243762,
+   "adresse": "https://pixabay.com/sound-effects/243762/",
+   "octets": 141312,
+   "duree_s": 4.42,
+   "sert_a": "Nouvel An 2027 : résolution tenue"
   }
  ],
  "musiques": [
@@ -898,6 +997,18 @@
    "duree_s": 72.05,
    "sert_a": "musique : accueil et salon pendant l'event « Noël Givré » (en boucle)",
    "note": "instrumentale (grelots, glockenspiel, cordes en pizzicato), faite pour tourner en rond : 132 temps à 110 par minute (72 s pile), recollage calé à l'échantillon près, même force au début et à la fin ; enregistrée dans le Content ID de YouTube"
+  },
+  {
+   "cle": "nouvel_an",
+   "fichier": "musique/nouvel_an.mp3",
+   "titre": "Party Celebration - Positive Loop",
+   "auteur": "Sonican",
+   "pixabay": 353074,
+   "adresse": "https://pixabay.com/music/upbeat-party-celebration-positive-loop-353074/",
+   "octets": 2837107,
+   "duree_s": 88.66,
+   "sert_a": "musique : accueil et salon pendant l'event « Nouvel An 2027 » (en boucle)",
+   "note": "enregistrée dans le Content ID de YouTube (page Pixabay : « Content ID Registered »)"
   }
  ]
 }

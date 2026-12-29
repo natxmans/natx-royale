@@ -23,8 +23,9 @@ l'auteur de la musique peut y être signalé (c'est normal avec la licence Pixab
 | `musique/dirigeable.mp3` | dans le dirigeable, avant le saut (en boucle) | [Suspense Adventure Loop - Positive Cartoon Music](https://pixabay.com/music/sneaky-suspense-adventure-loop-positive-cartoon-music-249645/) | Cyberwave-Orchestra | 40.05 s | 1281462 |
 | `musique/histoire.mp3` | cinématique « Le Grand Réveil » de la saison 2 (une fois) | [Toward the Mountains! Epic Adventure Music](https://pixabay.com/music/main-title-toward-the-mountains-epic-adventure-music-7581/) | JoelFazhari | 80.04 s | 2562816 |
 | `musique/noel.mp3` | accueil et salon pendant l'event « Noël Givré » (en boucle) | [Jingle For Christmas Santa - Loop](https://pixabay.com/music/christmas-jingle-for-christmas-santa-loop-637722/) | Sonican | 72.05 s | 2305462 |
+| `musique/nouvel_an.mp3` | accueil et salon pendant l'event « Nouvel An 2027 » (en boucle) | [Party Celebration - Positive Loop](https://pixabay.com/music/upbeat-party-celebration-positive-loop-353074/) | Sonican | 88.66 s | 2837107 |
 
-Total des musiques : 8191051 octets.
+Total des musiques : 11028158 octets.
 
 `noel.mp3` (ajoutée le 19 décembre) est instrumentale (grelots, glockenspiel, cordes en pizzicato) et faite pour tourner en
 rond : 132 temps à 110 par minute (72 s pile), le jeu la recolle à l'échantillon près et elle a la même force au début et à la
@@ -114,10 +115,21 @@ les versions de Pixabay dépassaient le maximum une fois décodées (le navigate
 | `papier_dechire.mp3` | Noël Givré : papier déchiré (avec les cases du calendrier) | [Paper Rip Fast](https://pixabay.com/sound-effects/film-special-effects-paper-rip-fast-252617/) | TanwerAman | 1.05 s | 33436 |
 | `papier_cadeau.mp3` | Noël Givré : coffre-cadeau qui s'ouvre (avec le son du coffre) | [Crumpling paper wrapping](https://pixabay.com/sound-effects/household-crumpling-paper-wrapping-478933/) | OxidVideos | 1.66 s | 52992 |
 | `guirlande.mp3` | Noël Givré : guirlandes qui s'allument | [Magic Twinkle](https://pixabay.com/sound-effects/film-special-effects-magic-twinkle-244951/) | Universfield | 2.83 s | 90624 |
+| `feu_depart.mp3` | Nouvel An 2027 : sifflement d'une fusée de feu d'artifice qui monte | [Firework Whistle](https://pixabay.com/sound-effects/190306/) | Alex_Jauk | 1.32 s | 42240 |
+| `feu_boum.mp3` | Nouvel An 2027 : éclat d'un feu d'artifice proche | [Firework Explosion With Echo](https://pixabay.com/sound-effects/147321/) | Alex_Jauk | 6.0 s | 192000 |
+| `feu_boum_loin.mp3` | Nouvel An 2027 : éclat de feu d'artifice lointain et sourd | [086151_Distant Firework.wav](https://pixabay.com/sound-effects/80283/) | freesound_community | 1.01 s | 32256 |
+| `feu_crepitement.mp3` | Nouvel An 2027 : crépitement d'un feu d'artifice | [Crackling Fireworks 1](https://pixabay.com/sound-effects/371030/) | TommyLynn | 9.41 s | 301056 |
+| `compte_tic.mp3` | Nouvel An 2027 : tic du compte à rebours de minuit | [Clock Ticking](https://pixabay.com/sound-effects/149907/) | Universfield | 7.26 s | 232385 |
+| `bonne_annee.mp3` | Nouvel An 2027 : petite fanfare de « Bonne année 2027 ! » à minuit | [Tada fanfare](https://pixabay.com/sound-effects/356032/) | KoiRoylers | 2.12 s | 67709 |
+| `cotillon.mp3` | Nouvel An 2027 : mirliton (fenêtre du Nouvel An, Mirliton Géant) | [Party Blower 5](https://pixabay.com/sound-effects/211734/) | floraphonic | 1.32 s | 42240 |
+| `confettis.mp3` | Nouvel An 2027 : « pof » de confettis à minuit | [Sparkle Burst](https://pixabay.com/sound-effects/645301/) | Chisper | 2.64 s | 84480 |
+| `resolution.mp3` | Nouvel An 2027 : résolution tenue | [Achievement Unlock](https://pixabay.com/sound-effects/243762/) | Universfield | 4.42 s | 141312 |
 
-Total des bruitages : 3300355 octets.
+Total des bruitages : 4436033 octets.
 
 Les sons « Noël Givré » ont été ajoutés le 19 décembre 2026 pour l'event de Noël (20 décembre → 3 janvier).
+
+Les sons « Nouvel An 2027 » (`feu_depart.mp3`, `feu_boum.mp3`, `feu_boum_loin.mp3`, `feu_crepitement.mp3`, `compte_tic.mp3`, `bonne_annee.mp3`, `cotillon.mp3`, `confettis.mp3`, `resolution.mp3`, `musique/nouvel_an.mp3`) ont été ajoutés le 28 décembre 2026 pour l'event du Nouvel An (30 décembre → 3 janvier) : choisis pour le propriétaire du jeu, à sa demande, en suivant un ordre de préférence, parmi 5 propositions par son, tous de Pixabay.
 
 `vision.mp3` et `verre.mp3` ont été remplacés le 18 décembre au soir : les premiers choisis étaient de basse qualité
 (8 000 Hz pour la vision, 24 000 Hz pour le verre), donc étouffés.

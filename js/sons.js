@@ -39,6 +39,7 @@ export function initSons() {
   if (musiqueVoulue) jouerMusique(musiqueVoulue);
   chargerBruitages();
   if (noelVoulu) chargerSonsNoel(); // demandés avant le premier clic (event de Noël allumé) : chargés après les autres
+  if (nouvelAnVoulu) chargerSonsNouvelAn(); // Nouvel An 2027
 }
 
 export function reglerVolume(v) { volumeGeneral = v; if (maitre) maitre.gain.value = v; }
@@ -84,7 +85,7 @@ const decoder = donnees => new Promise((ok, rate) => { const p = ctx.decodeAudio
 //   max = combien de fois ce son peut se superposer à lui-même (au-delà, le plus ancien s'éteint vite : sinon, une arme qui
 //   tire vite devient de la bouillie).
 // Plus de « ton » qui accélère ou ralentit les fichiers : c'est ce qui donnait des voix de canard et des sons déformés.
-const VERSION_SONS = 5; // à augmenter quand un fichier de sons/ change (évite le vieux cache du navigateur)
+const VERSION_SONS = 6; // à augmenter quand un fichier de sons/ change (évite le vieux cache du navigateur)
 const FICHIERS = {
   // armes : coups secs, sans longue queue
   pistolet: { f: 'pistolet', v: 0.8, var: 0.03, duree: 0.7, max: 3 },
@@ -171,17 +172,32 @@ const FICHIERS = {
   papier_dechire: { f: 'papier_dechire', v: 0.45, max: 2 },
   papier_cadeau: { f: 'papier_cadeau', v: 0.5, duree: 1.2, max: 2 },  // coffre-cadeau qui s'ouvre (à jouer avec « coffre »)
   guirlande: { f: 'guirlande', v: 0.4, max: 1 },                       // guirlandes qui s'allument, petit scintillement
+  // event « Nouvel An 2027 » (30 déc. → 3 janv.) : chargés seulement par chargerSonsNouvelAn() (voir SONS_NOUVEL_AN).
+  // Sons de Pixabay (sons/CREDITS.md). Sans fichier, le secours fabriqué (sonFabrique) joue.
+  feu_depart: { f: 'feu_depart', v: 0.3, var: 0.12, max: 3 },
+  feu_boum: { f: 'feu_boum', v: 0.45, var: 0.1, tranches: [[3.438, 2.55]], max: 6 },
+  feu_boum_loin: { f: 'feu_boum_loin', v: 0.3, var: 0.15, max: 6 },
+  feu_crepitement: { f: 'feu_crepitement', v: 0.45, var: 0.1, duree: 2, max: 2 },
+  compte_tic: { f: 'compte_tic', v: 0.65, tranches: [[0.02, 0.2]], max: 2 },
+  bonne_annee: { f: 'bonne_annee', v: 0.7, max: 1 },
+  cotillon: { f: 'cotillon', v: 0.38, max: 2 },
+  confettis: { f: 'confettis', v: 0.38, max: 2 },
+  resolution: { f: 'resolution', v: 0.63, max: 1 },
 };
 export const NOMS_SONS = Object.keys(FICHIERS);
 // Les bruitages de l'event « Noël Givré » : chargés seulement par chargerSonsNoel() (pas toute l'année)
 export const SONS_NOEL = ['grelots', 'neige_lancer', 'neige_impact', 'neige_touche', 'neige_frisson', 'calendrier', 'gros_lot', 'papier_dechire', 'papier_cadeau', 'guirlande'];
+// Les bruitages de l'event « Nouvel An 2027 » : chargés seulement par chargerSonsNouvelAn()
+export const SONS_NOUVEL_AN = ['feu_depart', 'feu_boum', 'feu_boum_loin', 'feu_crepitement', 'compte_tic', 'bonne_annee', 'cotillon', 'confettis', 'resolution'];
 // fichiers (sans « .mp3 ») utilisés par une liste de sons
 const fichiersDe = noms => [...new Set(noms.flatMap(n => [].concat(FICHIERS[n].f)))];
-const FICHIERS_COURANTS = fichiersDe(NOMS_SONS.filter(n => !SONS_NOEL.includes(n)));
+const FICHIERS_COURANTS = fichiersDe(NOMS_SONS.filter(n => !SONS_NOEL.includes(n) && !SONS_NOUVEL_AN.includes(n)));
 const FICHIERS_NOEL = fichiersDe(SONS_NOEL).filter(f => !FICHIERS_COURANTS.includes(f)); // (« glace » est déjà chargé : esprit de glace)
 const tampons = new Map(); // fichier → { b, debut, gain } une fois chargé ; false s'il manque
 let chargementSons = null, vraisSons = true, finBruitages = null;
 let chargementNoel = null, noelVoulu = false, noelFini = false;
+const FICHIERS_NOUVEL_AN = fichiersDe(SONS_NOUVEL_AN).filter(f => !FICHIERS_COURANTS.includes(f)); // Nouvel An 2027
+let chargementNouvelAn = null, nouvelAnVoulu = false;
 const bruitagesFinis = new Promise(ok => { finBruitages = ok; });
 // Pour comparer (page d'écoute) : false = seulement les anciens bruitages fabriqués
 export function reglerVraisSons(oui) { vraisSons = !!oui; }
@@ -248,6 +264,13 @@ export function chargerSonsNoel() {
   return chargementNoel;
 }
 export const sonsNoelPrets = () => chargementNoel || Promise.resolve();
+// Sons de l'event « Nouvel An 2027 » : comme chargerSonsNoel (après les bruitages de toute l'année)
+export function chargerSonsNouvelAn() {
+  nouvelAnVoulu = true;
+  if (!ctx) return null;
+  if (!chargementNouvelAn) chargementNouvelAn = (chargementSons || Promise.resolve()).then(() => groupe(FICHIERS_NOUVEL_AN));
+  return chargementNouvelAn;
+}
 // Joue le vrai son s'il est chargé ; renvoie false sinon
 const voix = new Map(); // nom du son → les copies qui jouent encore { s, g, fin }
 function jouerFichier(nom, vol) {
@@ -377,6 +400,16 @@ export function sonFabrique(nom, vol = 1) {
       [2093, 2637, 3136, 4186].forEach((f, i) => plus(800 + i * 80, () => bip(f, 0.3, 0.03 * vol, 'sine')));
       break;
     case 'guirlande': [2093, 2637, 3136, 2637].forEach((f, i) => plus(i * 70, () => bip(f, 0.2, 0.03 * vol, 'sine'))); break;
+    // Nouvel An 2027 (secours si le fichier manque)
+    case 'feu_depart': bip(400, 1.1, 0.05 * vol, 'sine', 2200); rafale(1.1, 3000, 0.8, 0.08 * vol, 'highpass'); break;
+    case 'feu_boum': rafale(0.6, 600, 0.7, 0.8 * vol); bip(70, 0.4, 0.35 * vol, 'sine', 35); break;
+    case 'feu_boum_loin': rafale(0.8, 300, 0.7, 0.35 * vol); break;
+    case 'feu_crepitement': for (let i = 0; i < 14; i++) plus(i * 90 + Math.random() * 60, () => rafale(0.03, 5000, 1, 0.12 * vol, 'highpass')); break;
+    case 'compte_tic': bip(1320, 0.06, 0.12 * vol, 'square'); break;
+    case 'bonne_annee': [523, 659, 784, 1047].forEach((f, i) => plus(i * 120, () => bip(f, 0.3, 0.08 * vol, 'triangle'))); break;
+    case 'cotillon': bip(330, 0.5, 0.1 * vol, 'sawtooth', 300); break;
+    case 'confettis': rafale(0.15, 2500, 1, 0.3 * vol); break;
+    case 'resolution': [784, 988, 1175, 1568].forEach((f, i) => plus(i * 80, () => bip(f, 0.22, 0.06 * vol, 'sine'))); break;
   }
 }
 
@@ -420,6 +453,8 @@ const MUSIQUES = {
   // accueil et salon pendant l'event « Noël Givré » (voir reglerMusiqueAccueil, plus bas) : un morceau fait pour tourner en rond,
   // 132 temps à 110 par minute = 72 s pile, après le petit silence de 1 105 échantillons que le format MP3 ajoute au début
   noel: { f: 'noel', v: 1, debut: 0.02506, fin: 72.02506, boucle: 'calee' },
+  // accueil et salon pendant l'event « Nouvel An 2027 » (js/nouvel_an_accueil.js) : un morceau fait pour tourner en rond
+  nouvel_an: { f: 'nouvel_an', v: 1, debut: 0.02506, fin: 88.64044, boucle: 'calee' },
 };
 // La musique de l'accueil : null = la normale (« menu ») ; l'event de Noël la change avec reglerMusiqueAccueil('noel')
 let musiqueAccueil = null;
@@ -542,6 +577,7 @@ export function reglerMusiqueAccueil(nom) {
   const avant = musiqueAccueil || 'menu';
   musiqueAccueil = nom && nom !== 'menu' && MUSIQUES[nom] && MUSIQUES[nom].boucle ? nom : null;
   if (musiqueAccueil === 'noel') chargerSonsNoel();
+  if (musiqueAccueil === 'nouvel_an') chargerSonsNouvelAn(); // Nouvel An 2027
   const apres = musiqueAccueil || 'menu';
   if (apres !== avant && musiqueVoulue === avant) jouerMusique('menu');
   return apres;
@@ -660,6 +696,13 @@ const MORCEAUX = {
     accords: [[48, 55, 64], [45, 57, 64], [41, 57, 65], [43, 55, 62]],
     melodie: [76, 0, 79, 0, 84, 0, 79, 76, 72, 0, 76, 0, 81, 79, 76, 0, 77, 0, 81, 0, 84, 81, 77, 76, 74, 76, 77, 79, 83, 0, 79, 0,
       76, 79, 84, 79, 76, 79, 84, 0, 81, 0, 79, 76, 72, 0, 76, 0, 77, 81, 84, 86, 84, 81, 77, 0, 79, 0, 77, 74, 72, 0, 0, 0],
+  },
+  // Nouvel An 2027 : fête (petit air inventé pour le jeu, secours si sons/musique/nouvel_an.mp3 ne vient pas)
+  nouvel_an: {
+    bpm: 124, batterie: true, arpege: true,
+    accords: [[48, 55, 64], [45, 57, 64], [41, 57, 65], [43, 55, 62]],
+    melodie: [72, 0, 76, 79, 84, 0, 79, 0, 81, 0, 77, 81, 84, 0, 81, 0, 77, 0, 81, 84, 89, 0, 84, 0, 79, 0, 83, 86, 91, 0, 86, 0,
+      84, 0, 79, 76, 72, 0, 76, 79, 81, 0, 84, 81, 77, 0, 81, 0, 79, 0, 76, 79, 84, 86, 88, 0, 86, 84, 83, 0, 79, 0, 0, 0],
   },
 };
 function demarrerFabrique(m) {

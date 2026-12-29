@@ -3,6 +3,8 @@ import { hasard } from './outils.js';
 import { CATALOGUE_250, COLLECTIONS_250 } from './catalogue250.js';
 import { LIVRAISONS_JOUR } from './livraisons_jour.js';
 import { COLLAB_ACTIVE } from './saison.js';
+import { nouvelAnActif } from './nouvel_an.js'; // Nouvel An 2027
+import { completerCatalogueNouvelAn } from './nouvel_an_catalogue.js';
 
 export const RARETES_COSM = {
   commun:     { nom: 'Commun',     couleur: '#8fa3b8', prix: 300 },
@@ -11,6 +13,7 @@ export const RARETES_COSM = {
   legendaire: { nom: 'Légendaire', couleur: '#ffad1f', prix: 1600 },
   collab:     { nom: 'Collab 2K27', couleur: '#ff2e88', prix: 1200 },
   linkcode:   { nom: 'Collab LinkCode', couleur: '#7c4dff', prix: 1200 },
+  nouvel_an:  { nom: 'Nouvel An', couleur: '#ffe066', prix: 1000 }, // Nouvel An 2027 (prix de secours : chaque objet a le sien)
   staff:      { nom: 'Staff', couleur: '#14e0a2', prix: 0 }, // jamais en vente : seulement pour les comptes liés au staff
 };
 
@@ -143,7 +146,21 @@ export const CATALOGUE = [
   L('galaxie', 'arme', 'Galaxie', 'legendaire', 'Violet de nuit et éclats roses, venus de l’espace.'),
   L('or', 'arme', 'Plaqué or', 'legendaire', 'De l’or partout. Tout simplement.'),
   L('natx2k27', 'arme', 'Néon 2K27', 'collab', 'Les couleurs du festival sur tes armes.'),
+  // Nouvel An 2027 (30/12/2026 → 03/01/2027, js/nouvel_an.js) : modèles dans modeles/nouvel_an_v001.glb (js/nouvel_an_catalogue.js) ;
+  // prix, « offert » et nouvelAn = true posés par completerCatalogueNouvelAn (plus bas). Cône de Minuit et Pluie d'Étincelles :
+  // offerts par les cadeaux du serveur, jamais vendus. Après l'event : gardés par ceux qui les ont, plus vendus.
+  L('cone_de_minuit', 'chapeau', 'Cône de Minuit', 'nouvel_an', 'Le chapeau officiel du compte à rebours, avec son pompon doré qui brille.'),
+  L('minuit_pile', 'chapeau', 'Minuit Pile', 'nouvel_an', 'Ses aiguilles sont bloquées sur minuit : pour toi, c\'est la fête toute l\'année.'),
+  L('canon_a_confettis', 'dos', 'Canon à Confettis', 'nouvel_an', 'Il ne tire que des confettis. Beaucoup de confettis.'),
+  L('ballons_2027', 'dos', 'Ballons 2027', 'nouvel_an', 'Quatre ballons pour ne jamais oublier l\'année. Ils flottent même sous la pluie.'),
+  L('mirliton_geant', 'pioche', 'Mirliton Géant', 'nouvel_an', 'Le plus gros mirliton de l\'île. Il casse les murs au lieu de faire pouet.'),
+  L('cierge_etincelant', 'pioche', 'Cierge Étincelant', 'nouvel_an', 'Une pioche qui crépite comme un cierge magique. Elle ne brûle pas, promis.'),
+  L('bouquet_final', 'deltaplane', 'Bouquet Final', 'nouvel_an', 'Une voile couverte de feux d\'artifice, pour finir la chute en beauté.'),
+  L('voile_de_minuit', 'deltaplane', 'Voile de Minuit', 'nouvel_an', 'Un grand cadran dans le ciel : il est toujours l\'heure de faire la fête.'),
+  L('pluie_d_etincelles', 'trainee', 'Pluie d\'Étincelles', 'nouvel_an', 'Le cadeau de minuit : une pluie d\'étincelles dorées derrière toi.'),
 ];
+// Nouvel An 2027 : prix de chaque objet, « offert » (cadeaux du serveur) et o.nouvelAn = true pour les 9 objets de l'event
+if (completerCatalogueNouvelAn(CATALOGUE) !== 9) console.warn('Nouvel An 2027 : les 9 objets ne sont pas tous dans le CATALOGUE');
 
 // Tenue Staff : réservée aux comptes joueurs liés à un compte admin (panel → Mon compte → Mon compte joueur).
 // Le serveur dit qui est du staff (boîte de réception) ; elle n'est ni en vente, ni offrable, ni portée par les bots,
@@ -193,7 +210,7 @@ const COLLAB_FINIE = new Set(['tenue:tee2k27', 'tenue:sweat2k27', 'chapeau:casqu
 for (const o of CATALOGUE) if (COLLAB_FINIE.has(o.cat + ':' + o.id)) o.archive = true;
 // les objets de la collab de la saison en cours (js/saison.js), montrés à part dans la boutique
 export const COLLAB = CATALOGUE.filter(o => o.rarete === COLLAB_ACTIVE.rarete && !o.archive);
-export const RARETES_COLLAB = new Set(['collab', COLLAB_ACTIVE.rarete]);
+export const RARETES_COLLAB = new Set(['collab', COLLAB_ACTIVE.rarete, 'nouvel_an']); // Nouvel An 2027 : jamais dans la rotation du jour
 export const objet = (cat, id) => CATALOGUE.find(o => o.cat === cat && o.id === id);
 
 // ---------- Livraisons quotidiennes (js/livraisons_jour.js, une livraison de 10 objets par jour) ----------
@@ -280,12 +297,13 @@ export function promoDe(o) {
   }
   return meilleure;
 }
-export const prixNormal = o => o.prixAdmin ?? RARETES_COSM[o.rarete].prix;
+export const prixNormal = o => o.prixAdmin ?? o.prix ?? RARETES_COSM[o.rarete].prix; // Nouvel An 2027 : o.prix (prix propre d'un objet)
 export function prixDe(o) {
   const p = prixNormal(o), r = promoDe(o);
   return r ? Math.max(0, Math.round(p * (100 - r.reduction) / 1000) * 10) : p;
 }
-export const enVente = o => !!o && !o.gratuit && !o.horsVente && !o.reserve && !o.archive;
+// Nouvel An 2027 : un objet « offert » par un cadeau n'est jamais vendu ; les objets de l'event seulement pendant l'event
+export const enVente = o => !!o && !o.gratuit && !o.horsVente && !o.reserve && !o.archive && !o.offert && (!o.nouvelAn || nouvelAnActif());
 // cosmétiques ajoutés dans l'espace admin (leur modèle est un modèle livré, voir modeles.js enregistrerAjouts)
 export function ajouterCosmetiquesAdmin(liste) {
   for (const a of Array.isArray(liste) ? liste : []) {
@@ -311,7 +329,7 @@ export function nettoyerLook(l) {
 export function lookAuHasard(r = Math.random) {
   const l = {};
   for (const c of Object.keys(LOOK_DEFAUT)) {
-    const liste = CATALOGUE.filter(o => o.cat === c && !o.reserve && !o.archive); // les bots ne portent ni la Tenue Staff ni une collab terminée
+    const liste = CATALOGUE.filter(o => o.cat === c && !o.reserve && !o.archive && !o.offert && (!o.nouvelAn || nouvelAnActif())); // (Nouvel An 2027) les bots ne portent ni la Tenue Staff ni une collab terminée
     l[c] = liste[Math.floor(r() * liste.length)].id;
   }
   if (r() < 0.4) l.chapeau = 'aucun';
@@ -512,7 +530,7 @@ export function boutiqueDuJour(d = new Date()) {
   const graine = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate() + (cfg.melange || 0) * 7;
   const r = hasard(graine * 7919);
   const retires = new Set(cfg.retires || []);
-  const payants = CATALOGUE.filter(o => enVente(o) && !RARETES_COLLAB.has(o.rarete) && !retires.has(cleObjet(o)));
+  const payants = CATALOGUE.filter(o => enVente(o) && !RARETES_COLLAB.has(o.rarete) && !o.nouvelAn && !retires.has(cleObjet(o))); // (Nouvel An 2027 : jamais dans la rotation)
   const melange = payants.map(o => [r(), o]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   const nbV = Math.min(4, Math.max(1, cfg.vedettes || 2)), nbQ = Math.min(16, Math.max(4, cfg.quotidiens || 8));
   // « à la une » choisis par l'admin d'abord, puis le hasard du jour

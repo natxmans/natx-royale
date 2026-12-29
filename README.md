@@ -4,6 +4,22 @@ Une bataille royale cartoon à jouer entre potes, directement dans le navigateur
 
 **Jouer : https://natxmans.github.io/natx-royale/**
 
+## 🎆 Nouvel An 2027 : la Nuit des Étincelles
+
+Du 30 décembre 2026 au 3 janvier 2027 (heure de Paris) :
+
+- **Décor de fête sur l'île** : guirlandes, lanternes, panneaux 2027 et confettis. En partie, le décor ne bloque rien
+  (on passe à travers) et c'est le même pour tout le monde, quelle que soit la qualité graphique.
+- **À minuit pile** (nuit du 31 décembre au 1er janvier) : compte à rebours de 10 secondes et grand feu d'artifice
+  au-dessus de l'île, pour tout le monde en même temps, à l'accueil comme en pleine partie. Le feu de minuit peut
+  être revu ensuite, et un réglage permet de choisir les feux en partie (tous, minuit seulement ou aucun).
+- **Boutique du Nouvel An** : 7 cosmétiques de fête (chapeau, sacs, pioches, deltaplanes).
+- **2 cadeaux offerts** dans la boîte 🎁 : le Cône de Minuit dès le début, puis la traînée Pluie d'Étincelles à
+  minuit, avec des pièces (à ouvrir avant le 10 janvier).
+- **5 bonnes résolutions** à tenir (jouer, monter sur le podium, éliminations, temps de survie…), avec des pièces et
+  des éclats d'esprit à gagner.
+- **Petits feux d'artifice le soir** jusqu'au 3 janvier.
+
 ## Ce qu'il y a dans le jeu
 
 - **10 modes de jeu**

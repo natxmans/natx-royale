@@ -1,5 +1,13 @@
 // La liste des 100 nouveautés de la grosse mise à jour (affichée dans l'onglet 📰 Nouveautés).
 export const NOUVEAUTES = [
+  ['🎆 Nouvel An 2027', [
+    'Du 30 décembre au 3 janvier : décor de fête sur l\'île (guirlandes, lanternes, panneaux 2027, confettis)',
+    'À minuit pile : compte à rebours de 10 secondes et grand feu d\'artifice au-dessus de l\'île, pour tout le monde en même temps',
+    'Boutique du Nouvel An : 7 cosmétiques de fête',
+    '2 cadeaux offerts : le Cône de Minuit et la traînée Pluie d\'Étincelles',
+    '5 bonnes résolutions à tenir, avec des pièces et des éclats à gagner',
+    'Petits feux d\'artifice le soir jusqu\'au 3 janvier',
+  ]],
   ['🔫 Armes et objets', [
     'Lance-roquettes (épique ou légendaire) : la roquette vole, explose et casse les constructions',
     'Grenades à lancer : elles rebondissent puis explosent au bout de 2,4 secondes',
