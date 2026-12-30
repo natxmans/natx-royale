@@ -70,6 +70,7 @@ if (!/^#[0-9a-f]{6}$/i.test(reglages.cheveux || '')) reglages.cheveux = cheveuxP
 // mon style tel que les autres le voient : les objets équipés + ma couleur de peau + mes cheveux
 const monLook = () => ({ ...profil.equipe, peau: reglages.peau, coiffure: reglages.coiffure, cheveux: reglages.cheveux });
 reglages.musique ??= 0.5; reglages.fov ??= 72; reglages.inverserY ??= false; reglages.sensiVisee ??= 0.7;
+reglages.sensiManette ??= 1; // 🎮 vitesse du stick droit (1 = normal)
 reglages.couleurViseur ??= '#ffffff'; reglages.distance ??= 'normale'; reglages.chiffresDegats ??= true; reglages.fps ??= false; reglages.visuSons ??= true;
 const DISTANCES = { courte: 0.65, normale: 1, loin: 1.45 };
 const brumeLoin = () => 640 * (DISTANCES[reglages.distance] || 1);
@@ -2269,7 +2270,8 @@ function aideHTML() {
   <tr><td>Croix ↑ ← ↓</td><td>Construire un mur, une rampe, un sol</td></tr>
   <tr><td>Croix → · R3</td><td>Émote · pouvoir de l'esprit</td></tr>
   <tr><td>Select · Start</td><td>Classement · pause</td></tr>
-  </table><p>🎮 Branche la manette et appuie sur un bouton pendant la partie. Les menus se font à la souris.</p><p>🪵 Frappe les arbres et les rochers avec la pioche pour avoir des matériaux. ⌨️ Tu peux changer les touches dans ⚙️ Paramètres → Touches.</p>`;
+  <tr><td>Dans les menus</td><td>Croix : choisir · A : appuyer · B : retour · LB / RB : changer de page · stick droit : défiler</td></tr>
+  </table><p>🎮 Branche la manette et appuie sur un bouton. La vitesse du stick droit se règle dans ⚙️ Paramètres → Sensibilité manette.</p><p>🪵 Frappe les arbres et les rochers avec la pioche pour avoir des matériaux. ⌨️ Tu peux changer les touches dans ⚙️ Paramètres → Touches.</p>`;
 }
 function remplirAides() {
   $('#aideMenu').innerHTML = aideHTML();
@@ -2288,6 +2290,7 @@ const sourisVerrouillee = () => tactile || document.pointerLockElement === canva
 const verrouille = () => sourisVerrouillee() || (pad.actif && !pad.pause);
 function verrouiller() {
   pad.pause = false;
+  if (pad.actif) majPause(); // « Reprendre » choisi à la manette : on enlève l'écran de pause tout de suite
   if (tactile) { etat.pauseTactile = false; majPause(); return; }
   try {
     const p = canvas.requestPointerLock();
@@ -4139,6 +4142,7 @@ function construireReglages(el) {
   </div>
   <div class="groupe-param" data-g="controles">
   <label class="pc-seul">Sensibilité souris <span class="valeur" data-v="sensi"></span><input data-r="sensi" type="range" min="0.5" max="3" step="0.1"></label>
+  <label>Sensibilité manette 🎮 <span class="valeur" data-v="sensiManette"></span><input data-r="sensiManette" type="range" min="0.3" max="3" step="0.1"></label>
   <label class="tactile-seul">Sensibilité au doigt <span class="valeur" data-v="sensiTactile"></span><input data-r="sensiTactile" type="range" min="0.4" max="2.5" step="0.1"></label>
   <label>Sensibilité en visant <span class="valeur" data-v="sensiVisee"></span><input data-r="sensiVisee" type="range" min="0.3" max="1.2" step="0.05"></label>
   <label>Inverser haut / bas <input data-r="inverserY" type="checkbox"></label>
@@ -4291,7 +4295,9 @@ function lireManette(dt) {
   const appui = i => b[i] && !pad.prec[i], lache = i => !b[i] && pad.prec[i];
   const lx = g.axes[0] || 0, ly = g.axes[1] || 0, rx = g.axes[2] || 0, ry = g.axes[3] || 0;
   const fin = () => { pad.prec = b; };
-  if (!enJeu() || chatOuvert() || etat.grandeCarte) { if (pad.actif && !enJeu()) relacherManette(); return fin(); }
+  if (chatOuvert() || etat.grandeCarte) return fin();
+  // menus, salon, fin de partie : la manette déplace le cadre jaune de bouton en bouton
+  if (!enJeu() || etat.fini) { if (pad.actif) relacherManette(); menuManette(b, appui, lx, ly, rx, ry, dt); return fin(); }
   // la manette se réveille au premier bouton ou au premier coup de stick (ce geste-là ne fait rien d'autre)
   if (!pad.actif) {
     if (b.some(Boolean) || Math.hypot(lx, ly) > 0.5 || Math.hypot(rx, ry) > 0.5) {
@@ -4300,13 +4306,18 @@ function lireManette(dt) {
     return fin();
   }
   // Start : pause (A ou Start pour reprendre)
-  if (appui(9) || (pad.pause && appui(0))) {
+  if (appui(9)) {
     pad.pause = !pad.pause;
     if (pad.pause) { relacherManette(); if (document.pointerLockElement === canvas) document.exitPointerLock?.(); }
     majPause();
     return fin();
   }
-  if (pad.pause) return fin();
+  // en pause : le cadre jaune sur Reprendre / Paramètres / Quitter ; A sans cadre ou B = reprendre
+  if (pad.pause) {
+    if ((appui(0) && !(focusManette && cibleManette(focusManette))) || appui(1)) { pad.pause = false; majPause(); }
+    else menuManette(b, appui, lx, ly, rx, ry, dt);
+    return fin();
+  }
   const moi = etat.moi;
   if (moi.ph === 'mort') { relacherManette(); if (appui(7) || appui(5) || appui(0)) changerSpectateur(); return fin(); }
   // stick gauche : se déplacer (L3 : courir, jusqu'à ce qu'on lâche le stick)
@@ -4314,9 +4325,9 @@ function lireManette(dt) {
   if (f > PAD_ZONE_MORTE) { pad.force = Math.min(1, f); pad.x = lx; pad.y = ly; } else { pad.force = 0; pad.x = pad.y = 0; }
   if (appui(10)) pad.sprint = !pad.sprint;
   if (f < 0.25) pad.sprint = false;
-  // stick droit : regarder autour (même réglage de sensibilité que la souris ; 1,2 = normal)
+  // stick droit : regarder autour (Paramètres → Sensibilité manette ; 1 = normal)
   const vx = axeManette(rx), vy = axeManette(ry);
-  if (vx || vy) tourner(vx * 3.2 * dt, vy * 2.4 * dt, (reglages.sensi || 1.2) / 1.2);
+  if (vx || vy) tourner(vx * 3.2 * dt, vy * 2.4 * dt, +reglages.sensiManette || 1);
   // gâchettes : RT tirer, LT viser
   if (appui(7)) { initSons(); tirAppuye = true; moi.emote = null; } else if (lache(7)) tirAppuye = false;
   if (appui(6)) { viseeAppuye = true; moi.emote = null; } else if (lache(6)) viseeAppuye = false;
@@ -4335,6 +4346,128 @@ function lireManette(dt) {
     else if (lache(+i)) { touches.delete(c); if (c === 'Tab') { etat.tableau = false; $('#tableau').classList.add('cache'); } }
   }
   fin();
+}
+
+// ---------- Manette dans les menus ----------
+// Croix ou stick gauche : déplacer le cadre jaune · A : appuyer · B : retour (fermer, comme Échap) · LB / RB : page d'avant /
+// d'après · stick droit : faire défiler · sur un curseur ou une liste : ← → changent la valeur.
+const CIBLES_MANETTE = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+const FERMER_MANETTE = '[id^="fermer"], [id^="btnFermer"], [class^="fermer"], [class*=" fermer"], [aria-label^="Fermer"], [title^="Fermer"]';
+let focusManette = null;
+const navManette = { dir: null, t: 0 };
+function styleManette() {
+  if (document.getElementById('styleManette')) return;
+  const st = document.createElement('style');
+  st.id = 'styleManette';
+  st.textContent = '.focus-manette{outline:3px solid #ffd23a!important;outline-offset:3px!important;box-shadow:0 0 0 6px rgba(255,210,58,.35),0 0 18px rgba(255,210,58,.65)!important}';
+  document.head.appendChild(st);
+}
+// le rectangle de l'élément s'il est vraiment visible et pas caché sous une autre fenêtre, sinon null
+function cibleManette(el) {
+  if (!el || !el.isConnected || el.disabled || el.closest('.cache, [hidden], [inert]')) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return null;
+  const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
+  const dessus = document.elementFromPoint(x, y);
+  if (!dessus || (dessus !== el && !el.contains(dessus) && !dessus.contains(el))) return null;
+  return r;
+}
+function poserFocusManette(el) {
+  styleManette();
+  if (focusManette && focusManette !== el) focusManette.classList.remove('focus-manette');
+  focusManette = el;
+  el.classList.add('focus-manette');
+  try { el.focus({ preventScroll: true }); } catch (e) { /* rien */ }
+  try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* rien */ }
+}
+function bougerFocusManette(dir) {
+  const L = [];
+  for (const el of document.querySelectorAll(CIBLES_MANETTE)) { const r = cibleManette(el); if (r) L.push({ el, r }); }
+  if (!L.length) return;
+  const rc = cibleManette(focusManette);
+  if (!rc || !dir) { // pas encore de cadre : le gros bouton, sinon le plus près du centre de l'écran
+    const prefere = ['#btnLancer', '#btnSolo'].map(q => document.querySelector(q)).find(cibleManette);
+    if (prefere) return poserFocusManette(prefere);
+    let best = null, bs = Infinity;
+    for (const c of L) { const d = Math.hypot(c.r.left + c.r.width / 2 - innerWidth / 2, c.r.top + c.r.height / 2 - innerHeight / 2); if (d < bs) { bs = d; best = c.el; } }
+    return poserFocusManette(best);
+  }
+  const [dx, dy] = { haut: [0, -1], bas: [0, 1], gauche: [-1, 0], droite: [1, 0] }[dir];
+  const cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2;
+  let best = null, bs = Infinity;
+  for (const c of L) {
+    if (c.el === focusManette || c.el.contains(focusManette) || focusManette.contains(c.el)) continue;
+    const ex = c.r.left + c.r.width / 2 - cx, ey = c.r.top + c.r.height / 2 - cy;
+    if (ex * dx + ey * dy <= 4) continue; // pas dans cette direction
+    // écart entre les bords : dans la direction, puis sur le côté (0 si les deux se recouvrent)
+    const ga = Math.max(0, dy > 0 ? c.r.top - rc.bottom : dy < 0 ? rc.top - c.r.bottom : dx > 0 ? c.r.left - rc.right : rc.left - c.r.right);
+    const gp = dx ? Math.max(0, c.r.top - rc.bottom, rc.top - c.r.bottom) : Math.max(0, c.r.left - rc.right, rc.left - c.r.right);
+    const sc = ga + gp + 0.05 * Math.abs(dx ? ey : ex);
+    if (sc < bs) { bs = sc; best = c.el; }
+  }
+  if (best) poserFocusManette(best);
+}
+// ← → sur un curseur ou une liste : changer la valeur (renvoie vrai si c'est fait)
+function reglerFocusManette(sens) {
+  const el = focusManette;
+  if (!cibleManette(el)) return false;
+  if (el.tagName === 'INPUT' && el.type === 'range') {
+    if (sens > 0) el.stepUp(); else el.stepDown();
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+  if (el.tagName === 'SELECT' && el.options.length) {
+    el.selectedIndex = (el.selectedIndex + (sens > 0 ? 1 : el.options.length - 1)) % el.options.length;
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+  return false;
+}
+function activerFocusManette() {
+  const el = focusManette;
+  if (!cibleManette(el)) return bougerFocusManette(null);
+  if (el.tagName === 'SELECT') return reglerFocusManette(1);
+  if (el.tagName === 'INPUT' && el.type === 'range') return;
+  if ((el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit'].includes(el.type)) || el.tagName === 'TEXTAREA') { el.focus(); return; }
+  initSons();
+  el.click();
+}
+function retourManette() {
+  const croix = [...document.querySelectorAll(FERMER_MANETTE)].find(cibleManette);
+  if (croix) { croix.click(); return; }
+  const cible = document.activeElement && document.activeElement !== document.body ? document.activeElement : document;
+  cible.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+}
+function changerPageManette(sens) {
+  if (etat.ecran !== 'menu') return;
+  const L = [...document.querySelectorAll('nav.onglets button[data-page]')].filter(x => getComputedStyle(x).display !== 'none');
+  const i = L.findIndex(x => x.dataset.page === menus.page);
+  const n = L[((i < 0 ? 0 : i) + sens + L.length) % L.length];
+  if (n) { initSons(); n.click(); focusManette = null; }
+}
+function defilerManette(vx, vy, dt) {
+  let el = cibleManette(focusManette) ? focusManette : document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+  const peut = (e, axe) => { const st = getComputedStyle(e); return axe === 'y' ? /(auto|scroll)/.test(st.overflowY) && e.scrollHeight > e.clientHeight + 2 : /(auto|scroll)/.test(st.overflowX) && e.scrollWidth > e.clientWidth + 2; };
+  for (const [v, axe] of [[vy, 'y'], [vx, 'x']]) {
+    if (!v) continue;
+    let e = el;
+    while (e && e !== document.body && !peut(e, axe)) e = e.parentElement;
+    const cible = e && e !== document.body ? e : document.scrollingElement;
+    if (axe === 'y') cible.scrollTop += v * 900 * dt; else cible.scrollLeft += v * 900 * dt;
+  }
+}
+function menuManette(b, appui, lx, ly, rx, ry, dt) {
+  // croix ou stick gauche (garder appuyé : ça répète)
+  const dir = b[12] || ly < -0.6 ? 'haut' : b[13] || ly > 0.6 ? 'bas' : b[14] || lx < -0.6 ? 'gauche' : b[15] || lx > 0.6 ? 'droite' : null;
+  const agir = d => { if ((d === 'gauche' || d === 'droite') && reglerFocusManette(d === 'droite' ? 1 : -1)) return; bougerFocusManette(d); };
+  if (dir !== navManette.dir) { navManette.dir = dir; navManette.t = 0.38; if (dir) agir(dir); }
+  else if (dir) { navManette.t -= dt; if (navManette.t <= 0) { navManette.t = 0.13; agir(dir); } }
+  if (appui(0)) activerFocusManette();
+  if (appui(1)) retourManette();
+  if (appui(4)) changerPageManette(-1);
+  if (appui(5)) changerPageManette(1);
+  const vx = axeManette(rx), vy = axeManette(ry);
+  if (vx || vy) defilerManette(vx, vy, dt);
 }
 addEventListener('gamepadconnected', () => { if (enJeu()) annonceObjet('🎮 Manette branchée : appuie sur un bouton'); });
 addEventListener('gamepaddisconnected', () => { if (enJeu() && pad.actif) annonceObjet('🎮 Manette débranchée'); }); // Maj droite = même action tant que « courir » n'a pas été changé (touches.js)
