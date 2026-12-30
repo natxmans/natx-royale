@@ -69,9 +69,9 @@
   .banniere-nouvel-an-img { height: 34px; }
   .compte-banniere-na { margin: -6px 0 0 3px; padding: 1px 8px; }
   .compte-banniere-na .court { font-size: 12.5px; }
-  .banniere-nouvel-an:not(.passe) .compte-banniere-na .debut { display: none; }
-  .banniere-nouvel-an:not(.passe) .compte-banniere-na .court::before { content: '🕛 '; font-family: system-ui, sans-serif; font-size: 10px; }
-  .banniere-nouvel-an.passe .compte-banniere-na { font-size: 10.5px; }
+  .banniere-nouvel-an:not(.apres-minuit-na) .compte-banniere-na .debut { display: none; }
+  .banniere-nouvel-an:not(.apres-minuit-na) .compte-banniere-na .court::before { content: '🕛 '; font-family: system-ui, sans-serif; font-size: 10px; }
+  .banniere-nouvel-an.apres-minuit-na .compte-banniere-na { font-size: 10.5px; }
   .droite-entete button.petit.bouton-nouvel-an { display: none; }
   .banniere-nouvel-an .pastille-banniere-na:not(.cache) { display: block; top: -5px; right: auto; left: 76px; min-width: 17px; height: 17px; padding: 0 4px;
     font-size: 11px; line-height: 17px; }
@@ -101,12 +101,12 @@ body.cinematique .compte-nouvel-an, body.cinematique .bonne-annee-nouvel-an { di
 
 /* ---------- « Bonne année 2027 ! » (fond transparent : le feu se voit derrière) ---------- */
 .bonne-annee-nouvel-an { position: fixed; left: 50%; top: 50%; z-index: 36; width: min(86vw, 900px); transform: translate(-50%, -50%); pointer-events: none;
-  animation: bonne-annee-na .7s cubic-bezier(.2, 1.4, .4, 1) both; transition: transform .7s ease-in, top .7s ease-in, opacity .7s ease-in; }
+  animation: bonne-annee-na .7s cubic-bezier(.2, 1.4, .4, 1) both; transition: transform .7s ease-in, top .7s ease-in, left .7s ease-in, opacity .7s ease-in; }
 .bonne-annee-img { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 20px rgba(0, 0, 0, .5)); }
 .bonne-annee-nouvel-an .secours-na { display: block; text-align: center; font-family: 'Lilita One', system-ui; font-size: min(11vw, 96px); line-height: 1.05; color: #ffe066;
   -webkit-text-stroke: 3px #0b1640; text-shadow: 0 5px 0 #9a4f06, 0 0 22px rgba(255, 79, 154, .6); }
-/* il rétrécit vers le bandeau avant de partir */
-.bonne-annee-nouvel-an.retrecit { top: 14%; transform: translate(-50%, -50%) scale(.32); opacity: 0; }
+/* il rétrécit vers le bandeau avant de partir (accueil A : js/nouvel_an_accueil.js donne la place du bandeau, en haut à gauche) */
+.bonne-annee-nouvel-an.retrecit { top: var(--y-retrecit, 14%); left: var(--x-retrecit, 50%); transform: translate(-50%, -50%) scale(.32); opacity: 0; }
 @keyframes bonne-annee-na { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 /* en partie : titre seul, petit, en haut, 3 s */
 .bonne-annee-nouvel-an.en-partie { top: max(12px, env(safe-area-inset-top)); width: min(60vw, 420px); transform: translateX(-50%); animation: bonne-annee-partie-na .5s ease-out both; }
@@ -224,6 +224,67 @@ body.cinematique .compte-nouvel-an, body.cinematique .bonne-annee-nouvel-an { di
   .cadeaux-na { grid-template-columns: 1fr; }
 }
 
+/* ---------- Accueil A (le lobby, accueil.css) : la carte de l'event, le bouton 🎆, le fond de fête ---------- */
+/* le bandeau est dans la carte d'event, en haut de la colonne de gauche (#placeEvent) : il prend la largeur de la colonne */
+#menu.lobby #placeEvent > .banniere-nouvel-an { position: relative; left: auto; right: auto; top: auto; transform: none; z-index: auto;
+  width: 100%; max-width: 100%; flex-direction: column; align-items: center; }
+#menu.lobby #placeEvent > .banniere-nouvel-an:hover { transform: translateY(-2px); }
+#menu.lobby #placeEvent > .banniere-nouvel-an picture { width: 100%; flex: none; }
+#menu.lobby #placeEvent .banniere-nouvel-an-img { width: 100%; height: auto; border-radius: 14px; }
+#menu.lobby #placeEvent .compte-banniere-na { margin: -12px 0 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#menu.lobby #placeEvent .phrase-nouvel-an { text-align: center; }
+#menu.lobby #placeEvent .pastille-banniere-na:not(.cache) { left: auto; right: -6px; top: -6px; }
+/* le bouton 🎆 de la barre du haut : même taille que 🎁 ⚙️ ☰ */
+#menu.lobby .droite-entete button.petit.bouton-nouvel-an { width: 40px; height: 40px; padding: 0; margin: 0; border-radius: 12px; flex: none; }
+#menu.lobby .droite-entete .bouton-nouvel-an img, #menu.lobby .droite-entete .bouton-nouvel-an .secours-na { width: 26px; height: 26px; line-height: 26px; font-size: 19px; }
+/* confettis de minuit : au-dessus du fond du lobby (#fondLobby), sous le perso et les panneaux */
+#menu.lobby > .confettis-nouvel-an { z-index: 1; }
+/* le fond du lobby pendant l'event (ajouté par js/nouvel_an_accueil.js, dans #fondLobby) :
+   - un voile qui assombrit le ciel pendant les feux ; - une guirlande d'ampoules sous la barre du haut et quelques étincelles ;
+   - le calque du feu d'artifice (fond noir + « screen » : seule la lumière du feu se voit, ajoutée au ciel du lobby) */
+#fondLobby .voile-nouvel-an { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .8s;
+  background: radial-gradient(90% 70% at 50% 30%, rgba(4, 4, 20, .78), rgba(2, 2, 12, .92)); }
+#fondLobby .feux-lobby { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; mix-blend-mode: screen; }
+#fondLobby .fete-lobby-na { position: absolute; left: 0; right: 0; top: var(--haut, 60px); height: 62px; pointer-events: none; }
+#fondLobby .fil-na { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#fondLobby .ampoule-na { position: absolute; width: 9px; height: 13px; margin-left: -4.5px; border-radius: 45% 45% 50% 50%;
+  background: radial-gradient(circle at 50% 38%, #fff 0 22%, var(--c, #ffd23f) 60%); box-shadow: 0 0 9px 2px var(--c, #ffd23f);
+  animation: ampoule-na 2.4s ease-in-out var(--r, 0s) infinite; }
+#fondLobby .ampoule-na::before { content: ''; position: absolute; left: 2px; right: 2px; top: -3px; height: 4px; border-radius: 1px; background: #6b5a2a; }
+@keyframes ampoule-na { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+#fondLobby .etincelle-na { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; opacity: 0;
+  background: radial-gradient(circle, #fff 0 14%, #ffe066 32%, rgba(255, 210, 63, 0) 72%);
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+  animation: etincelle-na var(--d, 3s) ease-in-out var(--r, 0s) infinite; }
+@keyframes etincelle-na { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); } 50% { opacity: .95; transform: scale(1) rotate(45deg); } }
+/* petit écran (comme accueil.css) : guirlande plus courte */
+@media (max-height: 520px), (max-width: 900px) {
+  #fondLobby .fete-lobby-na { height: 40px; }
+  #fondLobby .ampoule-na { width: 7px; height: 10px; margin-left: -3.5px; box-shadow: 0 0 6px 1px var(--c, #ffd23f); }
+}
+/* téléphone couché (844 × 390) : le grand bandeau à la largeur de la colonne, le compte à rebours court en dessous */
+@media (max-height: 520px) {
+  #menu.lobby #placeEvent > .banniere-nouvel-an { left: auto; top: auto; max-width: 100%; flex-direction: column; align-items: center; }
+  #menu.lobby #placeEvent .banniere-nouvel-an-img { width: 100%; height: auto; border-radius: 10px; }
+  #menu.lobby #placeEvent .compte-banniere-na { margin: -9px 0 0; padding: 1px 9px; }
+  #menu.lobby #placeEvent .banniere-nouvel-an .pastille-banniere-na:not(.cache) { left: auto; right: -5px; top: -5px; }
+}
+/* téléphone debout (comme accueil.css : la carte du haut prend toute la largeur) : une petite ligne, le bandeau du téléphone */
+@media (max-width: 600px) and (orientation: portrait) {
+  #menu.lobby #placeEvent > .banniere-nouvel-an { flex-direction: row; align-items: center; justify-content: center; }
+  #menu.lobby #placeEvent > .banniere-nouvel-an picture { width: auto; }
+  #menu.lobby #placeEvent .banniere-nouvel-an-img { width: auto; height: 46px; border-radius: 10px; }
+  #menu.lobby #placeEvent .compte-banniere-na { margin: 0 0 0 -10px; }
+  #fondLobby .fete-lobby-na { display: none; } /* (cachée par la carte du haut) */
+  /* la carte de l'event (46 px + l'écart de 7 px) pousse les actus vers le bas : le perso descend d'autant (un peu plus petit),
+     sa tête reste sous les actus et pas cachée par elles */
+  #menu.lobby #pageJouer:has(#placeEvent:not(.cache)) #sceneJouer { top: 53px; }
+  /* du coup de minuit à la fin du grand feu (et pendant « Revoir le feu ») : la carte du haut s'efface, le ciel au-dessus du perso
+     est libre pour les éclats et les chiffres « 2027 » (js/nouvel_an_accueil.js, classe grand-feu-na) ; elle revient juste après */
+  #menu.lobby #pageJouer .col-gauche { transition: opacity .6s; }
+  #menu.lobby.grand-feu-na #pageJouer .col-gauche { opacity: 0; pointer-events: none; }
+}
+
 /* ---------- Cartes de la Boutique du Nouvel An (menus.js, branchement § 11.4) ---------- */
 .carte.r-nouvel_an { --rarete: #ffe066; background: radial-gradient(circle at 50% 30%, rgba(255, 224, 102, .28), transparent 60%), linear-gradient(160deg, #3b1f7a 0%, #141c3f 62%, #08102a 100%);
   border-color: #ffe066; box-shadow: 0 8px 18px rgba(0, 0, 0, .35), 0 0 14px rgba(255, 224, 102, .4); }
@@ -233,4 +294,6 @@ body.cinematique .compte-nouvel-an, body.cinematique .bonne-annee-nouvel-an { di
 @media (prefers-reduced-motion: reduce) {
   .pastille-nouvel-an, .compte-nouvel-an.tic .chiffres-na, .bonne-annee-nouvel-an, .bonne-annee-nouvel-an.en-partie { animation: none; transition: none; }
   .confettis-nouvel-an { display: none; }
+  #fondLobby .ampoule-na, #fondLobby .etincelle-na { animation: none; }
+  #fondLobby .etincelle-na { opacity: .6; }
 }

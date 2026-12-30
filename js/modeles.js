@@ -11,7 +11,8 @@ import { COLLAB_ACTIVE } from './saison.js';
 const VERSION = 2; // à augmenter quand un .glb change (évite le vieux cache du navigateur)
 const BIBLIO = {};           // nom de l'objet → Object3D (modèle d'origine, jamais affiché)
 const ANIMATIONS = {};       // nom de l'animation → AnimationClip (ex. soin_flotter, socle_tourner)
-export const INTEGRATION = { maisons: [], armes: [], esprits: [], socles: [], lod: [], mannequins: [], cosmetiques250: [], cargaisons: [], tenuesHD: false, vegetation: false, ensembleStaff: false, decors: false, pieges: false, decoS2: false };
+export const INTEGRATION = { maisons: [], armes: [], esprits: [], socles: [], lod: [], mannequins: [], cosmetiques250: [], cargaisons: [], tenuesHD: false, vegetation: false, ensembleStaff: false, decors: false, pieges: false, decoS2: false,
+  exclusifs: [] }; // Passe : fiches lues du Passe Royal et des tournois (« passe_royal », « tournois_cosmetiques »)
 const chargeur = new GLTFLoader();
 const dejaCharges = new Map(); // un fichier partagé (ex. esprits_v001.glb) n'est chargé qu'une fois
 
@@ -83,10 +84,12 @@ async function chargerIntegration() {
   // Tenues en version réaliste HD : UN index pour les 20 tenues de base, la Tenue Staff et les 50 du catalogue.
   // Une tenue du catalogue n'y entre que si elle est déjà en vente (entrée « tenue » de cosmetiques250 active).
   const hd = man.tenues_hd;
+  let modeleHD = null; // Passe : cases et taille des tenues HD (la tenue finale du Passe Royal a le même format)
   if (hd && hd.actif && hd.fiche) {
     let doc = null;
     try { const r = await fetch(`modeles/${hd.fiche}?v=${VERSION}`); if (r.ok) doc = await r.json(); } catch (err) { doc = null; }
     if (doc && Array.isArray(doc.tenues) && doc.cases) {
+      modeleHD = { cases: doc.cases, taille: doc.taille_image || 512 };
       for (const t of doc.tenues) {
         if (!t || !t.slug || !t.image || !t.fichier) continue;
         if (t.origine === 'catalogue_250' && !FICHES.tenue.has(t.slug)) continue;
@@ -111,6 +114,41 @@ async function chargerIntegration() {
       }
       INTEGRATION.ensembleStaff = true;
     } else console.warn('Fiche de l’ensemble Staff illisible :', es.fiche);
+  }
+  // Passe : Passe Royal et tournois (docs/PLAN-PASSE-ROYAL.md § 8.5, PLAN-TOURNOIS.md § 3.4) : même format de fiche que
+  // l'ensemble Staff, avec des LISTES (objets, emotes, trainees, tenues ; une liste absente ou vide ne gêne pas : la session
+  // 3D les remplit quand les modèles arrivent). Chargés à la demande, JAMAIS mis en vente (pas d'activerCosmetiques : les
+  // objets sont déjà dans le CATALOGUE de js/boutique.js, raretés « passe » et « tournoi »).
+  for (const nom of ['passe_royal', 'tournois_cosmetiques']) {
+    const ens = man[nom];
+    if (!ens || !ens.actif || !ens.fiche) continue;
+    let doc = null;
+    try { const r = await fetch(`modeles/${ens.fiche}?v=${VERSION}`); if (r.ok) doc = await r.json(); } catch (err) { doc = null; }
+    if (!doc || !Array.isArray(doc.objets)) { console.warn('Fiche illisible :', ens.fiche); continue; }
+    const fichier = doc.fichier || ens.fichier;
+    for (const o of doc.objets) {
+      const id = o && typeof o.objet === 'string' && typeof o.categorie === 'string' && o.objet.startsWith(o.categorie + '_') ? o.objet.slice(o.categorie.length + 1) : null;
+      if (id && CATEGORIES_MODELE.has(o.categorie)) fichierDe.set(o.categorie + ':' + id, fichier);
+    }
+    // émotes : le clip est dans le fichier de l'émote (sinon dans celui de la fiche)
+    for (const e of Array.isArray(doc.emotes) ? doc.emotes : []) {
+      const f = e && (e.fichier || fichier);
+      if (e && e.slug && e.clip && f) { FICHES.emote.set(e.slug, { ...e, fichier: f, texture: null }); fichierDe.set('emote:' + e.slug, f); }
+    }
+    // traînées : une case de l'atlas des 250 (même nombre de colonnes que les traînées des 250)
+    const modele = FICHES.trainee.values().next().value;
+    for (const t of Array.isArray(doc.trainees) ? doc.trainees : []) if (t && t.slug && t.atlas) {
+      FICHES.trainee.set(t.slug, { ...t, fichier: t.atlas, colonnes: t.colonnes || (modele && modele.colonnes) || 8, texture: null });
+      fichierDe.set('trainee:' + t.slug, t.atlas);
+    }
+    // tenues : format des tenues HD (tenues_hd_v001.json : image 512 + 256, relief, lueur ; cases et taille de l'index HD
+    // si la fiche ne les donne pas ; pièces 3D dans le fichier de la tenue, sinon dans celui de la fiche)
+    for (const t of Array.isArray(doc.tenues) ? doc.tenues : []) {
+      const cases = t && (t.cases || doc.cases || (modeleHD && modeleHD.cases));
+      if (!t || !t.slug || !t.image || !cases) continue;
+      FICHES.tenue.set(t.slug, preparerFicheTenue({ ...t, cases, taille: t.taille || doc.taille_image || (modeleHD && modeleHD.taille) || 512, fichier: t.fichier || fichier, hd: true }));
+    }
+    INTEGRATION.exclusifs.push(nom);
   }
   // Formes de la végétation (inst_tronc, inst_sapin, inst_rocher_1…) : js/monde.js les met dans ses InstancedMesh
   if (man.vegetation && man.vegetation.actif && man.vegetation.fichier) INTEGRATION.vegetation = !!(await chargerFichier(man.vegetation.fichier));

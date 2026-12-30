@@ -8,15 +8,17 @@ import { Monde, DEMI, rayonBoite, CASE } from './monde.js';
 import { OBJETS, RARETES, modeleObjet, modelesPrets, remplacerModeleArme } from './armes.js';
 import { creerPersonnage, tenirObjet, animerPersonnage, creerEtiquette, corpsPret, coiffureParDefaut, cheveuxParDefaut, CHAUVE } from './personnage.js';
 import { modelesDecorPrets, decoS2Prete, modeleGlb, INTEGRATION, preparerArme, inspecterModele, clipAnimation, prechargerCosmetiques, chargerCosmetiques, cosmetiquePret, ficheEmote, ficheTrainee, QUALITE_TENUES } from './modeles.js';
-import { signalerPartie, VERSION_JEU, demanderCargaison, reclamerCargaison, exporterEsprit, signalerJoueur, URL_API, soldeEclats, gagnerEclats, depenserEclats, perdreEsprit, recupererEsprit, accepterRegles } from './retours.js';
+import { signalerPartie, VERSION_JEU, demanderCargaison, reclamerCargaison, exporterEsprit, signalerJoueur, URL_API, soldeEclats, gagnerEclats, depenserEclats, perdreEsprit, recupererEsprit, accepterRegles, verifierStaff, chargerEtatJeu } from './retours.js';
 import { initAvis, preparerAvis } from './avis.js';
-import { initCadeaux, bonusActif, bonusEnCours, texteMultiplicateur, synchroniserProfil, etatBoite, verifierBoite, evenementEnCours } from './cadeaux.js';
+import { initCadeaux, bonusActif, bonusEnCours, texteMultiplicateur, synchroniserProfil, etatBoite, verifierBoite, evenementEnCours, surBoite, etatServeurJeu } from './cadeaux.js';
 import { initCompte } from './compte.js';
 import { ESPRITS, creerEsprit, animerEsprit, jouerEsprit, boucleEsprit, creerSanctuaire, colorerSanctuaire, PORTEE_CAPTURE, EXPORT, VITESSE_MOBILITE, ENVOL, VISION, BOURGEON, COUT_BATISSEUR, FEU, GLACE, NATURE, VENT, TEMPS, EAU, CHANCE, ETOILE, OMBRE, replique, RARETES_ESPRIT, meilleuresRaretes, don, pouvoirDe, sonEsprit, NIVEAUX, ECLATS, PRIX_ECLATS, PRIX_RECUPERATION, prixAmelioration, niveauDe, forceEsprit, rechargeEsprit, plusFort, pouvoirAuNiveau } from './esprits.js';
 const TAILLE_NIVEAU = [1, 1, 1.14, 1.28]; // un esprit amélioré est un peu plus gros
 import { Reseau } from './reseau.js';
 import { Hote } from './hote.js';
-import { etatZone, posDirigeable, cibleConstruction, COUT_CONSTR, posRavito, simulerGrenade, MODES, modeValide, DEFIS_ENTRAINEMENT, posCargaison, debutCargaison, CARGO } from './partage.js';
+import { etatZone, posDirigeable, cibleConstruction, COUT_CONSTR, posRavito, simulerGrenade, MODES, modeValide, DEFIS_ENTRAINEMENT, posCargaison, debutCargaison, CARGO, modeDisponible, modeChoisi, carteProposee, cleReservee, accesOuvert } from './partage.js';
+import { ficheCarte, signatureCarte, CARTES } from './cartes.js'; // Modes : cartes des modes
+import { moduleDe, appeler } from './modes.js'; // Modes : crochets « client » des nouveaux modes
 import { initSons, son, sonLoin, reglerVolume, reglerMusique, jouerMusique, arreterMusique, reglerVent } from './sons.js';
 import { borner, codeAleatoire, arrondi, echapper, angleVers } from './outils.js';
 import { creerCiel, creerMer, materiauZone, Particules, SOLEIL, COULEURS_CIEL } from './effets.js';
@@ -32,6 +34,9 @@ import { nouvelAnActif } from './nouvel_an.js'; // Nouvel An 2027
 import { initNouvelAn, majNouvelAn, nuitAccueilNouvelAn } from './nouvel_an_accueil.js';
 import { appliquerDecorNouvelAn, retirerDecorNouvelAn } from './nouvel_an_decor.js';
 import { TRAINEE_NOUVEL_AN } from './nouvel_an_catalogue.js';
+import { initAccueil, iconeMode, montrerFicheMode, majAccueilMode, majEclatsAccueil } from './accueil.js'; // Accueil A : le lobby
+import { initPasse, apresPartie as apresPartiePasse } from './passe.js'; // Passe : Passe Royal et gemmes (le serveur décide de tout)
+import { initTournois, salleTournoi, finDeManche, surMatch } from './tournois.js'; // Tournois : tournois automatiques (le serveur décide de tout)
 import { chargerProfil, sauverProfil, bonusDuJour, recompense, nettoyerLook, xpPartie, ajouterXP, avancerDefis, texteDefi, enregistrerPartie, RECOMPENSE_DEFI, xpPourNiveau, objet } from './boutique.js';
 
 const $ = s => document.querySelector(s);
@@ -248,7 +253,7 @@ const mouettes = (() => {
   return { g, liste, angle: 0 };
 })();
 function majMouettes(dt, t) {
-  if (!etat.monde) { mouettes.g.visible = false; return; }
+  if (!etat.monde || etat.monde.carteFinie) { mouettes.g.visible = false; return; } // Modes : pas de mouettes hors de l'île
   mouettes.g.visible = true;
   // le vol tourne au-dessus de la côte la plus proche de la caméra
   const voulu = Math.atan2(camera.position.z, camera.position.x);
@@ -349,6 +354,7 @@ function majEffets(dt) {
 // ---------- État ----------
 const reseau = new Reseau();
 let hote = null;
+let departTournoi = null, quitteTournoi = null; // Tournois : départ automatique de la manche, retour aux tournois // Tournois : départ automatique d'une manche (les deux joueurs attendus sont dans le salon)
 const etat = {
   ecran: 'menu', monde: null, imageCarte: null, temps: 0, dirigeable: null, zone: null,
   moi: null, infos: new Map(), autres: new Map(), butins: new Map(), vivants: 0,
@@ -454,26 +460,29 @@ function viderJoueursEtButin() {
 // Ce qui sert à fabriquer l'île : les maisons 3D (elles changent les tirages : l'île doit être la même que chez l'hôte),
 // la qualité, et la déco de la saison 2 (seulement le dessin : si elle arrive en retard, l'île est refaite avec elle)
 const cleMonde = () => INTEGRATION.maisons.length + '|' + reglages.qualite + '|' + (INTEGRATION.decoS2 ? 's2' : '-');
-function preparerMonde(graine) {
+function preparerMonde(graine, carte = 'ile') {
+  // Modes : carte = 'ile' (l'île de la saison) ou la carte d'un mode (js/cartes.js) ; pas prête = l'île
+  const fiche = ficheCarte(carte);
   // île encore neuve (pas encore jouée) et la même : on la garde (l'hôte la prépare, puis la reçoit dans 'debut')
   const cle = cleMonde();
-  if (etat.monde && etat.monde.graine === graine && etat.mondeNeuf && etat.monde.cleConstr === cle) return etat.monde;
+  if (etat.monde && etat.monde.graine === graine && (etat.monde.carte || 'ile') === fiche.id && etat.mondeNeuf && etat.monde.cleConstr === cle) return etat.monde;
   viderJoueursEtButin();
   // (la carte des hauteurs de la mer est une texture à part : on la libère aussi, sinon une de plus à chaque île)
   if (etat.mer && etat.mer.material.uniforms.uHauteurs.value) etat.mer.material.uniforms.uHauteurs.value.dispose();
   if (etat.monde) liberer(etat.monde.groupe);
   liberer(etat.meshZone); liberer(etat.meshDirigeable);
   Monde.decorsLegers = reglages.qualite === 'basse'; // trappes, salles, tours… : modèles 3D ou boîtes du code (mêmes collisions)
-  const m = new Monde(graine);
+  const m = new fiche.Classe(graine); // (l'île : new Monde(graine), comme avant)
+  m.carte = fiche.id; // Modes
   m.cleConstr = cle; // ce qui a servi à la fabriquer (les maisons 3D changent les tirages : l'île doit être la même que chez l'hôte)
   // en qualité basse (téléphones), les arbres gardent leurs formes légères faites en code : 4 fois moins de triangles
   m.creerDecor({ ombres: Q().ombres, herbe: Q().herbe, vegetationFine: reglages.qualite !== 'basse', qualite: reglages.qualite });
-  etat.mer = creerMer(m);
+  etat.mer = m.mer === false ? null : creerMer(m); // Modes : une carte sans mer (Lune, Arène…)
   soirActuel = -1; // (la nouvelle mer reprend tout de suite la lumière du moment)
-  m.groupe.add(etat.mer);
+  if (etat.mer) m.groupe.add(etat.mer);
   scene.add(m.groupe);
   etat.monde = m;
-  retirerDecorNouvelAn(); // Nouvel An 2027 : l'ancien décor était posé sur l'île d'avant (l'accueil remet le sien tout seul)
+  retirerDecorNouvelAn(); // Nouvel An 2027 : l'ancien décor était posé sur l'île d'avant (hors partie, nouvel_an_accueil.js remet le sien tout seul)
   etat.imageCarte = m.dessinerCarte(1024); // (saison 2 : 1 m par pixel sur l'île 2× plus grande)
   etat.meshZone = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 500, 96, 1, true), materiauZone());
   etat.meshZone.renderOrder = 3;
@@ -1261,6 +1270,8 @@ function majPouvoirs(dt) {
 // ---------- Messages venant de l'hôte ----------
 function recevoir(m) {
   if (!m || typeof m !== 'object') return;
+  // Modes : pendant que l'on vérifie le badge staff de l'hôte, les messages attendent (rejoués dans l'ordre ensuite)
+  if (etat.fileHote) { if (etat.fileHote.length < 5000) etat.fileHote.push(m); return; }
   const moi = etat.moi;
   switch (m.t) {
     case 'bienvenue':
@@ -1276,7 +1287,8 @@ function recevoir(m) {
     }
     case 'salon': majSalon(m); break;
     case 'info': annonce(m.texte, 2.5, '#9fe0ff'); break;
-    case 'debut': debutPartie(m); break;
+    case 'debut': if (debutAutorise(m)) debutPartie(m); break; // Modes : mode ou carte réservés = badge de l'hôte vérifié
+    case 'mode': recevoirEtatMode(m); break; // Modes : scores et chrono du mode
     case 'snap': recevoirSnap(m); break;
     case 'pv': {
       if (m.sauve) effetSauve(m);
@@ -1489,6 +1501,10 @@ function recevoir(m) {
       if (!moi) break;
       moi.x = +m.x; moi.y = +m.y; moi.z = +m.z; moi.vx = moi.vy = moi.vz = 0; moi.conso = null;
       if (etat.regles.reapparition) { moi.munitions = Math.max(moi.munitions, 90); moi.sansChute = true; moi.historique = []; if (moi.ph === 'chute' || moi.ph === 'planeur') moi.ph = 'sol'; } // Mêlée : on repart avec des munitions
+      // Modes : sur une carte de mode, on regarde dans le bon sens, on attend « attente » secondes, puis on est protégé
+      if (Number.isFinite(+m.ry)) moi.ry = +m.ry;
+      moi.attenteJusqua = etat.temps + Math.max(0, Math.min(15, +m.attente || 0)); moi.videT = 0;
+      if (+m.attente > 0) annonce(`💫 Tu réapparais dans ${Math.ceil(+m.attente)} s`, 2, '#9fe0ff'); else
       annonce('💫 Tu réapparais !', 2, '#9fe0ff');
       break;
     }
@@ -1567,19 +1583,127 @@ function recevoir(m) {
 
 function distCam(x, y, z) { return Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z); }
 
+// ---------- Modes : l'invité vérifie que l'hôte a le droit de lancer un mode ou une carte réservés ----------
+// L'hôte du staff demande au SERVEUR un « badge de partie », lié au code de SA partie (badgeDePartie, plus bas) ; il part
+// dans le salon (champ bp de l'hôte). L'invité le fait vérifier par le serveur (route /api/staff/verifier) avec le code
+// qu'il a LUI-MÊME tapé pour rejoindre : un badge recopié depuis le salon d'une autre partie ne marche donc pas (le badge
+// staff tout court, lui, passe en clair dans chaque salon). Un hôte qui force un mode réservé depuis la console (sans être
+// du staff) est refusé proprement, avec un message clair.
+const verifHote = { cle: null, ok: null, attente: null };
+const debutsVerifies = new WeakSet(); // (pas un champ du message : l'hôte pourrait l'écrire lui-même)
+function verifierHote(salon) {
+  const h = salon && Array.isArray(salon.joueurs) ? salon.joueurs.find(j => j && j.hote) : null;
+  const ref = h && typeof h.ref === 'string' ? h.ref : null, bp = h && h.bp && typeof h.bp === 'object' ? h.bp : null;
+  const badge = bp && typeof bp.badge === 'string' ? bp.badge.slice(0, 64) : null, exp = bp && Number.isInteger(bp.exp) ? bp.exp : null;
+  const code = typeof reseau.code === 'string' ? reseau.code : null; // le code tapé par l'invité (pas celui que dit l'hôte)
+  // pas de badge de partie, mais un badge staff : le serveur n'a pas (encore) répondu à l'hôte → « impossible de vérifier »
+  if (!ref || !badge || !exp || !code || !URL_API) return Promise.resolve(h && typeof h.badge === 'string' && h.badge && URL_API ? null : false);
+  const cle = [ref, badge, exp, code].join(':');
+  if (verifHote.cle === cle && verifHote.ok !== null) return Promise.resolve(verifHote.ok);
+  if (verifHote.cle === cle && verifHote.attente) return verifHote.attente;
+  verifHote.cle = cle; verifHote.ok = null; verifHote.attente = null;
+  const p = verifierStaff([{ ref, badge, exp, code }]).then(d => {
+    const ok = !!(d && Array.isArray(d.staff) && d.staff.includes(ref));
+    if (verifHote.cle === cle) { verifHote.ok = ok; verifHote.attente = null; }
+    return ok;
+  }).catch(() => { if (verifHote.cle === cle) verifHote.attente = null; return null; }); // null = serveur injoignable
+  verifHote.attente = p;
+  return p;
+}
+function debutAutorise(m) {
+  if (reseau.estHote || debutsVerifies.has(m)) return true;
+  const cle = cleReservee(m.options && m.options.mode, typeof m.carte === 'string' ? m.carte : null);
+  if (!cle || accesOuvert(cle, { staff: false, ouverts: accesModes().ouverts })) return true; // pas réservé, ou ouvert à tous
+  etat.fileHote = [];
+  let fini = false;
+  const conclure = (ok, pourquoi) => {
+    const file = etat.fileHote || []; etat.fileHote = null;
+    console.info('[modes] hôte :', pourquoi, '(' + cle + ')');
+    if (ok !== true) { quitterPartieRefusee(ok === null ? 'modeReserveServeur' : 'modeReserve'); return; }
+    debutsVerifies.add(m);
+    recevoir(m);
+    for (const x of file) recevoir(x);
+  };
+  const finir = ok => {
+    if (fini) return;
+    fini = true;
+    if (ok === true) { conclure(true, 'badge staff vérifié par le serveur ✅'); return; }
+    // l'admin vient peut-être d'ouvrir ce mode à tous (l'état du jeu n'est relu que toutes les 3 minutes) : avant de
+    // refuser, on relit UNE fois /api/jeu (5 s au plus)
+    const relu = URL_API ? Promise.race([chargerEtatJeu(), new Promise(r => setTimeout(() => r(null), 5000))]).catch(() => null) : Promise.resolve(null);
+    relu.then(j => {
+      const ouverts = j && Array.isArray(j.modes_ouverts) ? j.modes_ouverts.filter(c => typeof c === 'string') : [];
+      if (ouverts.includes(cle)) conclure(true, 'ouvert à tous par l\'espace admin ✅');
+      else conclure(ok, ok === null ? 'serveur injoignable' : 'refusé ❌');
+    });
+  };
+  verifierHote(etat.salon).then(finir);
+  setTimeout(() => finir(null), 8000);
+  return false;
+}
+// Modes : badge de partie de l'hôte du staff (voir verifierHote) : demandé au serveur pour le code de la partie en cours,
+// envoyé dans le salon par js/hote.js (diffuserSalon) ; rien du tout pour un hôte qui n'est pas du staff, ou en solo
+const badgePartie = { code: null, exp: 0, badge: null, demande: null };
+function badgeDePartie() {
+  const code = reseau.estHote && typeof reseau.code === 'string' ? reseau.code : null;
+  if (!code || !URL_API || !accesModes().staff) return null;
+  if (badgePartie.code === code && badgePartie.badge) return { exp: badgePartie.exp, badge: badgePartie.badge };
+  if (badgePartie.demande !== code) {
+    badgePartie.demande = code;
+    verifierStaff([{ demande: 'partie', code }]).then(d => {
+      const p = d && d.partie;
+      if (!p || p.code !== code || typeof p.badge !== 'string' || !Number.isInteger(p.exp)) return; // le serveur ne le donne pas
+      Object.assign(badgePartie, { code, exp: p.exp, badge: p.badge });
+      if (hote && reseau.code === code) hote.diffuserSalon();
+    }).catch(() => { setTimeout(() => { if (badgePartie.demande === code && badgePartie.code !== code) badgePartie.demande = null; }, 15000); }); // injoignable : on redemandera
+  }
+  return null;
+}
+function quitterPartieRefusee(code) {
+  etat.exclu = true;
+  try { reseau.fermer(); } catch (e) { /* rien */ }
+  location.href = location.pathname + '?erreur=' + code;
+}
+// Ce que ce joueur a le droit de lancer : tout s'il est du staff (badge donné par le serveur à un compte lié au staff),
+// sinon les modes et cartes que l'espace admin a ouverts à tous (modes_ouverts, dans l'état public du jeu)
+function accesModes() {
+  const b = etatBoite(), j = etatServeurJeu();
+  const ouverts = j && Array.isArray(j.modes_ouverts) ? j.modes_ouverts.filter(c => typeof c === 'string' && c.length < 40).slice(0, 60) : [];
+  return { staff: !!(b && b.staff && b.staff.badge), ouverts };
+}
+// Ce que reçoivent les crochets « client » d'un mode (js/modes.js)
+const ctxMode = () => ({ THREE, scene, etat, monde: etat.monde, annonce, banniere, son, particules, ajouterFil, envoyer: m => reseau.versHote(m) });
+function recevoirEtatMode(m) {
+  etat.modeEtat = { scores: Array.isArray(m.scores) ? m.scores.map(v => v | 0) : null, fin: +m.fin || 0, prolongation: !!m.prolongation, p: m.p || null };
+  if (etat.module) appeler(etat.module, 'client', 'message', ctxMode(), m);
+}
+
 function debutPartie(m) {
-  preparerMonde(Number.isInteger(m.ile) ? m.ile : m.graine);
+  // Tournois (correctif du 29 déc.) : l'écran de fin de la manche d'avant ne reste jamais par-dessus la nouvelle partie
+  $('#fin').classList.add('cache');
+  // Modes : la carte de la partie (l'île, ou la carte d'un mode) ; une carte que ce jeu ne connaît pas = partie refusée
+  const idCarte = typeof m.carte === 'string' ? m.carte : 'ile';
+  const fiche = ficheCarte(idCarte);
+  if (fiche.id !== idCarte) { console.warn('[modes] carte inconnue ou pas prête dans ce jeu :', idCarte); quitterPartieRefusee('carteDifferente'); return; }
+  preparerMonde(idCarte === 'ile' ? (Number.isInteger(m.ile) ? m.ile : m.graine) : fiche.graine, fiche.id);
+  etat.signature = null;
+  if (idCarte !== 'ile') {
+    // la même carte que l'hôte, au centimètre près (empreinte de js/cartes.js, calculée sur la carte neuve)
+    etat.signature = reseau.estHote ? m.sig : signatureCarte(etat.monde);
+    if (!reseau.estHote && m.sig && etat.signature !== m.sig) { console.warn('[modes] empreinte différente de celle de l\'hôte :', etat.signature, m.sig); quitterPartieRefusee('carteDifferente'); return; }
+  }
   etat.mondeNeuf = false; // la partie va abîmer l'île (arbres coupés, coffres ouverts) : la suivante en refera une neuve
   // Nouvel An 2027 : le décor « de partie » (le même pour toutes les qualités : rien qui cache un joueur chez les uns et
-  // pas chez les autres ; pas de stand de jus) ; aucune collision, aucun tirage de l'île
+  // pas chez les autres ; pas de stand de jus) ; aucune collision, aucun tirage de l'île ; jamais sur une carte de mode
   retirerDecorNouvelAn();
   if (nouvelAnActif()) appliquerDecorNouvelAn({ scene, monde: etat.monde, qualite: reglages.qualite, partie: true });
   etat.options = m.options || {};
   envoyerGainsEclats(true); // les éclats de la partie d'avant qui ne sont pas encore partis (avant de changer de partie)
   etat.partieId = typeof m.partieId === 'string' ? m.partieId : null;
+  if (etat.tournoi && reseau.estHote && etat.partieId) salleTournoi(etat.tournoi, 'en_jeu', etat.partieId); // Tournois : le serveur note la partie de la manche
   etat.eclatsGagnes = 0; etat.eclatsCredites = 0; etat.eclatsPlafondDit = false; etat.departActif = null; chargerSoldeEclats();
   // Cargaison : l'hôte demande au serveur s'il y a un événement en cours (le serveur choisit l'esprit et la récompense)
-  if (reseau.estHote && hote && etat.partieId && !etat.options.entrainement) {
+  if (reseau.estHote && hote && etat.partieId && !etat.options.entrainement && idCarte === 'ile' && !etat.tournoi) { // Modes : seulement sur l'île ; Tournois : pas pendant un match
     const humains = (m.joueurs || []).filter(j => !j.bot && !j.mannequin).length;
     demanderCargaison({ partie_id: etat.partieId, nb_joueurs: humains })
       .then(d => { if (d && d.cargaison && hote) hote.programmerCargaison(d.cargaison); })
@@ -1606,24 +1730,44 @@ function debutPartie(m) {
   if (!info) { etat.moi.ph = 'mort'; etat.moi.spectateurSeulement = true; }
   etat.moi.mats = Math.min(999, etat.options.matsDepart | 0);
   etat.regles = MODES[modeValide(etat.options.mode)];
-  // objets donnés par le mode (un fusil en Mêlée, un fusil de précision en Tireurs d’élite)
-  if (info) for (const it of etat.regles.depart || []) { const o = OBJETS[it.objet]; etat.moi.inv[etat.moi.inv.indexOf(null, 1)] = { objet: it.objet, rarete: it.rarete | 0, mun: o.chargeur }; etat.moi.munitions = Math.max(etat.moi.munitions, o.chargeur > 5 ? 90 : 20); }
+  // Modes : module du mode (null pour les modes d'avant), équipes et scores
+  etat.module = moduleDe(etat.options.mode);
+  etat.equipes = m.equipes | 0;
+  etat.modeEtat = { scores: Array.isArray(m.scores) ? m.scores.map(v => v | 0) : null, fin: etat.regles.duree || 0, prolongation: false, p: null };
+  // objets donnés par le mode (un fusil en Mêlée, un fusil de précision en Tireurs d’élite ; Modes : avec qte, des soins)
+  if (info) for (const it of etat.regles.depart || []) {
+    const o = OBJETS[it.objet], place = etat.moi.inv.indexOf(null, 1);
+    if (!o || place < 0) continue;
+    if (o.type !== 'arme' && it.qte) { etat.moi.inv[place] = { objet: it.objet, rarete: it.rarete | 0, qte: it.qte | 0 }; continue; } // Modes
+    etat.moi.inv[place] = { objet: it.objet, rarete: it.rarete | 0, mun: o.chargeur }; etat.moi.munitions = Math.max(etat.moi.munitions, o.chargeur > 5 ? 90 : 20);
+  }
   jouerMusique('dirigeable');
-  const p = posDirigeable(etat.dirigeable, 0);
-  etat.moi.ry = Math.atan2(-(etat.dirigeable.bx - etat.dirigeable.ax), -(etat.dirigeable.bz - etat.dirigeable.az));
-  etat.moi.x = p.x; etat.moi.y = p.y; etat.moi.z = p.z;
+  const auSol = !etat.dirigeable; // Modes : carte « au sol » : chacun démarre sur sa place d'apparition
+  if (auSol) {
+    if (info && Number.isFinite(+info.x)) { etat.moi.x = +info.x; etat.moi.y = +info.y; etat.moi.z = +info.z; etat.moi.ry = +info.ry || 0; }
+    etat.moi.ph = info ? 'sol' : 'mort'; etat.moi.sansChute = true;
+  } else {
+    const p = posDirigeable(etat.dirigeable, 0);
+    etat.moi.ry = Math.atan2(-(etat.dirigeable.bx - etat.dirigeable.ax), -(etat.dirigeable.bz - etat.dirigeable.az));
+    etat.moi.x = p.x; etat.moi.y = p.y; etat.moi.z = p.z;
+  }
   etat.meshZone.visible = true;
-  etat.meshDirigeable.visible = true;
+  etat.meshDirigeable.visible = !auSol;
   $('#mortPanneau').classList.add('cache');
   $('#spectateur').classList.add('cache');
   $('#fil').innerHTML = '';
   afficherEcran('jeu');
   construireBarreObjets();
+  if (auSol) annonce('⚔️ C\'est parti !', 3); else // Modes
   annonce(tactile ? 'Touche ⤴ pour sauter !' : 'Appuie sur ESPACE pour sauter !', 4);
   const regles = etat.regles;
-  const equipe = regles.taille > 1 ? ' · tes coéquipiers ont un losange vert ◆' : '';
-  const centre = etat.options.entrainement ? ' · mannequins et esprits au centre de l\'île' : '';
-  setTimeout(() => banniere(`${regles.icone} ${regles.nom.toUpperCase()}`, regles.regle + equipe + centre), 1500);
+  const equipe = regles.taille > 1 || etat.equipes > 1 ? ' · tes coéquipiers ont un losange vert ◆' : '';
+  const centre = etat.options.entrainement && idCarte === 'ile' ? ' · mannequins et esprits au centre de l\'île' : '';
+  // Modes : sur une carte de mode, son nom ; par équipes, la tienne
+  const surCarte = idCarte !== 'ile' ? ` · 🗺️ ${fiche.nom}` : '';
+  const monEquipe = etat.equipes > 1 && etat.moi.equipe && regles.nomsEquipes ? ` · tu es chez les ${regles.nomsEquipes[etat.moi.equipe - 1]}` : '';
+  setTimeout(() => banniere(`${regles.icone} ${regles.nom.toUpperCase()}`, regles.regle + equipe + centre + surCarte + monEquipe), 1500);
+  if (etat.module) appeler(etat.module, 'client', 'debut', ctxMode(), m); // Modes
   // programme du jour : on rappelle l'événement en cours au début de la partie
   const evt = etat.options.entrainement ? null : evenementEnCours();
   if (evt && (evt.type !== 'mode' || evt.mode === etat.options.mode)) setTimeout(() => ajouterFil(`${evt.icone} Événement du jour : <b>${echapper(evt.nom)}</b> · ${echapper(evt.texte)}`, true), 5000);
@@ -1654,13 +1798,15 @@ function matsElimination() {
 }
 function recevoirFrag(m) {
   if (m.k) etat.kills.set(m.k, m.kills || 0);
+  if (Array.isArray(m.scores) && etat.modeEtat) etat.modeEtat.scores = m.scores.map(v => v | 0); // Modes : points d'équipe
   const inf = etat.infos.get(m.v), moi = etat.moi;
   if (Number.isFinite(+m.x) && distCam(+m.x, +m.y, +m.z) < 120) explosionElimination(+m.x, +m.y, +m.z, inf ? inf.couleur : '#ffffff');
   const v = `<b style="color:${echapper(inf ? inf.couleur : '#fff')}">${echapper(nomDe(m.v))}</b>`;
   let texte;
   if (m.k) {
     const ki = etat.infos.get(m.k), ic = OBJETS[m.a] ? OBJETS[m.a].icone : '💥';
-    texte = `<b style="color:${echapper(ki ? ki.couleur : '#fff')}">${echapper(nomDe(m.k))}</b> ${ic} ${v} <small>(${m.kills | 0}/${etat.options.objectif | 0})</small>`;
+    const compte = etat.equipes > 1 && etat.modeEtat && etat.modeEtat.scores ? `${etat.modeEtat.scores[1] | 0} – ${etat.modeEtat.scores[2] | 0}` : `${m.kills | 0}/${etat.options.objectif | 0}`; // Modes
+    texte = `<b style="color:${echapper(ki ? ki.couleur : '#fff')}">${echapper(nomDe(m.k))}</b> ${ic} ${v} <small>(${compte})</small>`;
   } else texte = m.a === 'zone' ? `${v} a été avalé par la zone 🌀` : `${v} est éliminé`;
   ajouterFil(texte, moi && (m.k === moi.id || m.v === moi.id));
   if (!moi) return;
@@ -1668,6 +1814,7 @@ function recevoirFrag(m) {
     moi.kills++; matsElimination();
     son('elimination');
     const reste = (etat.options.objectif | 0) - moi.kills;
+    if (etat.equipes > 1 && etat.regles.nomsEquipes && moi.equipe) banniere('💀 ÉLIMINATION', `${nomDe(m.v)} · +1 point pour les ${etat.regles.nomsEquipes[moi.equipe - 1]}`); else // Modes
     banniere('💀 ÉLIMINATION', `${nomDe(m.v)} · ${moi.kills} / ${etat.options.objectif | 0}${reste === 1 ? ' · plus qu’une !' : ''}`);
   }
   if (m.v === moi.id) { moi.conso = null; moi.export = null; moi.buff = null; son('aie', 0.8); annonce(m.k ? `💀 Éliminé par ${nomDe(m.k)}` : '💀 Éliminé', 2, '#ff7b7b'); }
@@ -1769,28 +1916,44 @@ function recevoirFin(m) {
   const gagnants = Array.isArray(m.gagnants) ? m.gagnants : (m.gagnant ? [m.gagnant] : []);
   const gagne = moi && (m.gagnant === moi.id || gagnants.includes(moi.id) || (moi.equipe && m.equipe === moi.equipe));
   for (const id of gagnants) if (!etat.classement.some(c => c.id === id)) etat.classement.push({ id, place: 1 });
+  if (m.equipes) for (const [id, i] of etat.infos) if (i && !etat.classement.some(c => c.id === id)) etat.classement.push({ id, place: i.equipe === m.equipe ? 1 : 2 }); // Modes : l'équipe battue = 2e
   if (gagne) {
-    son('victoire'); annonce('🏆 TOP 1 ! 🏆', 3, '#ffd23f');
+    son('victoire'); annonce(m.equipes ? '🏆 VICTOIRE ! 🏆' : '🏆 TOP 1 ! 🏆', 3, '#ffd23f'); // Modes : victoire d'équipe
     if (moi.ph !== 'mort') moi.emote = 'victoire';
     feuxArtifice(moi.x, moi.y, moi.z);
     for (let i = 0; i < 60; i++) particules.ajouter({ x: moi.x, y: moi.y + 2, z: moi.z, vx: (Math.random() - 0.5) * 10, vy: 4 + Math.random() * 8, vz: (Math.random() - 0.5) * 10, couleur: ['#ffd23f', '#ff5d8f', '#4fd1ff', '#7dff9a'][i % 4], forme: 2, taille: 0.45, tailleFin: 0.2, vie: 2.2, additif: true, gravite: 6 });
   }
   // Mêlée : la place = le rang au nombre d’éliminations
   const placeMelee = m.melee && moi ? 1 + [...etat.kills].filter(([id, n]) => id !== moi.id && n > moi.kills).length : 0;
+  const placeEquipe = m.equipes && moi ? (gagne ? 1 : 2) : 0; // Modes : par équipes, 1re ou 2e place
   if (gagne && moi.esprit && !moi.esprit.choisi && !etat.options.entrainement && !moi.exportVictoire && (moi.exports | 0) < EXPORT.parPartie) { moi.exportVictoire = true; envoyerExport(moi.esprit.type, true); }
-  const gainHtml = moi && !moi.recompense ? donnerRecompense(gagne ? 1 : placeMelee || moi.place || etat.vivants, gagne) : (moi && moi.gainHtml) || '';
+  // Tournois : le résultat de la manche part au serveur (les DEUX joueurs l'envoient ; le serveur compare et décide)
+  if (etat.tournoi && etat.tournoi.manche && moi) {
+    const advId = [...etat.infos.keys()].find(id => id !== moi.id);
+    finDeManche({ match: etat.tournoi.id, manche: etat.tournoi.manche.numero, essai: etat.tournoi.manche.essai, partie_id: etat.partieId,
+      issue: m.egalite ? 'egalite' : gagne ? 'gagne' : 'perdu', fin: m.melee ? 'objectif' : m.temps ? 'temps' : 'adversaire_parti',
+      mes_kills: moi.kills | 0, ses_kills: advId ? etat.kills.get(advId) | 0 : 0 });
+  }
+  const gainHtml = moi && !moi.recompense ? donnerRecompense(gagne ? 1 : placeEquipe || placeMelee || moi.place || etat.vivants, gagne, !!m.equipes) : (moi && moi.gainHtml) || ''; // Modes : par équipes
+  // Modes : la phrase de fin du mode (« Les Bleus gagnent 40 à 33 ! »)
+  const texteMode = m.equipes && etat.module ? appeler(etat.module, 'client', 'texteFin', ctxMode(), m) : null;
+  const idFin = etat.partieId; // Tournois : la manche suivante peut repartir (même salle) avant ce délai : pas d'écran de fin par-dessus
   setTimeout(() => {
+    if (etat.tournoi && (etat.partieId !== idFin || !etat.fini)) return;
+    if (etat.ecran !== 'jeu') return; // Tournois (correctif du 29 déc.) : déjà reparti (manche suivante, menu, salon) : pas d'écran de fin par-dessus
     document.exitPointerLock?.();
-    $('#finTitre').innerHTML = m.entrainement ? (gagne ? 'ENTRAÎNEMENT<span>RÉUSSI</span>' : 'ENTRAÎNEMENT<span>TERMINÉ</span>')
+    $('#finTitre').innerHTML = m.equipes ? (m.nul ? 'MATCH<span>NUL</span>' : gagne ? 'VICTOIRE<span>D\'ÉQUIPE</span>' : 'DÉFAITE<span>DE TON ÉQUIPE</span>') // Modes
+      : m.entrainement ? (gagne ? 'ENTRAÎNEMENT<span>RÉUSSI</span>' : 'ENTRAÎNEMENT<span>TERMINÉ</span>')
       : m.melee ? (gagne ? 'MÊLÉE<span>GAGNÉE</span>' : 'MÊLÉE<span>TERMINÉE</span>')
       : gagne ? 'TOP 1 !<span>CHAMPION</span>' : (m.nom ? 'PARTIE<span>TERMINÉE</span>' : 'MATCH<span>NUL</span>');
     $('#finImage')?.classList.toggle('cache', !gagne || !!m.entrainement); // illustration de victoire (podium)
     const duo = m.equipe && gagnants.length > 1;
-    $('#finTexte').innerHTML = m.entrainement ? (gagne ? 'Tu as réussi les 3 défis. Prêt pour une vraie partie ! 🎉' : `<b>${echapper(m.nom || '?')}</b> a fini les défis en premier.`)
+    $('#finTexte').innerHTML = m.equipes ? echapper(typeof texteMode === 'string' ? texteMode : m.nul ? 'Match nul !' : 'Partie terminée.') + (gagne ? ' 🎉' : '') // Modes
+      : m.entrainement ? (gagne ? 'Tu as réussi les 3 défis. Prêt pour une vraie partie ! 🎉' : `<b>${echapper(m.nom || '?')}</b> a fini les défis en premier.`)
       : m.melee ? (gagne ? `Tu es le premier à ${m.kills} éliminations. Bravo ! 🎉` : `<b>${echapper(m.nom || '?')}</b> est le premier à ${m.kills} éliminations.`)
       : gagne ? (duo ? 'Ton équipe est la dernière debout. Bravo ! 🎉' : 'Tu es le dernier debout sur l\'île. Bravo ! 🎉')
       : m.nom ? `<b>${echapper(m.nom)}</b> remporte la partie avec ${m.kills} élimination${m.kills > 1 ? 's' : ''}.` : 'Personne n\'a survécu…';
-    const place = gagne ? 1 : (moi ? placeMelee || moi.place || '?' : '?');
+    const place = gagne ? 1 : (moi ? placeEquipe || placeMelee || moi.place || '?' : '?');
     $('#finStats').innerHTML = moi ? `<div><b>#${place}</b>place</div><div><b>${moi.kills}</b>élimination${moi.kills > 1 ? 's' : ''}</div><div><b>${Math.round(moi.degats)}</b>dégâts</div>` : '';
     afficherDetailsFin();
     // formulaire « TON AVIS COMPTE ! » remis à zéro pour cette partie
@@ -1802,17 +1965,33 @@ function recevoirFin(m) {
     $('#btnRejouer').classList.toggle('cache', !reseau.estHote);
     $('#btnRejouer').textContent = reseau.code ? '🔁 Retour au salon' : '🔁 Rejouer tout de suite';
     $('#finAttente').classList.toggle('cache', reseau.estHote);
+    if (etat.tournoi) { // Tournois : pas de « Rejouer » (la manche suivante repart toute seule) ; retour à la page Tournois
+      $('#btnRejouer').classList.add('cache'); $('#finAttente').classList.add('cache');
+      $('#btnQuitterFin').textContent = '⚔️ Retour aux tournois';
+      if (m.egalite) $('#finTexte').textContent = '⏱️ Temps écoulé : égalité parfaite.';
+      else if (m.temps) {
+        $('#finTitre').innerHTML = gagne ? 'MANCHE<span>GAGNÉE</span>' : 'MANCHE<span>PERDUE</span>';
+        $('#finTexte').innerHTML = gagne ? `⏱️ Temps écoulé : tu as le plus d'éliminations (${m.kills}). Bravo ! 🎉` : `⏱️ Temps écoulé : <b>${echapper(m.nom || '?')}</b> a plus d'éliminations (${m.kills}).`;
+      } else if (!m.melee && gagne) {
+        $('#finTitre').innerHTML = 'MANCHE<span>GAGNÉE</span>';
+        $('#finTexte').textContent = '🏳️ Ton adversaire a quitté le match : la manche est pour toi !';
+      }
+    }
     $('#fin').classList.remove('cache');
   }, gagne ? 2500 : 1500);
 }
 
 // Pièces gagnées (une seule fois par partie)
-function donnerRecompense(place, gagne) {
+function donnerRecompense(place, gagne, equipes = false) {
   const moi = etat.moi;
   if (!moi || moi.recompense || moi.spectateurSeulement) return (moi && moi.gainHtml) || '';
   moi.recompense = true;
+  // Modes : par équipes (Rouges contre Bleus), la 2e place = l'équipe battue (ou un match nul) : pas de bonus de place
+  // (ni « Top 3 », ni XP de place, ni défi « Finis dans le top… ») ; la place vraie part quand même au serveur
+  const placeBonus = equipes && !gagne ? 0 : place;
   const r = etat.options.entrainement ? { details: [[gagne ? '🎯 Entraînement réussi' : '🎯 Entraînement', gagne ? 60 : 20]], total: gagne ? 60 : 20 }
-    : recompense({ kills: moi.kills, place, nbJoueurs: etat.infos.size, gagne, degats: moi.degats });
+    : recompense({ kills: Math.min(moi.kills, etat.regles.plafondKills || Infinity), place: placeBonus, nbJoueurs: etat.infos.size, gagne, degats: moi.degats }); // Modes : plafond d'éliminations payées
+  if (equipes && gagne) r.details = r.details.map(d => (d[0] === 'TOP 1 !' ? ['🏆 Victoire d\'équipe', d[1]] : d)); // Modes
   // bonus de pièces lancé depuis l'espace admin (ex. week-end double pièces)
   const bonusAdmin = bonusActif();
   if (bonusAdmin) {
@@ -1827,7 +2006,7 @@ function donnerRecompense(place, gagne) {
   profil.stats.tirs += st.tirs; profil.stats.touches += st.touches; profil.stats.temps += survie; profil.stats.degats += Math.round(moi.degats);
   if (gagne) profil.stats.victoires++;
   // défis du jour
-  const finis = avancerDefis(profil, { kills: moi.kills, coffres: st.coffres, constr: st.constr, degats: moi.degats, place, survie, emotes: st.emotes, distance: Math.round(st.distance), soins: st.soins, rebonds: st.rebonds, tete: st.tete, parties: 1 });
+  const finis = avancerDefis(profil, { kills: moi.kills, coffres: st.coffres, constr: st.constr, degats: moi.degats, place: placeBonus, survie, emotes: st.emotes, distance: Math.round(st.distance), soins: st.soins, rebonds: st.rebonds, tete: st.tete, parties: 1 }); // Modes : placeBonus
   const details = r.details.slice();
   for (const d of finis) details.push(['✅ Défi : ' + texteDefi(d), RECOMPENSE_DEFI.pieces]);
   // XP et niveaux
@@ -1836,11 +2015,20 @@ function donnerRecompense(place, gagne) {
   const xpDouble = !!vedette && vedette.mode === (etat.options.mode || 'solo');
   // bonus d'XP lancé depuis l'espace admin : avec le mode vedette, le plus fort des deux compte (pas les deux)
   const bonusXp = bonusEnCours('xp'), multXp = Math.max(xpDouble ? 2 : 1, bonusXp ? bonusXp.multiplicateur : 1);
-  const xp = Math.round(xpPartie({ kills: moi.kills, place, nbJoueurs: etat.infos.size, gagne, degats: moi.degats, survie }) * multXp) + finis.length * RECOMPENSE_DEFI.xp;
+  const xp = Math.round(xpPartie({ kills: moi.kills, place: placeBonus, nbJoueurs: etat.infos.size, gagne, degats: moi.degats, survie }) * multXp) + finis.length * RECOMPENSE_DEFI.xp; // Modes : placeBonus
   const niveaux = ajouterXP(profil, xp);
   for (const n of niveaux) details.push([`⭐ Niveau ${n.niveau} atteint`, n.pieces]);
-  signalerPartie({ partie_id: etat.partieId, mode: etat.options.mode || 'solo', nb_joueurs: etat.infos.size, place, kills: moi.kills, duree: survie });
-  const records = enregistrerPartie(profil, { place, nb: etat.infos.size, kills: moi.kills, degats: moi.degats, survie, gagne, mode: etat.options.mode || 'solo' });
+  // Modes : « carte » = où la partie s'est jouée (l'île, ou la carte du mode) : le serveur compte les parties par carte et
+  // règle son anti-triche (plus d'éliminations par minute sur une petite carte) ; un ancien serveur ignore ce champ
+  const idPartie = etat.partieId; // Passe : l'XP de passe de CETTE partie (calculée par le serveur) s'affiche sur l'écran de fin
+  signalerPartie({ partie_id: etat.partieId, mode: etat.options.mode || 'solo', nb_joueurs: etat.infos.size, place, kills: moi.kills, duree: survie, carte: etat.monde ? etat.monde.carte || 'ile' : undefined })
+    .then(() => apresPartiePasse(idPartie)).catch(() => {});
+  const avantRecords = { survie: profil.records.survie, place: profil.records.place }; // Modes
+  let records = enregistrerPartie(profil, { place, nb: etat.infos.size, kills: moi.kills, degats: moi.degats, survie, gagne, mode: etat.options.mode || 'solo' });
+  // Modes : dans un nouveau mode où l'on réapparaît, « survivre » ne veut rien dire (pas de record de survie) ; par équipes,
+  // la 2e place de l'équipe battue n'est pas un record de place
+  if (etat.module && etat.regles.reapparition) { profil.records.survie = avantRecords.survie; records = records.filter(t => t !== 'temps de survie'); }
+  if (equipes && !gagne) { profil.records.place = avantRecords.place; records = records.filter(t => t !== 'meilleure place'); }
   sauverProfil(profil);
   menus.majPieces();
   synchroniserProfil(true);
@@ -1864,7 +2052,7 @@ function afficherDetailsFin() {
     ['🎯', precision + ' %', 'précision'], ['🔫', st.tirs, 'tirs'], ['🧱', st.constr, 'constructions'],
     ['✨', st.coffres, 'coffres'], ['👟', Math.round(st.distance) + ' m', 'parcourus'], ['⏱️', mmss(moi.tempsSurvie ?? etat.temps), 'de survie'],
   ].map(([i, v, t]) => `<div><span>${i}</span><b>${v}</b>${t}</div>`).join('') : '';
-  const lignes = etat.classement.slice().sort((a, b) => a.place - b.place).slice(0, 12);
+  const lignes = etat.classement.slice().sort((a, b) => a.place - b.place || (etat.equipes ? (etat.kills.get(b.id) || 0) - (etat.kills.get(a.id) || 0) : 0)).slice(0, 12); // Modes : par équipes, le plus d'éliminations d'abord
   $('#finClassement').innerHTML = lignes.length ? `<table>${lignes.map(c => {
     const i = etat.infos.get(c.id) || {};
     const signal = URL_API && i.ref && !i.bot && c.id !== reseau.monId ? `<button class="signaler" data-id="${echapper(c.id)}" title="Signaler ce joueur">🚩</button>` : '';
@@ -1955,6 +2143,8 @@ function confettis() {
 }
 
 function retourSalon() {
+  if (etat.module) appeler(etat.module, 'client', 'nettoyer', ctxMode()); // Modes
+  etat.module = null; etat.equipes = 0; etat.modeEtat = null;
   viderJoueursEtButin();
   etat.zone = null; etat.dirigeable = null;
   if (etat.meshZone) etat.meshZone.visible = false;
@@ -2025,6 +2215,7 @@ function choisirSlot(s) {
 function modeConstruction(type) {
   const moi = etat.moi;
   if (!moi || moi.ph === 'mort') return;
+  if (etat.regles.construction === false) { annonceObjet('🚫 Pas de construction dans ce mode'); return; } // Modes
   moi.construction = moi.construction === type ? null : type;
   moi.conso = null; moi.rechargeT = 0;
   son('clic', 0.6);
@@ -2311,6 +2502,7 @@ function rayonVisee(dir, portee, departDevant = true) {
 function essayerAction(dt) {
   const moi = etat.moi;
   if (moi.ph !== 'sol') return;
+  if (etat.temps < (moi.attenteJusqua || 0)) return; // Modes : en attente de réapparition
   if (moi.construction) { if (tirAppuye) poserConstruction(); return; }
   const it = moi.inv[moi.slot];
   if (!it) return;
@@ -2552,6 +2744,9 @@ function majMoi(dt) {
   const fx = -Math.sin(moi.ry), fz = -Math.cos(moi.ry);
   const rx = Math.cos(moi.ry), rz = -Math.sin(moi.ry);
   let dx = fx * av + rx * cote, dz = fz * av + rz * cote;
+  if (etat.temps < (moi.attenteJusqua || 0)) { dx = dz = 0; } // Modes : en attente de réapparition, on ne bouge pas
+  // Modes : tombé dans le vide d'une carte de mode (sous yVide) : la chute élimine (ou fait réapparaître)
+  if (monde.carteFinie && moi.ph !== 'mort' && moi.y < (monde.yVide ?? -1e9) && (moi.videT = (moi.videT || 0) - 1 / 60) <= 0) { moi.videT = 0.5; reseau.versHote({ t: 'chute', deg: 100 }); }
   const n = Math.hypot(dx, dz); if (n > 0) { dx /= n; dz /= n; }
   const sprint = sprintActif();
   if (moi.emote && (n > 0 || touches.has('Space') || moi.ph !== 'sol')) moi.emote = null;
@@ -2869,6 +3064,7 @@ function chargerSoldeEclats() {
   soldeEclats().then(d => { etat.eclatsSolde = d.solde | 0; etat.niveauxEsprits = d.niveaux && typeof d.niveaux === 'object' ? d.niveaux : {}; etat.espritsPerdus = Array.isArray(d.perdus) ? d.perdus : []; majSoldeMenu(); majBoutonDepart(); menus.rafraichirEsprits(); }).catch(() => { /* pas de serveur : on garde ce qu'on sait */ });
 }
 function majSoldeMenu() {
+  majEclatsAccueil(etat.eclatsSolde === undefined || etat.eclatsSolde === null ? NaN : etat.eclatsSolde); // Accueil A : 💠 du porte-monnaie
   const el = $('#soldeEclatsMenu');
   if (el) el.textContent = etat.eclatsSolde === undefined || etat.eclatsSolde === null ? '' : `💠 Tu as ${etat.eclatsSolde} éclats d'esprit : choisis un esprit de ta collection et améliore-le (⬆️). Tu en gagnes en partie (coffres, éliminations, victoire).`;
 }
@@ -2904,9 +3100,14 @@ function majBoutonDepart() {
   if (!b) return;
   const t = reglages.espritDepart, d = ESPRITS[t], possedes = meilleuresRaretes(profil.collectionEsprits);
   b.classList.toggle('perdu', !!(t && d && possedes[t] && (etat.espritsPerdus || []).includes(t)));
-  if (t && d && possedes[t] && (etat.espritsPerdus || []).includes(t)) b.innerHTML = `💀 ${d.icone} <b>${echapper(d.nom)}</b> est perdu : le récupérer`;
-  else if (t && d && possedes[t]) b.innerHTML = `🎒 Esprit de départ : ${d.icone} <b>${echapper(d.nom)}</b> ${NIVEAUX.etoiles[(etat.niveauxEsprits || {})[t] || 1]}`;
-  else b.innerHTML = Object.keys(possedes).length ? '🎒 Choisis un esprit de départ' : '🎒 Esprit de départ : exporte d\'abord un esprit';
+  // Accueil A (correctif du 29 déc.) : .txt-long sur PC, .txt-court sur petit écran (accueil.css) ; le texte entier dans le title
+  if (t && d && possedes[t] && (etat.espritsPerdus || []).includes(t)) b.innerHTML = `💀 ${d.icone} <b>${echapper(d.nom)}</b><span class="txt-long"> est perdu : le récupérer</span><span class="txt-court"> perdu</span>`;
+  else if (t && d && possedes[t]) b.innerHTML = `🎒 <span class="txt-long">Esprit de départ : </span>${d.icone} <b>${echapper(d.nom)}</b> ${NIVEAUX.etoiles[(etat.niveauxEsprits || {})[t] || 1]}`;
+  else b.innerHTML = Object.keys(possedes).length ? '🎒 <span class="txt-long">Choisis un esprit de départ</span><span class="txt-court">Choisis un esprit</span>'
+    : '🎒 <span class="txt-long">Esprit de départ : exporte d\'abord un esprit</span><span class="txt-court">Esprit : aucun</span>';
+  const long = b.cloneNode(true); // Accueil A : le title = la version longue
+  for (const s of long.querySelectorAll('.txt-court')) s.remove();
+  b.title = long.textContent.replace(/\s+/g, ' ').trim() + ' (clic : page Esprits)';
 }
 // Je suis mort avec mon esprit de départ : il est perdu (le serveur le note)
 function espritDepartPerdu(type) {
@@ -3128,7 +3329,7 @@ function majZone(dt) {
   scene.fog.far = loin - u.uMelange.value * loin * 0.75;
   etat.meshZone.material.uniforms.uTemps.value = etat.temps;
   etat.meshZone.material.uniforms.uRayon.value = r;
-  etat.meshZone.visible = z.r < DEMI * 1.2;
+  etat.meshZone.visible = z.r < DEMI * 1.2 && z.deg > 0; // Modes : (une zone qui ne fait pas mal n'a pas de mur)
   if (z.etape !== etat.etapeZone || z.retrecit !== etat.retrecit) {
     if (etat.etapeZone !== -1 && moi.ph !== 'mort') {
       if (z.retrecit) { annonce('⚠️ La zone se resserre !', 3, '#c58bff'); son('zone'); }
@@ -3137,7 +3338,12 @@ function majZone(dt) {
     etat.etapeZone = z.etape; etat.retrecit = z.retrecit;
   }
   const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  if (etat.regles.reapparition) {
+  if (etat.equipes > 1 && etat.modeEtat) { // Modes : scores des deux équipes, chrono
+    const s = etat.modeEtat.scores || [0, 0, 0], noms = etat.regles.nomsEquipes || ['Rouges', 'Bleus'], c = etat.regles.couleursEquipes || ['#e8413c', '#3c7be8'];
+    const reste = etat.modeEtat.fin ? Math.max(0, etat.modeEtat.fin - etat.temps) : 0;
+    $('#infoZone').innerHTML = `<b style="color:${c[0]}">${noms[0]} ${s[1] | 0}</b> · <b style="color:${c[1]}">${s[2] | 0} ${noms[1]}</b> · but <b>${etat.options.objectif | 0}</b>`
+      + (etat.modeEtat.prolongation ? ' · ⚖️ <b>point en or</b>' : '') + (reste ? ` · ⏱️ <b>${mmss(reste)}</b>` : '');
+  } else if (etat.regles.reapparition) {
     let meilleur = 0; for (const n of etat.kills.values()) meilleur = Math.max(meilleur, n);
     $('#infoZone').innerHTML = `🔁 Toi <b>${etat.moi ? etat.moi.kills : 0}</b> · meilleur <b>${meilleur}</b> · but <b>${etat.options.objectif | 0}</b>`;
   } else $('#infoZone').innerHTML = z.retrecit ? `🌀 La zone avance · <b>${mmss(z.dans)}</b>`
@@ -3146,6 +3352,8 @@ function majZone(dt) {
 }
 
 // ---------- Carte ----------
+// Modes : la moitié du carré montré par la grande carte (l'île entière, ou le rayon de jeu d'une carte de mode + 10 %)
+const demiCarte = () => (etat.monde && etat.monde.carteFinie ? Math.min(DEMI, etat.monde.rayonJeu * 1.1) : DEMI);
 function dessinerCarte(cv, centreX, centreZ, vue, grand) {
   const g = cv.getContext('2d');
   const T = cv.width;
@@ -3156,6 +3364,7 @@ function dessinerCarte(cv, centreX, centreZ, vue, grand) {
     const ech = etat.imageCarte.width / (DEMI * 2);
     g.drawImage(etat.imageCarte, (x0 + DEMI) * ech, (z0 + DEMI) * ech, vue * ech, vue * ech, 0, 0, T, T);
   }
+  if (etat.module) appeler(etat.module, 'client', 'dessinerCarte', ctxMode(), g, P); // Modes : couloirs, bases…
   const z = etat.zoneEtat;
   if (z) {
     const [zx, zy] = P(z.x, z.z);
@@ -3434,6 +3643,9 @@ function majHUD(dt) {
   } else if (moi.ph === 'chute') {
     id.classList.remove('cache');
     id.innerHTML = tactile ? '<b>🪁</b> ouvrir le deltaplane · joystick à fond : plonger' : `<kbd>Espace</kbd> ouvrir le deltaplane · <kbd>Maj</kbd> plonger`;
+  } else if (etat.temps < (moi.attenteJusqua || 0)) { // Modes
+    id.classList.remove('cache');
+    id.innerHTML = `💫 Réapparition dans <b>${Math.ceil(moi.attenteJusqua - etat.temps)}</b> s`;
   } else if (moi.emote) {
     id.classList.remove('cache');
     id.innerHTML = tactile ? '💃 Émote · glisse le doigt pour tourner autour · 💃 pour arrêter' : `💃 Émote · bouge la souris pour tourner autour · <kbd>${L('KeyB')}</kbd> pour arrêter`;
@@ -3450,8 +3662,8 @@ function majHUD(dt) {
     $('#chrono').textContent = `⏱️ ${Math.floor(etat.temps / 60)}:${String(Math.floor(etat.temps % 60)).padStart(2, '0')}`;
     $('#ping').textContent = !reseau.estHote && etat.ping ? `📶 ${etat.ping} ms` : '';
     const s = sujetVue();
-    dessinerCarte($('#carte'), s.x, s.z, moi.ph === 'dirigeable' ? DEMI * 2 : 160, false);
-    if (etat.grandeCarte) dessinerCarte($('#grandeCarte canvas'), 0, 0, DEMI * 2, true);
+    dessinerCarte($('#carte'), s.x, s.z, moi.ph === 'dirigeable' ? demiCarte() * 2 : 160, false);
+    if (etat.grandeCarte) dessinerCarte($('#grandeCarte canvas'), 0, 0, demiCarte() * 2, true);
     majFlecheZone();
     majTactile();
     // viseur rouge quand il y a un ennemi dessous
@@ -4161,6 +4373,18 @@ function boucle(maintenant) {
   requestAnimationFrame(boucle);
   const dt = Math.min(0.1, (maintenant - dernier) / 1000);
   dernier = maintenant;
+  uneImage(dt); // Accueil A : le corps de la boucle est dans uneImage (aussi pour les tests : natx.image)
+}
+// Accueil A : sur l'accueil (page Jouer du menu), l'île n'est plus dessinée derrière le perso (fond du lobby à la place).
+// Le monde 3D reste chargé tel quel : il revient en partie, dans la cinématique, le salon et les autres pages du menu.
+const surAccueil = () => etat.ecran === 'menu' && menus.page === 'jouer';
+// Accueil A : le perso de l'accueil en très grand sur son podium (zoom ≈ 1,32) ; cadrage normal partout ailleurs
+function cadrerApercu() {
+  const grand = apercu.canvas.parentElement?.id === 'sceneJouer' && !apercu.esprit && !['tete', 'delta'].includes(apercu.cadrage);
+  const fov = grand ? 28 / 1.32 : 28;
+  if (apercu.camera.fov !== fov) { apercu.camera.fov = fov; apercu.camera.updateProjectionMatrix(); }
+}
+function uneImage(dt) {
   miseAJour(dt);
   ciel.position.copy(camera.position);
   // rien au-delà de la brume (la grande île est découpée en blocs : ceux qui sont trop loin ne sont pas dessinés)
@@ -4178,10 +4402,10 @@ function boucle(maintenant) {
     const cx = camera.position.x, cz = camera.position.z;
     for (const b of etat.butins.values()) b.mesh.visible = Math.hypot(b.x - cx, b.z - cz) < ((b.rarete || 0) >= 3 ? 230 : 130);
   }
-  if (etat.ecran === 'jeu' || etat.monde) {
+  if ((etat.ecran === 'jeu' || etat.monde) && !surAccueil()) { // Accueil A : pas d'île derrière l'accueil
     if (Q().bloom) composer.render(); else renderer.render(scene, camera);
   }
-  if (etat.ecran === 'menu' || !$('#fin').classList.contains('cache')) apercu.rendre(dt);
+  if (etat.ecran === 'menu' || !$('#fin').classList.contains('cache')) { cadrerApercu(); apercu.rendre(dt); } // Accueil A : cadrerApercu
   surveillerFps(dt);
 }
 
@@ -4253,7 +4477,9 @@ function miseAJour(dt) {
     majRavitos(dt);
     majCargo(dt);
     majBoules(dt);
-    majJourNuit(etat.options.entrainement ? 0 : borner((etat.temps - 90) / 420, 0, 1));
+    const nuit = etat.monde.carteFinie && etat.monde.ambiance && Number.isFinite(etat.monde.ambiance.nuit) ? etat.monde.ambiance.nuit : null; // Modes : Lune
+    majJourNuit(nuit !== null ? nuit : etat.options.entrainement ? 0 : borner((etat.temps - 90) / 420, 0, 1));
+    if (etat.module) appeler(etat.module, 'client', 'maj', ctxMode(), dt); // Modes
     if (etat.dirigeable) {
       const md = etat.meshDirigeable;
       const p = posDirigeable(etat.dirigeable, etat.temps);
@@ -4270,7 +4496,7 @@ function miseAJour(dt) {
     if (etat.histoire) etat.histoire.maj(dt);
     etat.monde.animer(dt);
   } else if (etat.monde) {
-    majJourNuit(nuitAccueilNouvelAn()); // Nouvel An 2027 : ciel de fête pendant les feux (0 le reste du temps)
+    majJourNuit(nuitAccueilNouvelAn()); // Nouvel An 2027 : ciel de fête pendant les feux (0 le reste du temps ; pages du menu où l'île se voit)
     scene.fog.far = 1450; scene.fog.near = 300; // (accueil : on voit la grande île, quel que soit le réglage de distance ; air limpide, rendu réaliste)
     etat.angleMenu += dt * 0.04;
     camera.fov = 60; camera.updateProjectionMatrix();
@@ -4279,12 +4505,14 @@ function miseAJour(dt) {
     // ombres sur toute la partie visible de l'île ; elle ne bouge pas : la carte des ombres reste fixe et n'est
     // redessinée que toutes les 1,5 s (au lieu de chaque image : l'accueil reste aussi rapide qu'avant), et tout de
     // suite en arrivant à l'accueil (retour d'une partie) ou quand l'île vient d'être refaite
-    placerSoleil(0, 0, 0, 340);
-    ombresFixesT -= dt;
-    if (ombresFixesT <= 0 || ombresFixesMonde !== etat.monde) { ombresFixesT = 1.5; ombresFixesMonde = etat.monde; renderer.shadowMap.needsUpdate = true; }
-    renderer.shadowMap.autoUpdate = false;
-    etat.monde.animer(dt);
-    ambiance(dt);
+    if (!surAccueil()) { // Accueil A : l'île n'est pas dessinée sur l'accueil (ni ombres, ni animations, ni fumées à calculer)
+      placerSoleil(0, 0, 0, 340);
+      ombresFixesT -= dt;
+      if (ombresFixesT <= 0 || ombresFixesMonde !== etat.monde) { ombresFixesT = 1.5; ombresFixesMonde = etat.monde; renderer.shadowMap.needsUpdate = true; }
+      renderer.shadowMap.autoUpdate = false;
+      etat.monde.animer(dt);
+      ambiance(dt);
+    } else ombresFixesMonde = null; // Accueil A : en allant sur une autre page du menu, les ombres sont refaites tout de suite
   }
   if (etat.ecran === 'jeu' || etat.ecran === 'cinematique') { renderer.shadowMap.autoUpdate = true; ombresFixesMonde = null; } // (en partie : ombres refaites à chaque image)
   if (etat.mer) etat.mer.material.uniforms.uTemps.value += dt;
@@ -4297,8 +4525,9 @@ function miseAJour(dt) {
   particules.maj(dt, camera, renderer.domElement.height);
   if (particules250) particules250.maj(dt, camera, renderer.domElement.height);
   majDegats(dt);
+  // Nouvel An 2027 (accueil = page Jouer du lobby, où l'île n'est pas dessinée : le feu y a son propre calque, nouvel_an_accueil.js)
   majNouvelAn(dt, { enPartie: !!enJeu(), ecran: etat.ecran, camera, soir: Math.max(0, soirActuel), qualite: reglages.qualite,
-    hauteurPx: renderer.domElement.height }); // Nouvel An 2027
+    hauteurPx: renderer.domElement.height, accueil: surAccueil() });
 }
 
 // ---------- Écrans et menus ----------
@@ -4328,7 +4557,8 @@ function chargement(texte) {
 
 function texteOptions(o) {
   const r = MODES[modeValide(o.mode)];
-  return [`${r.icone} ${r.nom}`, `🤖 ${o.bots} ${o.mode === 'entrainement' ? 'mannequins' : 'bots'}${o.mode === 'entrainement' ? '' : ` (${['facile', 'normal', 'difficile'][o.difficulte] || 'normal'})`}`,
+  const carte = r.reserve ? r.carte : o.carte && CARTES[o.carte] && o.carte === carteProposee(o.mode, { staff: true }) ? o.carte : null; // Modes
+  return [`${r.icone} ${r.nom}`, carte && CARTES[carte] ? `🗺️ ${CARTES[carte].nom}` : null, `🤖 ${o.bots} ${o.mode === 'entrainement' ? 'mannequins' : 'bots'}${o.mode === 'entrainement' ? '' : ` (${['facile', 'normal', 'difficile'][o.difficulte] || 'normal'})`}`,
     o.mode === 'entrainement' || r.zoneFixe ? null : `🌀 Zone ${o.vitesseZone === 'eclair' ? 'éclair' : o.vitesseZone || 'normale'}`, o.matsDepart && o.mode !== 'entrainement' ? `🪵 ${o.matsDepart} au départ` : null, o.fete ? '🎉 Butin de fête' : null].filter(Boolean).join(' · ');
 }
 function majSalon(m) {
@@ -4340,6 +4570,8 @@ function majSalon(m) {
   // les cosmétiques des potes se chargent pendant qu'on attend dans le salon
   chargerCosmetiques(m.joueurs.flatMap(j => clesLook(nettoyerLook(j.look)))).catch(() => {});
   etat.salon = m;
+  // Modes : l'hôte a un badge de partie : on le fait vérifier par le serveur dès maintenant (prêt pour un mode réservé)
+  if (!reseau.estHote && Array.isArray(m.joueurs) && m.joueurs.some(j => j && j.hote && j.bp)) verifierHote(m).catch(() => {}); // Modes : badge de partie
   const ul = $('#listeJoueurs');
   ul.innerHTML = '';
   for (const j of m.joueurs) {
@@ -4350,7 +4582,7 @@ function majSalon(m) {
       avatar = `<img class="avatar" alt="" src="${apercu.miniatureCosmetique({ cat: 'tenue', id: look.tenue }, j.couleur)}">`;
     } catch (e) { avatar = `<span class="pastille" style="background:${echapper(j.couleur)}"></span>`; }
     li.innerHTML = `${avatar}${echapper(j.nom)}${j.hote ? '<span class="tag">👑 hôte</span>' : ''}${j.id === reseau.monId ? '<span class="tag">(toi)</span>' : ''}`;
-    if (reseau.estHote && reseau.code && j.id !== reseau.monId) {
+    if (reseau.estHote && reseau.code && j.id !== reseau.monId && !etat.tournoi) { // Tournois : pas d'exclusion dans un match
       const b = document.createElement('button');
       b.className = 'exclure'; b.title = 'Exclure ce joueur'; b.textContent = '✖';
       b.onclick = () => { if (confirm(`Exclure ${j.nom} de la partie ?`)) reseau.versHote({ t: 'exclure', id: j.id }); };
@@ -4366,16 +4598,68 @@ function majSalon(m) {
   $('#optionsHote').classList.toggle('cache', !reseau.estHote);
   $('#attenteHote').classList.toggle('cache', reseau.estHote || m.enCours);
   if (!reseau.estHote) $('#infoSalon').textContent = m.enCours ? 'Une partie est en cours : tu joueras à la prochaine !' : '';
+  if (etat.tournoi) { verrouillerSalonTournoi(etat.tournoi); departAutoTournoi(m); } // Tournois
   if (etat.ecran === 'chargement' || etat.ecran === 'menu') afficherEcran('salon');
 }
 
 function majChoixModes() {
-  const mode = modeValide(reglages.mode);
+  construireModes(); // Modes : la liste suit l'accès (staff, modes ouverts à tous)
+  const mode = modeChoisi(modeValide(reglages.mode), accesModes()); // Modes : un mode réservé sans accès = Battle Royale
   const vedette = evenementEnCours('mode'); // programme du jour : le mode qui rapporte XP × 2 en ce moment
   for (const b of document.querySelectorAll('#choixModes [data-mode]')) { b.classList.toggle('choisi', b.dataset.mode === mode); b.classList.toggle('vedette', !!vedette && vedette.mode === b.dataset.mode); }
   const r = MODES[mode];
   $('#descMode').textContent = r.regle;
   $('#btnSoloTexte').textContent = `${r.icone} Jouer en ${r.nom} `;
+  majBoutonCarte(mode);
+  majAccueilMode(mode); // Accueil A : carte du mode choisi, fiche et tuiles de la fenêtre des modes
+}
+// ---------- Modes : liste des modes et choix de la carte (réservés au staff, ou ouverts depuis l'espace admin) ----------
+// Les joueurs sans accès voient exactement la liste d'avant ; le staff voit en plus 🆚 Rouges contre Bleus, et un bouton
+// « 🗺️ » pour jouer Mêlée, Entraînement, Tireurs d'élite et Lune sur leur nouvelle carte (choisie par défaut).
+let modesConstruits = '';
+function construireModes() {
+  const acces = accesModes();
+  const ids = Object.keys(MODES).filter(id => modeDisponible(id, acces));
+  const cle = ids.join(',');
+  if (cle === modesConstruits) return;
+  modesConstruits = cle;
+  $('#choixModes').replaceChildren(...ids.map(id => {
+    const r = MODES[id], b = document.createElement('button');
+    b.dataset.mode = id; b.title = r.court + (r.reserve ? ' (réservé au staff)' : '');
+    b.innerHTML = `${iconeMode(id)}<span class="nom-tuile">${echapper(r.nom)}</span>`; // Accueil A : icône de la maquette B
+    if (r.reserve) b.classList.add('reserve');
+    b.onclick = () => { son('clic'); montrerFicheMode(id); }; // Accueil A : la fiche du mode ; seul « ✔ Sélectionner » le choisit (choisirMode)
+    return b;
+  }));
+  $('#choixModes').classList.toggle('onze', ids.length > 10);
+  const choisi = $('#modeJeu').value;
+  $('#modeJeu').replaceChildren(...ids.map(id => { const r = MODES[id]; return new Option(`${r.icone} ${r.nom} (${r.court.toLowerCase()})`, id); }));
+  $('#modeJeu').value = ids.includes(choisi) ? choisi : modeChoisi(modeValide(reglages.mode), acces);
+}
+// La carte voulue pour ce mode : la nouvelle (par défaut) ou l'île ; null si ce mode n'a pas de nouvelle carte permise
+// Accueil A : « ✔ Sélectionner » dans la fiche d'un mode (js/accueil.js) : le même choix qu'avant le clic sur la tuile
+function choisirMode(id) { reglages.mode = id; sauverReglages(); son('clic'); majChoixModes(); }
+function carteVoulue(mode) {
+  const c = carteProposee(mode, accesModes());
+  if (!c) return null;
+  const v = reglages.cartes && reglages.cartes[mode];
+  return v === 'ile' ? 'ile' : c;
+}
+function majBoutonCarte(mode) {
+  const b = $('#btnCarte'), c = carteProposee(mode, accesModes());
+  if (!b) return;
+  b.classList.toggle('cache', !c);
+  if (!c) return;
+  const v = carteVoulue(mode);
+  b.innerHTML = v === 'ile' ? '🏝️ <b>Île</b>' : `🗺️ <b>${echapper(CARTES[c].nom)}</b>`;
+  b.title = `Carte : ${v === 'ile' ? 'Île' : CARTES[c].nom} (touche pour changer ; nouvelle carte réservée au staff)`;
+}
+function majCarteSalon() {
+  const mode = $('#modeJeu').value, c = carteProposee(mode, accesModes());
+  $('#ligneCarte').classList.toggle('cache', !c);
+  if (!c) return;
+  $('#carteJeu').replaceChildren(new Option(`🗺️ ${CARTES[c].nom}`, c), new Option('🏝️ Île', 'ile'));
+  $('#carteJeu').value = carteVoulue(mode) || 'ile';
 }
 function majDefisEntrainement() {
   const el = $('#defisEntrainement');
@@ -4392,15 +4676,17 @@ function majDefisEntrainement() {
 
 function quitter() {
   try { reseau.fermer(); } catch (e) { /* rien */ }
-  location.href = location.pathname;
+  location.href = location.pathname + (etat.tournoi ? '?tournoi=suite' : ''); // Tournois : retour à la page Tournois
 }
 
 function lireOptionsSalon() {
   if (!hote) return;
+  if (hote.tournoi) return; // Tournois : les options d'un match ne bougent pas
   const o = hote.options;
   o.bots = +$('#nbBots').value; o.difficulte = +$('#difficulte').value;
-  o.mode = modeValide($('#modeJeu').value); o.vitesseZone = $('#vitesseZone').value; o.matsDepart = +$('#matsDepart').value;
+  o.mode = modeChoisi(modeValide($('#modeJeu').value), accesModes()); o.vitesseZone = $('#vitesseZone').value; o.matsDepart = +$('#matsDepart').value; // Modes : un mode réservé seulement avec l'accès
   o.fete = $('#optFete').checked; o.entrainement = o.mode === 'entrainement';
+  o.carte = carteProposee(o.mode, accesModes()) && $('#carteJeu').value !== 'ile' ? carteProposee(o.mode, accesModes()) : null; // Modes : nouvelle carte
 }
 // Choisir un mode remet ses réglages conseillés (nombre de bots, vitesse de la zone)
 function appliquerMode(mode) {
@@ -4412,14 +4698,17 @@ function appliquerMode(mode) {
   $('#vitesseZone').disabled = mode === 'entrainement' || !!r.zoneFixe; // entraînement et Mêlée : la zone ne bouge pas
   $('#matsDepart').disabled = mode === 'entrainement';
   $('#regleMode').textContent = r.icone + ' ' + r.regle;
+  majCarteSalon(); // Modes
 }
 function demarrerHote() {
-  hote = new Hote(reseau, { preparerMonde, signatureCargo: (id, sig) => reclamerRecompenseCargo(id, sig), evenementDuJour: type => evenementEnCours(type) });
-  appliquerMode(reglages.mode);
+  hote = new Hote(reseau, { preparerMonde, acces: accesModes, badgePartie: badgeDePartie, signatureCargo: (id, sig) => reclamerRecompenseCargo(id, sig), evenementDuJour: type => evenementEnCours(type) }); // Modes : acces, badgePartie
+  appliquerMode(modeChoisi(modeValide(reglages.mode), accesModes()));
   lireOptionsSalon();
   reseau.surMessageClient = recevoir;
-  reseau.versHote({ t: 'bonjour', saison: SAISON, nom: reglages.pseudo, couleur: reglages.couleur, look: monLook(), esp: meilleuresRaretes(profil.collectionEsprits), niv: etat.niveauxEsprits || {}, depart: espritDepartValide(), ref: etatBoite().ref, staff: etatBoite().staff?.badge || null, regles: reglesAcceptees() ? VERSION_REGLES : 0 });
+  reseau.versHote(messageBonjour());
 }
+// le message « bonjour » (entrée dans un salon) : le même pour Créer, Jouer, Rejoindre et les matchs de tournoi
+const messageBonjour = () => ({ t: 'bonjour', saison: SAISON, nom: reglages.pseudo, couleur: reglages.couleur, look: monLook(), esp: meilleuresRaretes(profil.collectionEsprits), niv: etat.niveauxEsprits || {}, depart: espritDepartValide(), ref: etatBoite().ref, staff: etatBoite().staff?.badge || null, regles: reglesAcceptees() ? VERSION_REGLES : 0 });
 
 // ---------- Règles OBLIGATOIRES (js/regles.js) ----------
 // Avant la 1re partie (et à chaque nouvelle version des règles), il faut les lire jusqu'en bas, rester au moins
@@ -4429,6 +4718,7 @@ function demarrerHote() {
 const LECTURE_MIN = 12;
 const reglesAcceptees = () => reglages.reglesAcceptees === VERSION_REGLES;
 const REGLES_ETAT = { apres: null, obligatoire: false, enBas: false, lu: 0, dernier: 0, minuteur: 0 };
+const BONUS_TOAST = { montant: 0, attente: false }; // Accueil A : toast du bonus du jour en attente des règles (direBonusDuJour)
 function ouvrirRegles(obligatoire = !reglesAcceptees(), apres = null) {
   const R = REGLES_ETAT, f = $('#fenetreRegles'), zone = $('#contenuRegles');
   // déjà ouverte en mode obligatoire (ex. touche Entrée du code pendant la lecture) : on garde la lecture en cours
@@ -4452,6 +4742,15 @@ function fermerRegles() {
   $('#fenetreRegles').classList.add('cache');
   clearInterval(R.minuteur);
   R.minuteur = 0; R.apres = null;
+  if (BONUS_TOAST.attente) { BONUS_TOAST.attente = false; setTimeout(() => toast(`🎁 Bonus du jour : +${BONUS_TOAST.montant} 🪙 !`, 4000), 600); } // Accueil A
+}
+// Accueil A (correctif du 29 déc.) : le toast du bonus du jour ne se pose jamais sur la fenêtre des règles obligatoires
+// (elle s'ouvre toute seule pour un nouveau joueur) : il attend qu'elle soit fermée. Les pièces, elles, sont déjà données.
+function direBonusDuJour(montant) {
+  if (!montant) return;
+  BONUS_TOAST.montant = montant;
+  if (!reglesAcceptees() || !$('#fenetreRegles').classList.contains('cache')) { BONUS_TOAST.attente = true; return; }
+  toast(`🎁 Bonus du jour : +${montant} 🪙 !`, 4000);
 }
 // arrivé en bas du texte (ou texte assez court pour tenir sans défiler)
 function verifierBasRegles() {
@@ -4486,6 +4785,71 @@ function exigerRegles(action) {
   if (reglesAcceptees()) return action();
   $('#erreurMenu').textContent = '';
   ouvrirRegles(true, action);
+}
+
+// ---------- Tournois : entrer dans la salle secrète d'un match (docs/PLAN-TOURNOIS.md § 6.4) ----------
+// Le SERVEUR donne le code de la salle et le rôle (hôte ou invité) ; js/tournois.js appelle entrerDansMatchTournoi.
+// Le match se joue en Mêlée 1 contre 1, sans bot, sur l'île de la saison (aucune modification de reseau.js).
+const dejaDansUnePartie = () => !!hote || !!reseau.code || ['salon', 'jeu', 'chargement', 'cinematique'].includes(etat.ecran);
+async function entrerDansMatchTournoi(m) {
+  if (!m || !m.manche || typeof m.manche.code !== 'string' || !m.adversaire) return;
+  if (dejaDansUnePartie()) return; // partie ou salon déjà ouvert : tournois.js propose d'abord de quitter
+  if (!reglesAcceptees()) { exigerRegles(() => entrerDansMatchTournoi(m)); return; }
+  if (etatBoite().suspension) { $('#erreurMenu').textContent = '⛔ Compte suspendu : pas de match de tournoi.'; return; }
+  initSons(); lirePseudo(); pleinEcranMobile();
+  etat.tournoi = m;
+  if (m.manche.role === 'hote') {
+    chargement('Ton match de tournoi se prépare…');
+    try { await reseau.heberger(m.manche.code); }
+    catch (err) { try { reseau.fermer(); } catch (e) { /* rien */ } etat.tournoi = null; afficherEcran('menu'); salleTournoi(m, 'echec', String(err.type || err.message || '')); return; }
+    demarrerHote();
+    hote.tournoi = { attendus: [etatBoite().ref, m.adversaire.ref], dureeJeu: m.manche.duree_jeu || 420 };
+    Object.assign(hote.options, { mode: 'melee', bots: 0, difficulte: 1, fete: false, entrainement: false, matsDepart: 100, vitesseZone: 'normale', carte: null });
+    hote.diffuserSalon();
+    verrouillerSalonTournoi(m);
+    salleTournoi(m, 'ouverte');
+  } else {
+    chargement('Connexion à ton match de tournoi…');
+    reseau.surMessageClient = recevoir;
+    reseau.surPerteHote = () => { if (!etat.exclu) location.href = location.pathname + '?tournoi=suite&erreur=hote'; };
+    try { await reseau.rejoindre(m.manche.code); reseau.versHote(messageBonjour()); verrouillerSalonTournoi(m); }
+    catch (err) { try { reseau.fermer(); } catch (e) { /* rien */ } etat.tournoi = null; afficherEcran('menu'); salleTournoi(m, 'echec_rejoindre', String(err.type || err.message || '')); }
+  }
+}
+// Salon d'un match : pas de code à partager, pas de réglages, pas de bouton « Lancer » (départ automatique)
+function verrouillerSalonTournoi(m) {
+  for (const id of ['#blocCode', '#optionsHote', '#btnLancer']) $(id)?.classList.add('cache');
+  if (departTournoi) return; // « la manche commence dans 10 s » reste affiché
+  const s = Array.isArray(m.score) ? m.score : [0, 0];
+  $('#infoSalon').textContent = `⚔️ ${m.nom_tour || 'Tournoi'} · Manche ${m.manche ? m.manche.numero : 1} · ${s[0] | 0} – ${s[1] | 0} contre ${(m.adversaire && m.adversaire.pseudo) || '?'}`
+    + (reseau.estHote ? ' · en attente de ton adversaire…' : ' · la manche commence dès que vous êtes là tous les deux');
+}
+// Hôte : les deux joueurs attendus sont dans le salon → la manche démarre toute seule 10 s plus tard
+function departAutoTournoi(m) {
+  if (!hote || !hote.tournoi || !m || m.enCours) return;
+  const refs = new Set((m.joueurs || []).map(p => p.ref));
+  const complet = hote.tournoi.attendus.every(r => refs.has(r)) && (m.joueurs || []).length >= 2;
+  if (complet && !departTournoi) {
+    salleTournoi(etat.tournoi, 'complete');
+    $('#infoSalon').textContent = '⚔️ Ton adversaire est là : la manche commence dans 10 s…';
+    departTournoi = setTimeout(() => { departTournoi = null; if (!hote || hote.enCours) return; initSons(); chargement('L\'île se prépare…'); verrouiller(); setTimeout(() => hote.demarrer(), 60); }, 10000);
+  }
+  if (!complet && departTournoi) { clearTimeout(departTournoi); departTournoi = null; verrouillerSalonTournoi(etat.tournoi); }
+}
+// Nouvelle manche d'une série (ou manche rejouée) dans la MÊME salle : l'hôte ramène tout le monde au salon
+function majMatchTournoi(m) {
+  const t = etat.tournoi;
+  if (!t || !t.manche) return;
+  // Tournois : le match est fini (forfait, temps du tournoi écoulé…) ou en a remplacé un autre pendant qu'on attend encore
+  // au salon : on ne reste pas dans une salle morte, retour à la page Tournois (pendant une partie : rien, l'écran de fin s'en charge)
+  if ((!m || m.id !== t.id || !m.manche) && etat.ecran === 'salon' && !(hote && hote.enCours)) {
+    if (!quitteTournoi) { quitteTournoi = setTimeout(quitter, 2500); toast('⚔️ Ce match est terminé : retour aux tournois…', 2500); }
+    return;
+  }
+  if (!m || m.id !== t.id || !m.manche || m.manche.code !== t.manche.code) return;
+  const neuve = m.manche.numero !== t.manche.numero || m.manche.essai !== t.manche.essai;
+  etat.tournoi = m;
+  if (neuve && hote && hote.tournoi && hote.enCours && etat.fini) hote.retourSalon();
 }
 
 function lirePseudo() {
@@ -4616,6 +4980,10 @@ function initMenu() {
   if (params.get('erreur') === 'version') $('#erreurMenu').textContent = '🔄 Le jeu a été mis à jour (nouvelle saison) : la page s\'est rechargée, tu peux rejoindre la partie.';
   if (params.get('erreur') === 'versionHote') $('#erreurMenu').textContent = '🔄 L\'hôte a une ancienne version du jeu (ancienne île) : demande-lui de recharger sa page, puis rejoins la partie.';
   if (params.get('erreur') === 'reglesHote') $('#erreurMenu').textContent = '📜 L\'hôte a une ancienne version du jeu : demande-lui de recharger sa page, puis rejoins la partie.';
+  // Modes : partie refusée (mode ou carte réservés au staff, ou carte différente de celle de l'hôte)
+  if (params.get('erreur') === 'modeReserve') $('#erreurMenu').textContent = '🛡️ Partie refusée : l\'hôte a lancé un mode ou une carte réservés au staff, mais le serveur dit qu\'il n\'est pas du staff.'; // Modes
+  if (params.get('erreur') === 'modeReserveServeur') $('#erreurMenu').textContent = '🛡️ Partie refusée : impossible de vérifier auprès du serveur que l\'hôte est du staff (mode ou carte réservés). Réessaie dans un moment.'; // Modes
+  if (params.get('erreur') === 'carteDifferente') $('#erreurMenu').textContent = '🔄 Ton jeu n\'a pas la même carte que l\'hôte : recharge la page (et demande à l\'hôte de recharger la sienne), puis rejoins la partie.';
 
   $('#btnSolo').onclick = () => exigerRegles(() => {
     initSons(); lirePseudo(); pleinEcranMobile();
@@ -4657,7 +5025,7 @@ function initMenu() {
     reseau.surPerteHote = () => { if (!etat.exclu) location.href = location.pathname + '?erreur=hote'; };
     try {
       await reseau.rejoindre(code);
-      reseau.versHote({ t: 'bonjour', saison: SAISON, nom: reglages.pseudo, couleur: reglages.couleur, look: monLook(), esp: meilleuresRaretes(profil.collectionEsprits), niv: etat.niveauxEsprits || {}, depart: espritDepartValide(), ref: etatBoite().ref, staff: etatBoite().staff?.badge || null, regles: reglesAcceptees() ? VERSION_REGLES : 0 });
+      reseau.versHote(messageBonjour());
     } catch (err) {
       reseau.fermer();
       afficherEcran('menu');
@@ -4674,16 +5042,24 @@ function initMenu() {
   };
   for (const id of ['#difficulte', '#vitesseZone', '#matsDepart', '#optFete']) $(id).onchange = () => { if (hote) { lireOptionsSalon(); hote.diffuserSalon(); } };
   // les modes viennent de la liste commune (partage.js) : cartes de l’accueil et liste du salon
-  $('#choixModes').replaceChildren(...Object.entries(MODES).map(([id, r]) => {
-    const b = document.createElement('button');
-    b.dataset.mode = id; b.title = r.court;
-    b.innerHTML = `<span>${r.icone}</span>${echapper(r.nom)}`;
-    return b;
-  }));
-  $('#modeJeu').replaceChildren(...Object.entries(MODES).map(([id, r]) => new Option(`${r.icone} ${r.nom} (${r.court.toLowerCase()})`, id)));
+  // Modes : construites par construireModes(), selon l'accès (refaites quand la réponse du serveur arrive)
+  construireModes();
   $('#modeJeu').onchange = e => { appliquerMode(e.target.value); reglages.mode = modeValide(e.target.value); sauverReglages(); majChoixModes(); if (hote) { lireOptionsSalon(); hote.diffuserSalon(); } };
-  // Menu principal : choix du mode
-  for (const b of document.querySelectorAll('#choixModes [data-mode]')) b.onclick = () => { reglages.mode = b.dataset.mode; sauverReglages(); son('clic'); majChoixModes(); };
+  // Modes : choix de la carte (accueil : bouton 🗺️ ; salon : liste « Carte »)
+  $('#btnCarte').onclick = () => {
+    const mode = modeChoisi(modeValide(reglages.mode), accesModes());
+    if (!carteProposee(mode, accesModes())) return;
+    reglages.cartes = { ...(reglages.cartes || {}), [mode]: carteVoulue(mode) === 'ile' ? 'nouvelle' : 'ile' };
+    sauverReglages(); son('clic'); majBoutonCarte(mode);
+  };
+  $('#carteJeu').onchange = e => {
+    const mode = $('#modeJeu').value;
+    reglages.cartes = { ...(reglages.cartes || {}), [mode]: e.target.value === 'ile' ? 'ile' : 'nouvelle' };
+    sauverReglages(); majBoutonCarte(modeChoisi(modeValide(reglages.mode), accesModes()));
+    if (hote) { lireOptionsSalon(); hote.diffuserSalon(); }
+  };
+  // la réponse du serveur (staff, modes ouverts) arrive après le démarrage : la liste et le salon suivent
+  surBoite(() => { majChoixModes(); if (hote && !hote.enCours && etat.ecran === 'salon') { construireModes(); majCarteSalon(); } });
   // « Personnaliser » : la colonne de droite montre les réglages du personnage à la place du profil
   const voirPerso = oui => {
     $('#vuePerso').classList.toggle('cache', !oui); $('#vueProfil').classList.toggle('cache', oui);
@@ -4724,9 +5100,10 @@ function initMenu() {
     if (!enJeu()) return;
     if (e.button === 2) { etat.repere = null; son('clic', 0.5); return; }
     const rc = cvGrande.getBoundingClientRect();
-    const x = (e.clientX - rc.left) / rc.width * DEMI * 2 - DEMI, z = (e.clientY - rc.top) / rc.height * DEMI * 2 - DEMI;
+    const D = demiCarte(); // Modes
+    const x = (e.clientX - rc.left) / rc.width * D * 2 - D, z = (e.clientY - rc.top) / rc.height * D * 2 - D;
     // au doigt : toucher le repère l'enlève
-    if (etat.repere && e.pointerType !== 'mouse' && Math.hypot(x - etat.repere.x, z - etat.repere.z) < DEMI * 0.06) { etat.repere = null; son('clic', 0.5); return; }
+    if (etat.repere && e.pointerType !== 'mouse' && Math.hypot(x - etat.repere.x, z - etat.repere.z) < D * 0.06) { etat.repere = null; son('clic', 0.5); return; }
     etat.repere = { x, z };
     son('clic');
   });
@@ -4789,6 +5166,11 @@ const menus = new Menus({
   surLook: () => { if (etat.ecran === 'salon') reseau.versHote({ t: 'look', look: monLook(), couleur: reglages.couleur, esp: meilleuresRaretes(profil.collectionEsprits), niv: etat.niveauxEsprits || {}, depart: espritDepartValide(), ref: etatBoite().ref, staff: etatBoite().staff?.badge || null }); },
 });
 initMenu();
+initAccueil({ // Accueil A : le lobby (js/accueil.js) ; le choix du mode reste ici (choisirMode)
+  menus, son: n => { initSons(); son(n); }, acces: accesModes, vedette: () => evenementEnCours('mode'), carteVoulue,
+  modeActuel: () => modeChoisi(modeValide(reglages.mode), accesModes()), choisir: id => choisirMode(id),
+});
+majChoixModes(); // Accueil A : la carte du mode (avec le programme du jour) une fois l'accueil prêt
 afficherEcran('menu');
 // « Prévisualiser dans le jeu » depuis l'espace admin : ?essayer=chapeau:couronne ouvre l'objet dans la boutique
 {
@@ -4800,12 +5182,20 @@ afficherEcran('menu');
 document.body.classList.remove('demarrage');
 activerIcones(); // icônes livrées à la place des émojis des menus (si le fichier est là)
 const bonus = bonusDuJour(profil);
-if (bonus) setTimeout(() => { toast(`🎁 Bonus du jour : +${bonus} 🪙 !`, 4000); menus.majPieces(true); }, 900);
+if (bonus) setTimeout(() => { direBonusDuJour(bonus); menus.majPieces(true); }, 900); // Accueil A : après les règles obligatoires
 initCadeaux({ profil, menus, son: n => { initSons(); son(n); }, toast, reglages, version: VERSION_JEU })
   .then(() => majChoixModes()).catch(() => {}); // le programme du jour est arrivé : la carte du « mode vedette » s'allume
-// Nouvel An 2027 : bandeau, compte à rebours, feu de minuit, cadeaux, résolutions, décor (js/nouvel_an_accueil.js)
+// Nouvel An 2027 : carte de l'event (#placeEvent), compte à rebours, feu de minuit (calque du lobby à l'accueil), cadeaux,
+// résolutions, décor (js/nouvel_an_accueil.js) ; pas de petits feux pendant un match de tournoi
 initNouvelAn({ scene, camera, renderer, profil, menus, son: n => { initSons(); son(n); }, toast, reglages,
-  surEclats: () => chargerSoldeEclats(), monde: () => etat.monde, enJeu: () => !!enJeu() });
+  surEclats: () => chargerSoldeEclats(), monde: () => etat.monde, enJeu: () => !!enJeu(), matchTournoi: () => !!etat.tournoi });
+initPasse({ profil, menus, son: n => { initSons(); son(n); }, toast, surEclats: () => chargerSoldeEclats() }); // Passe : page, gemmes de l'en-tête, carte de l'accueil
+initTournois({ profil, menus, son: n => { initSons(); son(n); }, toast, reglages, // Tournois : page, alertes, carte de l'accueil
+  entrerDansMatch: m => entrerDansMatchTournoi(m),
+  enPartie: () => $('#menu').classList.contains('cache'),
+  quitterPartie: () => { try { reseau.fermer(); } catch (e) { /* rien */ } location.href = location.pathname + '?tournoi=suite'; },
+  exigerRegles: f => exigerRegles(f), lirePseudo: () => lirePseudo() });
+surMatch(m => majMatchTournoi(m)); // Tournois
 initCompte({ profil, reglages, toast });
 // Les cosmétiques livrés (les 250 nouveaux) se chargent après l'écran d'accueil, sans ralentir le démarrage
 chargerCosmetiques(clesLook(profil.equipe), true).then(() => { if (etat.ecran === 'menu' && menus.page === 'jouer') { menus.montrerPerso(); menus.apercu.presenter(3); } }).catch(() => {});
@@ -4825,7 +5215,7 @@ decoS2Prete.then(() => {
 }).catch(() => {});
 // Cinématique de la saison : une seule fois par joueur (puis à la saison suivante), jamais en arrivant par un lien de partie
 requestAnimationFrame(boucle);
-if (histoireAJouer({ profil, reglages, params: new URLSearchParams(location.search) })) lancerHistoire();
+if (new URLSearchParams(location.search).get('tournoi') !== 'suite' && histoireAJouer({ profil, reglages, params: new URLSearchParams(location.search) })) lancerHistoire(); // Tournois : pas au retour d'un match
 
 function lancerHistoire() {
   if (!etat.monde || etat.histoire || etat.ecran !== 'menu') return;
@@ -4859,7 +5249,7 @@ function finHistoire() {
   reglages.histoireVue = SAISON; sauverReglages();
   document.body.classList.remove('cinematique');
   afficherEcran('menu');
-  if (bonus) setTimeout(() => toast(`🎁 Bonus du jour : +${bonus} 🪙 !`, 4000), 400);
+  if (bonus) setTimeout(() => direBonusDuJour(bonus), 400); // Accueil A : après les règles obligatoires
   if (!reglesAcceptees()) setTimeout(() => { if (etat.ecran === 'menu') ouvrirRegles(true); }, 600);
 }
 
@@ -4876,4 +5266,7 @@ window.natx = {
   tirer(actif) { tirAppuye = actif; }, viser(actif) { viseeAppuye = actif; },
   explosionVisuelle, lancerProjectile, envoyerChat, majJourNuit, profil, reglages, inspecterModele, INTEGRATION,
   composer, appliquerQualite, Q, // (pour mesurer le rendu dans les tests)
+  // Modes : la carte de la partie, son empreinte (la même que celle de l'hôte), l'accès aux modes réservés
+  carte: () => (etat.monde ? etat.monde.carte || 'ile' : null), signature: () => etat.signature || (etat.monde ? signatureCarte(etat.monde) : null), accesModes,
+  menus, apercu, image: dt => uneImage(dt), surAccueil, // Accueil A : pour les tests (une image comme la boucle, page du menu)
 };

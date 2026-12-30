@@ -2,7 +2,7 @@
 import { COLLAB_ACTIVE } from './saison.js';
 import { CATALOGUE, CATEGORIES, RARETES_COSM, COLLAB, objet, prixDe, possede, acheter, sauverProfil, boutiqueDuJour, cleObjet,
   defisDuJour, texteDefi, xpPourNiveau, lookPossedeAuHasard, nettoyerLook, RECOMPENSE_DEFI,
-  COLLECTIONS_250, collectionDe, collectionsVisibles, estDeBase, desequiper, LOOK_DEFAUT, promoDe, prixNormal, enVente, estRecentJour, livraisonDuJour } from './boutique.js';
+  COLLECTIONS_250, collectionDe, collectionsVisibles, estDeBase, desequiper, LOOK_DEFAUT, promoDe, prixNormal, enVente, estRecentJour, livraisonDuJour, RARETES_EXCLUSIVES } from './boutique.js';
 import { ESPRITS, TYPES_ESPRITS, PERSONNALITES, RARETES_ESPRIT, ORDRE_RARETES, meilleuresRaretes, replique, sonEsprit, PRIX_ECLATS, NIVEAUX } from './esprits.js';
 import { descriptionEsprit, bonusEnCours, texteMultiplicateur } from './cadeaux.js';
 import { chargerCosmetiques, cosmetiquePret } from './modeles.js';
@@ -49,6 +49,7 @@ export class Menus {
     this.esprits = esprits || { niveaux: () => ({}), solde: () => null, ameliorer: async () => null };
     this.surLook = surLook || (() => {}); this.son = son || (() => {});
     this.page = 'jouer';
+    this.surPage = new Set(); // Accueil A / Passe / Tournois : modules prévenus à chaque changement de page (accueil.js, passe.js, tournois.js)
     this.categorie = 'tenue';
     this.selection = null;
     // filtres du catalogue (Boutique) et du casier
@@ -74,13 +75,15 @@ export class Menus {
   montrerPage(nom) {
     this.page = nom;
     for (const b of document.querySelectorAll('.onglets button')) b.classList.toggle('actif', b.dataset.page === nom);
-    for (const p of ['jouer', 'boutique', 'casier', 'esprits', 'nouveautes', 'idees']) $('#page' + p[0].toUpperCase() + p.slice(1)).classList.toggle('cache', p !== nom);
+    // Passe / Tournois : leurs pages n'existent qu'une fois branchées (d'où le « ?. »)
+    for (const p of ['jouer', 'boutique', 'casier', 'esprits', 'nouveautes', 'idees', 'passe', 'tournois']) $('#page' + p[0].toUpperCase() + p.slice(1))?.classList.toggle('cache', p !== nom);
     if (nom === 'jouer') { this.apercu.monter($('#sceneJouer')); this.montrerPerso(); this.majStats(); }
     if (nom === 'boutique') { this.dessinerBoutique(); this.profil.vuBoutique = boutiqueDuJour().finDans; this.majPastille(); }
     if (nom === 'casier') this.dessinerCasier();
     if (nom === 'esprits') { this.apercu.monter($('#sceneEsprits')); this.dessinerEsprits(); }
     if (nom === 'nouveautes') this.dessinerNouveautes();
     if (nom === 'idees') dessinerIdees();
+    for (const f of this.surPage) { try { f(nom); } catch (e) { console.warn(e); } } // Accueil A / Passe / Tournois
   }
 
   dessinerNouveautes() {
@@ -196,7 +199,7 @@ export class Menus {
     const serie = collectionDe(o);
     d.innerHTML = `<div class="carte-img">${img ? `<img src="${img}" alt="">` : '<span class="charge">…</span>'}</div>${o.nouveau250 || estRecentJour(o) ? '<span class="pastille-nouv">NOUVEAU</span>' : ''}
       <div class="carte-bas"><span class="carte-cat">${cat.icone} ${cat.un}${serie ? ` · <span class="carte-serie">📦 ${echapper(serie.nom)}</span>` : ''}</span><b>${echapper(o.nom)}</b>
-      ${possede(this.profil, o) ? '<span class="prix ok">✔ Possédé</span>' : !enVente(o) ? `<span class="prix">${o.offert ? '🎁 Offert' : 'Pas en vente'}</span>` : this.textePrix(o)}</div>`;
+      ${possede(this.profil, o) ? '<span class="prix ok">✔ Possédé</span>' : !enVente(o) && !RARETES_EXCLUSIVES.has(o.rarete) ? `<span class="prix">${o.offert ? '🎁 Offert' : 'Pas en vente'}</span>` : this.textePrix(o)}</div>`;
     d.style.setProperty('--rarete', r.couleur);
     if (!img) this.chargerMiniature(d.querySelector('.carte-img'), o);
     return d;
@@ -204,6 +207,9 @@ export class Menus {
 
   // prix, avec l'ancien prix barré et la réduction quand une promotion de l'admin est en cours
   textePrix(o) {
+    // Passe / Tournois : objets exclusifs, jamais en vente : on dit où les gagner
+    if (o && o.rarete === 'passe') return '<span class="prix exclusif" data-sans-icone>👑 Passe Royal</span>';
+    if (o && o.rarete === 'tournoi') return '<span class="prix exclusif" data-sans-icone>⚔️ Tournois</span>';
     const p = promoDe(o);
     return p ? `<span class="prix promo"><s>${prixNormal(o)}</s> 🪙 ${prixDe(o)} <em>-${p.reduction} %</em></span>` : `<span class="prix">🪙 ${prixDe(o)}</span>`;
   }
@@ -374,7 +380,7 @@ export class Menus {
 
   // Tout le catalogue en vente (tous les objets disponibles, filtrés, par pages de 24)
   dessinerCatalogue() {
-    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, nouvel_an: 4, staff: 5 };
+    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, nouvel_an: 4, passe: 5, tournoi: 5, staff: 6 }; // Passe / Tournois (+ Nouvel An 2027)
     const liste = CATALOGUE.filter(o => !o.gratuit && (enVente(o) || possede(this.profil, o)) && this.passeFiltre(o, this.filtres))
       .sort((a, b) => (estRecentJour(b) ? 1 : 0) - (estRecentJour(a) ? 1 : 0) || (b.nouveau250 ? 1 : 0) - (a.nouveau250 ? 1 : 0) || ordre[a.rarete] - ordre[b.rarete] || a.nom.localeCompare(b.nom));
     const parPage = 24, pages = Math.max(1, Math.ceil(liste.length / parPage));
@@ -436,6 +442,9 @@ export class Menus {
     let bouton;
     const promo = promoDe(o);
     if (a) bouton = equipe ? '<button class="gros gris" disabled>✔ Équipé</button>' : '<button class="gros bleu" id="btnEquiper">Équiper</button>';
+    else if (o.rarete === 'passe' || o.rarete === 'tournoi') bouton = document.getElementById(o.rarete === 'passe' ? 'pagePasse' : 'pageTournois') // Passe / Tournois : où le gagner
+      ? `<button class="gros jaune" data-aller="${o.rarete === 'passe' ? 'passe' : 'tournois'}">${o.rarete === 'passe' ? '👑 À gagner dans le Passe Royal' : '⚔️ À gagner dans les tournois'}</button>`
+      : `<button class="gros gris" disabled>${o.rarete === 'passe' ? '👑 À gagner dans le Passe Royal' : '⚔️ À gagner dans les tournois'}</button>`;
     else if (o.offert) bouton = '<button class="gros gris" disabled>🎁 Offert par un cadeau du Nouvel An</button>'; // Nouvel An 2027
     else if (!enVente(o)) bouton = '<button class="gros gris" disabled>Pas en vente pour le moment</button>';
     else if (this.profil.pieces >= prix) bouton = `<button class="gros jaune" id="btnAcheter">Acheter · 🪙 ${prix}${promo ? ` <small>(-${promo.reduction} % · ${echapper(promo.nom)})</small>` : ''}</button>`;
@@ -499,7 +508,7 @@ export class Menus {
     const tous = CATALOGUE.filter(o => o.cat === this.categorie && ((!o.reserve && !o.archive && (!o.nouvelAn || nouvelAnActif())) || possede(this.profil, o))); // (Nouvel An 2027 : objets de l'event visibles pendant l'event ou si on les a) // Tenue Staff, collab terminée : visibles seulement si on les a
     const f = this.filtresCasier;
     const liste = tous.filter(o => this.passeFiltre(o, { texte: f.texte, rarete: f.rarete, serie: f.serie, possede: f.mes ? 'oui' : '' }));
-    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, nouvel_an: 4, staff: 5 };
+    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, nouvel_an: 4, passe: 5, tournoi: 5, staff: 6 }; // Passe / Tournois (+ Nouvel An 2027)
     liste.sort((a, b) => (possede(this.profil, b) - possede(this.profil, a)) || ordre[a.rarete] - ordre[b.rarete]);
     for (const o of liste) {
       const c = this.carte(o);

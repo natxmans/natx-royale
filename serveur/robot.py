@@ -81,19 +81,48 @@ def jour_txt(t):
 
 
 # ================================================================ enquête sur un joueur signalé pour triche
+# Modes : éliminations par minute au-delà desquelles c'est « très rapide » (un indice, pas une preuve). Sur une carte plus
+# petite que l'île (Gorges des Échos, Cratère Lunaire, Îlot Turbo…), on croise un ennemi en quelques secondes : il faut
+# aller beaucoup plus vite pour que ce soit suspect. Carte pas dite par le jeu (ancien jeu) = l'île.
+VITESSE_MAX_ILE = 6
+VITESSE_MAX_PETITE_CARTE = 10
+
+
+# Modes : dans les modes par équipes, la place est celle de l'équipe (Rouges contre Bleus : 1re ou 2e, même si on joue
+# seul contre une équipe vide) ; sinon, la place ne peut pas dépasser le nombre de joueurs.
+PLACE_MAX_MODE = {'rouges_bleus': 2}
+# Modes : Rouges contre Bleus s'arrête quand une équipe a 40 points (1 élimination = 1 point de l'équipe, prolongation
+# comprise) : un joueur ne peut pas en faire plus de 40.
+KILLS_MAX_MODE = {'rouges_bleus': 40}
+
+
+def vitesse_max(p):
+    carte = p['carte'] if 'carte' in p.keys() else None
+    return VITESSE_MAX_ILE if carte in (None, '', 'ile') else VITESSE_MAX_PETITE_CARTE
+
+
 def analyser_joueur(db, jid, parties_signalees=()):
     """Regarde ses 30 dernières parties et ses statistiques.
     preuves = logiquement impossible (donc données modifiées) ; indices = seulement suspect (un très bon joueur peut le faire)."""
     preuves, indices = [], []
     parties = db.execute('SELECT * FROM parties WHERE joueur_id=? ORDER BY cree_le DESC LIMIT 30', (jid,)).fetchall()
     for p in parties:
-        if p['mode'] in ('entrainement', 'melee'):  # mannequins, ou Mêlée (on réapparaît) : les éliminations ne veulent rien dire
-            continue
         nb, k, d, pl = p['nb_joueurs'] or 0, p['kills'] or 0, p['duree'] or 0, p['place'] or 0
         q = jour_txt(p['cree_le'])
+        # Modes : mannequins (Entraînement), ou on réapparaît (Mêlée, Rouges contre Bleus et les autres nouveaux modes) :
+        # plus d'éliminations que de joueurs, ou beaucoup en peu de temps, c'est normal (api.MODES_MULTI_VIES). Mais une
+        # place impossible reste une preuve dans TOUS les modes, et chaque mode a son maximum d'éliminations s'il en a un.
+        if p['mode'] in api.MODES_MULTI_VIES:
+            place_max = PLACE_MAX_MODE.get(p['mode'], nb)
+            if pl and place_max and pl > place_max:
+                preuves.append(f'{pl}e place sur {place_max} {"équipes" if p["mode"] in PLACE_MAX_MODE else "joueurs"} ({q}) : impossible')
+            kills_max = KILLS_MAX_MODE.get(p['mode'])
+            if kills_max and k > kills_max:
+                preuves.append(f'{k} éliminations dans une partie qui s\'arrête à {kills_max} ({q}) : impossible')
+            continue
         if nb > 1 and k >= nb:
             preuves.append(f'{k} éliminations dans une partie à {nb} joueurs ({q}) : impossible')
-        elif d >= 20 and k >= 8 and k / (d / 60) > 6:
+        elif d >= 20 and k >= 8 and k / (d / 60) > vitesse_max(p):
             indices.append(f'{k} éliminations en {d} s ({q}) : très rapide')
         if pl and nb and pl > nb:
             preuves.append(f'{pl}e place sur {nb} joueurs ({q}) : impossible')
@@ -103,7 +132,7 @@ def analyser_joueur(db, jid, parties_signalees=()):
     for pid in {x for x in parties_signalees if x}:
         lignes = db.execute('SELECT joueur_id, place, kills, nb_joueurs, mode FROM parties WHERE partie_id=?', (pid,)).fetchall()
         moi = next((x for x in lignes if x['joueur_id'] == jid), None)
-        if not moi or moi['mode'] in ('entrainement', 'melee'):
+        if not moi or moi['mode'] in api.MODES_MULTI_VIES:  # Modes
             continue
         if moi['place'] == 1 and moi['mode'] == 'br' and any(x['place'] == 1 and x['joueur_id'] != jid for x in lignes):
             indices.append('dans la partie signalée, un autre joueur dit aussi avoir gagné')

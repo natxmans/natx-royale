@@ -3,12 +3,18 @@
 import { hasard, angleVers, arrondi, borner } from './outils.js';
 import { OBJETS, RARETES, tirerButin, LISTE_ARMES, butinRavitaillement } from './armes.js';
 import { rayonBoite, DEMI, CASE } from './monde.js';
-import { creerPlanZone, etatZone, creerDirigeable, posDirigeable, cibleConstruction, PV_CONSTR, memeEquipe, posRavito, MODES, modeValide, VITESSES_ZONE, DEFIS_ENTRAINEMENT, posCargaison, CARGO } from './partage.js';
+import { creerPlanZone, etatZone, creerDirigeable, posDirigeable, cibleConstruction, PV_CONSTR, memeEquipe, posRavito, MODES, modeValide, VITESSES_ZONE, DEFIS_ENTRAINEMENT, posCargaison, CARGO, modeChoisi, carteDuMode } from './partage.js';
 import { nettoyerLook, lookAuHasard, LOOK_DEFAUT, lookAStaff, retirerStaffDuLook } from './boutique.js';
 import { URL_API, verifierStaff, niveauxEsprits } from './retours.js';
 import { VERSION_REGLES } from './regles.js';
 import { SAISON, GRAINE_ILE } from './saison.js';
 import { bonusEnCours } from './cadeaux.js'; // bonus « Butin de fête » lancé depuis l'espace admin
+import { moduleDe, appeler } from './modes.js'; // Modes : crochets des nouveaux modes
+import { ficheCarte, signatureCarte, VERSION_CONTENU } from './cartes.js'; // Modes : cartes des modes
+import * as O from './carte_outils.js'; // Modes : graphe des bots (chemin)
+// Modes : les bots savent maintenant rebondir sur les champignons (majBot, cartes de mode) : un saut du graphe coûte
+// donc 8 m de plus qu'un pas (au lieu de 1000 = jamais), comme prévu dans js/carte_outils.js.
+O.reglerCoutSaut(8);
 // rareté de collection de chaque esprit (aspect seulement) et référence publique (signalements) : vérifiées ici
 const RARETES_OK = new Set(['commun', 'rare', 'epique', 'legendaire']);
 function nettoyerEsp(e) {
@@ -55,9 +61,12 @@ export class Hote {
   }
 
   diffuserSalon() {
+    // Modes : l'hôte du staff ajoute son « badge de partie » (donné par le serveur, lié au code de la partie : js/jeu.js,
+    // badgeDePartie) ; l'invité le fait vérifier avant d'accepter un mode ou une carte réservés. Rien pour les autres.
+    const bp = this.jeu && this.jeu.badgePartie ? this.jeu.badgePartie() : null;
     this.reseau.diffuser({
       t: 'salon', code: this.reseau.code, enCours: this.enCours, options: this.options,
-      joueurs: [...this.salon.values()],
+      joueurs: bp ? [...this.salon.values()].map(p => (p.hote ? { ...p, bp } : p)) : [...this.salon.values()],
     });
   }
 
@@ -108,6 +117,12 @@ export class Hote {
           this.reseau.envoyerA(de, { t: 'reglesRequises', version: VERSION_REGLES });
           setTimeout(() => this.reseau.exclure(de), 200);
         }
+        return;
+      }
+      // Tournois : le salon d'un match n'accepte que l'adversaire attendu (sa ref publique est donnée par le serveur)
+      if (this.tournoi && de !== this.reseau.monId && !this.tournoi.attendus.includes(nettoyerRef(m.ref))) {
+        this.reseau.envoyerA(de, { t: 'info', texte: 'Ce salon est un match de tournoi.' });
+        setTimeout(() => this.reseau.exclure(de), 200);
         return;
       }
       let nom = propre(m.nom, 16) || 'Joueur';
@@ -259,29 +274,53 @@ export class Hote {
     const graine = Math.floor(Math.random() * 1e9);
     // identifiant de la partie (relié aux avis envoyés à la fin)
     this.partieId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    const monde = this.jeu.preparerMonde(GRAINE_ILE); // l'île de la saison ; la graine tirée sert au butin, à la zone, au dirigeable
+    // Tournois : un match = Mêlée 1 contre 1 sur l'île, sans bot ni esprit de départ ; « point décisif » remis à zéro
+    if (this.tournoi) { Object.assign(this.options, { mode: 'melee', bots: 0, carte: null, fete: false, entrainement: false }); for (const p of this.salon.values()) p.depart = null; }
+    this.pointDecisif = false;
+    // Modes : mode et carte. Un mode ou une carte réservés ne sont lancés que si l'hôte y a accès (staff vérifié par le
+    // serveur, ou ouverts à tous par l'espace admin) ; sinon, Battle Royale / l'île, comme avant.
+    const acces = this.jeu.acces ? this.jeu.acces() : null;
+    this.options.mode = modeChoisi(modeValide(this.options.mode), acces);
+    const fiche = ficheCarte(carteDuMode(this.options.mode, this.options.carte, acces));
+    this.carte = fiche.id;
+    const monde = this.jeu.preparerMonde(fiche.graine, fiche.id); // l'île de la saison (ou la carte du mode) ; la graine tirée sert au butin, à la zone, au dirigeable
     this.monde = monde;
+    const surCarte = this.surCarte = !!monde.carteFinie; // Modes : une carte de mode (sinon : l'île, exactement comme avant)
+    const sig = surCarte ? signatureCarte(monde) : null; // Modes : empreinte de la carte neuve (l'invité compare la sienne)
+    this.module = moduleDe(this.options.mode); // Modes : null pour les 10 modes d'avant
+    const R = this.rayon = surCarte ? monde.rayonJeu : DEMI; // Modes
     const r = hasard(graine ^ 0x5bd1e995);
     this.r = r;
     this.joueurs.clear();
     let n = 0;
-    this.options.mode = modeValide(this.options.mode);
     this.options.entrainement = this.options.mode === 'entrainement';
     const regles = this.regles = MODES[this.options.mode]; // ce que le mode change (voir partage.js)
     const taille = regles.taille;
     // équipes : les joueurs du salon d'abord (les potes ensemble), puis les bots complètent
-    const equipeDe = k => (taille > 1 ? 1 + Math.floor(k / taille) : 0);
+    // Modes : avec « equipes » (Rouges contre Bleus), tout le monde est réparti en alternance (1, 2, 1, 2…)
+    const nbEquipes = this.nbEquipes = regles.equipes | 0;
+    const equipeDe = k => (nbEquipes > 1 ? 1 + (k % nbEquipes) : taille > 1 ? 1 + Math.floor(k / taille) : 0);
+    const couleurEquipe = e => (nbEquipes > 1 && regles.couleursEquipes ? regles.couleursEquipes[e - 1] : null);
     for (const p of this.salon.values()) {
       const j = this.nouveauJoueur(p.id, p.nom, p.couleur, false, n); j.look = p.look; j.esp = p.esp || {}; j.nivEsp = p.niv || {}; j.depart = p.depart || null; j.ref = p.ref || null; j.equipe = equipeDe(n); n++; this.joueurs.set(p.id, j);
+      if (couleurEquipe(j.equipe)) j.couleur = couleurEquipe(j.equipe); // Modes
     }
     const noms = NOMS_BOTS.slice().sort(() => Math.random() - 0.5);
+    const placesMannequins = surCarte && this.options.entrainement && monde.objectifs && Array.isArray(monde.objectifs.mannequins) ? monde.objectifs.mannequins : null; // Modes : Camp
     for (let k = 0; k < this.options.bots; k++) {
       const id = 'bot' + k;
       const nomBot = this.options.entrainement ? 'Mannequin ' + (k + 1) : 'Bot ' + noms[k % noms.length];
       const b = this.nouveauJoueur(id, nomBot, COULEURS_BOTS[k % COULEURS_BOTS.length], true, n);
       b.look = lookAuHasard(); b.equipe = equipeDe(n); n++;
+      if (couleurEquipe(b.equipe)) b.couleur = couleurEquipe(b.equipe); // Modes
       b.mannequin = this.options.entrainement;
-      if (b.mannequin) {
+      if (b.mannequin && placesMannequins && placesMannequins.length) {
+        // Modes : au Camp, les mannequins sont plantés sur leurs places (stand de tir), décalés s'il y en a plus que de places
+        const pl = placesMannequins[k % placesMannequins.length], tour = Math.floor(k / placesMannequins.length);
+        const x = pl.x + (tour ? Math.cos(k * 2.4) * 1.5 * tour : 0), z = pl.z + (tour ? Math.sin(k * 2.4) * 1.5 * tour : 0);
+        b.x = x; b.z = z; b.y = this.solCarte(x, z, pl.y) + 0.2; b.ph = 'sol'; b.ry = Number.isFinite(pl.ry) ? pl.ry : 0;
+        b.placeMannequin = { x: b.x, y: b.y, z: b.z, ry: b.ry };
+      } else if (b.mannequin) {
         // un mannequin est planté au sol près du centre (il ne saute pas du dirigeable)
         const p = this.pointTerre(r, 0, 0, 40);
         const h = monde.lancerRayon(p.x, 160, p.z, 0, -1, 0, 320);
@@ -289,6 +328,9 @@ export class Hote {
       }
       this.joueurs.set(id, b);
     }
+    // Modes : carte « au sol » : chacun démarre sur sa place d'apparition (pas de dirigeable)
+    const auSol = this.auSol = surCarte && monde.apparition === 'sol';
+    if (auSol) this.placerAuSol();
     this.nbUnites = new Set([...this.joueurs.values()].map(j => (j.equipe ? 'e' + j.equipe : j.id))).size;
     this.butins = new Map(); this.prochainButin = 1;
     const listeButins = [];
@@ -297,61 +339,89 @@ export class Hote {
     // tout le butin (au sol et dans les coffres) et l'envoie aux autres, donc c'est pareil pour tous les joueurs.
     const feteJour = !this.options.entrainement && !!((this.jeu.evenementDuJour && this.jeu.evenementDuJour('fete')) || bonusEnCours('fete'));
     const fete = this.fete = !!(this.options.fete || regles.fete || feteJour);
+    this.butinsFixes = []; // Modes : armes posées par la carte (râteliers), qui reviennent « retour » secondes après avoir été prises
     for (const pt of monde.pointsButin) {
+      if (surCarte && pt.fixe) { // Modes
+        const b = this.creerButin({ objet: pt.fixe.objet, rarete: pt.fixe.rarete | 0, ...this.quantiteFixe(pt.fixe.objet) }, pt.x, pt.y, pt.z, false);
+        listeButins.push(b);
+        this.butinsFixes.push({ pt, id: b.id, revient: 0 });
+        continue;
+      }
+      if (surCarte && regles.butin === 'carte') continue; // Modes : seulement le butin posé par la carte
       if (pt.bonus || fete || r() < 0.75) listeButins.push(this.creerButin(tirerButin(r, !!pt.bonus, fete), pt.x, pt.y, pt.z, false));
     }
     // éclats d'esprit posés un peu partout (un point de butin sur 8 environ)
     if (!this.options.entrainement) for (const pt of monde.pointsButin) {
       if (Math.random() < ECLATS.sol) listeButins.push(this.creerButin({ objet: 'eclats', rarete: 3, qte: ECLATS.tas }, pt.x + 0.7, pt.y, pt.z + 0.5, false));
     }
-    this.dirigeable = creerDirigeable(r);
+    // Modes : sur une carte de mode, les bots ne visent que les objets POSÉS par la carte (au départ, et les armes des
+    // râteliers qui reviennent), pas les armes jetées qui s'entassent autour des râteliers (null sur l'île : comme avant)
+    this.butinsPoses = surCarte ? new Set(listeButins.map(b => b.id)) : null;
+    this.dirigeable = auSol ? null : surCarte ? creerDirigeable(r, null, monde) : creerDirigeable(r); // Modes
     this.zone = creerPlanZone(r, monde, this.options);
-    // Mêlée : la zone est petite, le dirigeable passe au-dessus
-    const centreFixe = regles.zoneFixe ? { x: this.zone[0].x0, z: this.zone[0].z0 } : null;
+    // Mêlée : la zone est petite, le dirigeable passe au-dessus (sur l'île seulement : une carte de mode a sa propre zone)
+    const centreFixe = regles.zoneFixe && !surCarte ? { x: this.zone[0].x0, z: this.zone[0].z0 } : null;
     if (centreFixe) this.dirigeable = creerDirigeable(r, centreFixe);
     // objectif d'éliminations (toujours moins que le nombre de joueurs)
     this.objectif = regles.objectif ? Math.max(3, Math.min(regles.objectif, this.joueurs.size - 1)) : 0;
+    if (regles.objectifEquipe) this.objectif = regles.objectifEquipe; // Modes : points d'équipe (Rouges contre Bleus)
+    this.scores = nbEquipes > 1 ? new Array(nbEquipes + 1).fill(0) : null; // Modes : [_, Rouges, Bleus]
+    this.prolongation = false; this.modeT = 0; this.modeEnvoi = '';
     this.ravitos = new Map(); this.prochainRavito = 1;
     this.cargo = null;
     // (saison 2 : île 4× plus grande → 5 ravitaillements, aux moments des étapes de la zone, plus longues)
-    this.planRavitos = this.options.entrainement ? [25, 90, 160] : [110, 220, 330, 440, 550].map(t => t * (VITESSES_ZONE[this.options.vitesseZone] || 1));
+    this.planRavitos = surCarte || regles.ravitos === false ? [] // Modes : pas de ravitaillements sur une carte de mode
+      : this.options.entrainement ? [25, 90, 160] : [110, 220, 330, 440, 550].map(t => t * (VITESSES_ZONE[this.options.vitesseZone] || 1));
     this.soinT = 0;
     this.constrPV = new Map();
     this.arbresPV = new Map(); this.rochersPV = new Map();
     this.coffresOuverts = new Set();
     // Sanctuaires des esprits élémentaires
     const nbSanct = this.options.entrainement ? 4 : Math.max(9, Math.min(16, 7 + Math.ceil(this.joueurs.size / 5)));
-    this.sanctuaires = placerSanctuaires(monde, r, nbSanct, this.options.entrainement ? { x: 0, z: 0 } : centreFixe)
+    if (surCarte) this.sanctuaires = this.autelsDeCarte(r, nbSanct).map(sa => ({ ...sa, dispo: true, retour: 0 })); // Modes
+    else this.sanctuaires = placerSanctuaires(monde, r, nbSanct, this.options.entrainement ? { x: 0, z: 0 } : centreFixe)
       .map(sa => ({ ...sa, dispo: true, retour: 0 }));
     this.espritT = 0;
     this.pieges = []; this.prochainPiege = 1; this.differes = []; // ronces posées, effets de pouvoirs à venir
     this.nuages = []; this.prochainNuage = 1; // nuages posés par un pouvoir (lave, poison, pluie de soin…)
-    this.temps = 0; this.envoiT = 0; this.zoneT = 0;
+    this.temps = 0; this.envoiT = 0; this.zoneT = 0; this.fixesT = 0;
     this.enCours = true; this.fini = false;
     // Les bots : où et quand ils sautent, et leur arme
     const lieux = monde.lieux;
+    const armeDepart = surCarte && (regles.depart || []).find(d => OBJETS[d.objet] && OBJETS[d.objet].type === 'arme'); // Modes
     for (const b of this.joueurs.values()) {
       if (!b.bot) continue;
-      b.sautT = 3 + r() * (this.dirigeable.duree - 6);
-      const l = lieux.length && r() < 0.6 ? lieux[Math.floor(r() * lieux.length)] : null;
-      b.dest = b.mannequin ? this.pointTerre(r, 0, 0, 40) : centreFixe ? this.pointTerre(r, centreFixe.x, centreFixe.z, regles.zoneFixe * 0.7)
-        : l ? { x: l.x + (r() - 0.5) * 40, z: l.z + (r() - 0.5) * 40 } : this.pointTerre(r, 0, 0, DEMI * 0.7);
+      if (surCarte) { // Modes : sur une carte de mode, les bots visent un point de la carte
+        b.sautT = this.dirigeable ? 3 + r() * (this.dirigeable.duree - 6) : 0;
+        b.dest = b.mannequin ? { x: b.x, z: b.z } : this.destCarte(b, r);
+      } else {
+        b.sautT = 3 + r() * (this.dirigeable.duree - 6);
+        const l = lieux.length && r() < 0.6 ? lieux[Math.floor(r() * lieux.length)] : null;
+        b.dest = b.mannequin ? this.pointTerre(r, 0, 0, 40) : centreFixe ? this.pointTerre(r, centreFixe.x, centreFixe.z, regles.zoneFixe * 0.7)
+          : l ? { x: l.x + (r() - 0.5) * 40, z: l.z + (r() - 0.5) * 40 } : this.pointTerre(r, 0, 0, DEMI * 0.7);
+      }
       const armes = regles.armes || LISTE_ARMES;
       const objet = armes[Math.floor(r() * armes.length)];
       b.arme = { objet, rarete: Math.floor(r() * 3) };
-      b.mun = OBJETS[objet].chargeur; b.mats = 120 + this.options.difficulte * 60;
+      if (armeDepart && !regles.armes) b.arme = { objet: armeDepart.objet, rarete: armeDepart.rarete | 0 }; // Modes : la même arme que les joueurs
+      b.mun = OBJETS[b.arme.objet].chargeur; b.mats = 120 + this.options.difficulte * 60;
       b.soins = r() < 0.5 ? 1 : 0; b.gourdes = r() < 0.4 ? 1 : 0;
+      if (regles.construction === false) b.mats = 0; // Modes : pas de construction dans ce mode
     }
+    if (this.module) appeler(this.module, 'hote', 'preparer', this); // Modes : rôles des bots, autels du mode…
     const o = this.options;
     this.reseau.diffuser({
       t: 'debut', graine, ile: GRAINE_ILE, saison: SAISON, partieId: this.partieId, dirigeable: this.dirigeable, zone: this.zone, difficulte: o.difficulte,
       options: { mode: o.mode, entrainement: !!o.entrainement, matsDepart: o.entrainement ? 999 : Math.max(o.matsDepart | 0, regles.mats | 0), fete: fete, vitesseZone: o.vitesseZone, objectif: this.objectif },
-      joueurs: [...this.joueurs.values()].map(j => ({ id: j.id, nom: j.nom, couleur: j.couleur, bot: j.bot, n: j.n, look: j.look, equipe: j.equipe, mannequin: !!j.mannequin, ref: j.ref || null })),
+      joueurs: [...this.joueurs.values()].map(j => ({ id: j.id, nom: j.nom, couleur: j.couleur, bot: j.bot, n: j.n, look: j.look, equipe: j.equipe, mannequin: !!j.mannequin, ref: j.ref || null,
+        ...(surCarte ? { x: arrondi(j.x), y: arrondi(j.y), z: arrondi(j.z), ry: arrondi(j.ry), ph: j.ph } : {}) })), // Modes : place de départ
       butins: listeButins,
       esprits: this.sanctuaires.map(sa => ({ id: sa.id, x: sa.x, y: sa.y, z: sa.z, type: sa.type, dispo: true })),
+      // Modes : la carte (l'invité la fabrique et compare son empreinte), les équipes et les scores
+      ...(surCarte ? { carte: fiche.id, carteV: fiche.version, sig, contenu: VERSION_CONTENU, equipes: nbEquipes, scores: this.scores } : {}),
     });
     this.verifierNiveaux();
-    this.donnerEspritsDepart();
+    if (!(surCarte && regles.reapparition)) this.donnerEspritsDepart(); // Modes : pas d'esprit de départ dans un mode à réapparition d'une carte de mode
     // Entraînement : les défis de chaque joueur
     this.defis = new Map();
     if (this.options.entrainement) {
@@ -363,6 +433,66 @@ export class Hote {
       }
     }
     this.diffuserSalon();
+  }
+
+  // ---------- Modes : outils des cartes de mode ----------
+  // Hauteur du sol sous (x, z) : un rayon lâché d'en haut (toits, ponts et socles compris)
+  solCarte(x, z, y = null) {
+    const haut = Number.isFinite(y) ? y + 3 : 160;
+    const h = this.monde.lancerRayon(x, haut, z, 0, -1, 0, haut + 60);
+    return h ? h.y : this.monde.hauteurTerrain(x, z);
+  }
+  // Quantité d'un objet posé par la carte (munitions, soins…)
+  quantiteFixe(objet) {
+    const def = OBJETS[objet];
+    if (!def) return {};
+    if (def.type === 'arme') return { mun: def.chargeur };
+    if (objet === 'munitions') return { qte: 30 };
+    if (objet === 'materiaux') return { qte: 30 };
+    return { qte: 1 };
+  }
+  // Une place d'apparition pour chaque joueur (par équipe s'il y a des équipes) ; s'il y a plus de joueurs que de
+  // places, les suivants sont décalés de 1,5 m en cercle autour des places déjà prises.
+  placerAuSol() {
+    const ap = this.monde.apparitions || {};
+    const libre = Array.isArray(ap.libre) && ap.libre.length ? ap.libre : (ap.equipes || []).flat();
+    const pris = new Map();
+    for (const j of this.joueurs.values()) {
+      if (j.mannequin) continue;
+      const liste = this.nbEquipes > 1 && ap.equipes && ap.equipes[j.equipe - 1] && ap.equipes[j.equipe - 1].length ? ap.equipes[j.equipe - 1] : libre;
+      if (!liste.length) continue;
+      const k = pris.get(liste) || 0; pris.set(liste, k + 1);
+      this.poser(j, liste, k);
+    }
+  }
+  poser(j, liste, k) {
+    const pl = liste[k % liste.length], tour = Math.floor(k / liste.length);
+    const a = k * 2.4, x = pl.x + (tour ? Math.cos(a) * 1.5 * tour : 0), z = pl.z + (tour ? Math.sin(a) * 1.5 * tour : 0);
+    j.x = x; j.z = z; j.y = this.solCarte(x, z) + 0.05; j.ph = 'sol'; j.auSol = false; j.vx = j.vy = j.vz = 0;
+    j.ry = Number.isFinite(pl.ry) ? pl.ry : Math.atan2(x, z); // (sans direction : il regarde vers le centre)
+  }
+  // Les autels d'une carte de mode : exactement sur objectifs.autels (y = dessus du socle) ; sinon répartis sur la carte
+  autelsDeCarte(r, nb) {
+    const M = this.monde, A = M.objectifs && Array.isArray(M.objectifs.autels) ? M.objectifs.autels : null;
+    const voulu = typeof this.regles.esprits === 'number' ? this.regles.esprits : nb;
+    if (A && A.length) {
+      const liste = placerSanctuaires(M, r, Math.min(voulu, A.length), { x: 0, z: 0 }); // (seulement pour tirer les esprits)
+      return A.slice(0, voulu).map((a, i) => ({ id: i, x: arrondi(a.x), y: arrondi(this.solCarte(a.x, a.z, Number.isFinite(a.y) ? a.y + 2 : null)), z: arrondi(a.z),
+        type: (liste[i] && liste[i].type) || espritAuHasard(r) }));
+    }
+    if (M.apparition === 'sol') return placerSanctuaires(M, r, Math.min(voulu, 6), M.centreEsprits || { x: 0, z: 0 });
+    return placerSanctuaires(M, r, Math.min(voulu, 10), null, this.rayon * 0.9);
+  }
+  // Où va un bot sur une carte de mode : l'objectif du mode, un perchoir de la carte, ou un point dans la zone
+  destCarte(b, r = Math.random) {
+    const o = this.module ? appeler(this.module, 'hote', 'botObjectif', this, b) : null;
+    if (o && Number.isFinite(o.x) && Number.isFinite(o.z)) return { x: o.x, z: o.z, y: Number.isFinite(o.y) ? o.y : null };
+    const obj = this.monde.objectifs || {};
+    const pts = Array.isArray(obj.pointsBots) ? obj.pointsBots : null;
+    if (pts && pts.length && r() < 0.5) { const p = pts[Math.floor(r() * pts.length)]; return { x: p.x, z: p.z, y: Number.isFinite(p.y) ? p.y : null }; }
+    const z = this.zone ? etatZone(this.zone, this.temps || 0) : { cx: 0, cz: 0, cr: this.rayon };
+    const p = this.pointTerre(r, z.cx, z.cz, Math.max(10, Math.min(z.cr, this.rayon) * 0.7));
+    return { x: p.x, z: p.z, y: null };
   }
 
   nouveauJoueur(id, nom, couleur, bot, n) {
@@ -448,6 +578,7 @@ export class Hote {
   // et qui l'ouvre en premier. Seul celui-là reçoit la signature pour réclamer sa récompense au serveur.
   programmerCargaison(srv) {
     if (!this.enCours || this.cargo || !srv || !/^[0-9a-f]{16}$/.test(String(srv.id))) return false;
+    if (this.surCarte) return false; // Modes : pas de cargaison sur une carte de mode
     const tLargage = this.temps + Math.max(30, Math.min(1500, +srv.delai || 120));
     const z = etatZone(this.zone, tLargage + 20);
     const p = this.pointTerre(Math.random, z.cx, z.cz, Math.max(12, Math.min(z.cr, DEMI) * 0.5));
@@ -538,6 +669,7 @@ export class Hote {
   blesser(id, deg, auteur, arme, tete) {
     const j = this.joueurs.get(id);
     if (!j || !j.vivant || j.ph === 'dirigeable' || this.fini) return;
+    if (this.surCarte && this.temps < (j.protegeJusqua || 0)) return; // Modes : protégé juste après sa réapparition
     // pas de tir ami entre coéquipiers
     if (auteur && auteur !== id && memeEquipe(this.joueurs.get(auteur), j)) return;
     const tireur = auteur && auteur !== id ? this.joueurs.get(auteur) : null;
@@ -646,6 +778,7 @@ export class Hote {
     if (!this.enCours) return;
     dt = Math.min(dt, 0.1);
     this.temps += dt;
+    if (this.surCarte) this.tickCarte(dt); // Modes
     for (const j of this.joueurs.values()) if (j.bot && j.vivant) this.majBot(j, dt);
     // pouvoirs des esprits : ce qui arrive un instant plus tard (boule de feu, éclair qui saute), et les ronces posées
     while (this.differes.length && this.temps >= this.differes[0].t) this.differes.shift().f();
@@ -714,8 +847,27 @@ export class Hote {
       }
     }
 
+    // Tournois : limite de temps d'une manche. Plus d'éliminations → gagné ; égalité → « point décisif » 2 min, puis égalité
+    if (this.tournoi && !this.fini && this.temps > this.tournoi.dureeJeu) {
+      const [a, b] = [...this.joueurs.values()].sort((x, y) => y.kills - x.kills);
+      if (a && (!b || a.kills > b.kills)) {
+        this.fini = true;
+        this.recompenserVictoire([a]);
+        this.reseau.diffuser({ t: 'fin', gagnant: a.id, nom: a.nom, kills: a.kills, equipe: 0, gagnants: [a.id], temps: true });
+      } else if (this.temps > this.tournoi.dureeJeu + 120) {
+        this.fini = true;
+        this.reseau.diffuser({ t: 'fin', gagnant: null, nom: null, kills: a ? a.kills : 0, equipe: 0, gagnants: [], egalite: true, temps: true });
+      } else if (!this.pointDecisif) {
+        this.pointDecisif = true;
+        this.reseau.diffuser({ t: 'info', texte: '⚡ Point décisif : la prochaine élimination gagne !' });
+      }
+    }
     // Victoire ?
-    if (!this.fini && this.temps > 3) {
+    if (!this.fini && this.temps > 3 && this.scores) { // Modes : par équipes, il ne reste qu'une équipe (les autres sont parties)
+      const eq = new Set([...this.joueurs.values()].filter(j => j.vivant).map(j => j.equipe));
+      if (this.nbUnites > 1 && eq.size <= 1) this.finirEquipes([...eq][0] || 0);
+    }
+    if (!this.fini && this.temps > 3 && !this.scores) {
       const vivants = [...this.joueurs.values()].filter(j => j.vivant);
       const unites = new Set(vivants.map(j => (j.equipe ? 'e' + j.equipe : j.id)));
       const seuil = this.nbUnites > 1 ? 1 : 0;
@@ -766,6 +918,10 @@ export class Hote {
     }
 
     if (b.mannequin) { this.majMannequin(b, dt); return; }
+    if (this.surCarte) { // Modes
+      if (b.y < (M.yVide ?? -1e9)) { this.blesser(b.id, 999, null, 'chute'); return; } // tombé dans le vide
+      if (this.temps < (b.attenteJusqua || 0)) { b.vx = b.vz = 0; b.vy -= 25 * dt; M.deplacer(b, dt); b.f = 1; return; } // attend sa réapparition
+    }
     // Au sol : en train de se soigner (immobile)
     if (b.soinT > 0) {
       b.soinT -= dt;
@@ -807,6 +963,10 @@ export class Hote {
       if (b.strafeT <= 0) { b.strafe = Math.random() < 0.5 ? -1 : 1; b.strafeT = 0.7 + Math.random() * 1.4; }
       mx = dx / d * avance - dz / d * b.strafe * 0.8;
       mz = dz / d * avance + dx / d * b.strafe * 0.8;
+      if (this.surCarte && !b.voit) { // Modes : sans le voir, il le rejoint par le graphe (escaliers, ponts, champignons)
+        const c = O.chemin(M, b.x, b.z, t.x, t.z, b.y, t.y), ex = c.x - b.x, ez = c.z - b.z, de = Math.hypot(ex, ez) || 1;
+        mx = ex / de; mz = ez / de;
+      }
       if (b.auSol && Math.random() < dt * 0.5) b.vy = 8.5;
       this.botTire(b, t, d, def, dt);
     } else {
@@ -821,17 +981,32 @@ export class Hote {
       b.butinT = (b.butinT || 0) - dt;
       if (!fuirZone && b.butinT <= 0) { b.butinT = 1; this.viserButin(b, z); }
       if (b.objectif) {
-        const o = b.objectif;
-        if (Math.hypot(o.x - b.x, o.z - b.z) < (o.ravito ? 3 : 1.6)) { this.prendreObjectif(b); b.objectif = null; }
+        const o = b.objectif, dObj = Math.hypot(o.x - b.x, o.z - b.z);
+        if (dObj < (o.ravito ? 3 : 1.6)) { this.prendreObjectif(b); b.objectif = null; }
+        else if (this.surCarte && this.objectifSansProgres(b, o, dObj, dt)) { b.objectif = null; b.dest = null; b.destT = 0; } // Modes
         else { b.dest = { x: o.x, z: o.z }; b.destT = 8; }
       }
       if (fuirZone) { b.objectif = null; b.dest = { x: z.cx + (Math.random() - 0.5) * z.cr * 0.5, z: z.cz + (Math.random() - 0.5) * z.cr * 0.5 }; }
       b.destT -= dt;
       if (!b.dest || b.destT <= 0 || Math.hypot(b.dest.x - b.x, b.dest.z - b.z) < 4) {
-        b.dest = this.pointTerre(Math.random, z.cx, z.cz, Math.max(10, z.cr * 0.75));
-        b.destT = 12 + Math.random() * 12;
+        if (this.surCarte) { b.dest = this.destCarte(b); b.destT = this.module ? 2 + Math.random() : 8 + Math.random() * 8; } // Modes
+        else {
+          b.dest = this.pointTerre(Math.random, z.cx, z.cz, Math.max(10, z.cr * 0.75));
+          b.destT = 12 + Math.random() * 12;
+        }
       }
-      const dx = b.dest.x - b.x, dz = b.dest.z - b.z, d = Math.hypot(dx, dz) || 1;
+      // Modes : sur une carte de mode, il suit le graphe de la carte jusqu'à sa destination
+      const vers = this.surCarte ? O.chemin(M, b.x, b.z, b.dest.x, b.dest.z, b.y, Number.isFinite(b.dest.y) ? b.dest.y : null) : b.dest;
+      // Modes : arrivé sur une arme posée par la carte (râtelier, où le mode l'a envoyé) : il la prend
+      if (this.surCarte && Math.hypot(b.dest.x - b.x, b.dest.z - b.z) < 1.8) {
+        for (const it of this.butins.values()) {
+          if (!LISTE_ARMES.includes(it.objet) || it.objet === b.arme.objet || Math.hypot(it.x - b.dest.x, it.z - b.dest.z) > 1.2 || Math.abs(it.y - b.y) > 2.5) continue;
+          if (this.butinsPoses && !this.butinsPoses.has(it.id)) continue; // Modes : pas une arme jetée
+          b.objectif = { butin: it.id, x: it.x, z: it.z }; this.prendreObjectif(b); b.objectif = null; b.destT = 0;
+          break;
+        }
+      }
+      const dx = vers.x - b.x, dz = vers.z - b.z, d = Math.hypot(dx, dz) || 1;
       mx = dx / d; mz = dz / d;
       b.ry = angleVers(b.ry, Math.atan2(-dx, -dz), Math.min(1, dt * 5));
       b.rx *= 0.9;
@@ -859,6 +1034,11 @@ export class Hote {
       b.px = b.x; b.pz = b.z; b.bloqueT = 0;
     }
     M.deplacer(b, dt);
+    // Modes : champignons rebondissants (même règle que pour les joueurs, dans jeu.js)
+    if (this.surCarte) for (const tr of M.trampolines || []) {
+      if (Math.abs(b.x - tr.x) > 1.3 || Math.abs(b.z - tr.z) > 1.3) continue;
+      if (Math.hypot(b.x - tr.x, b.z - tr.z) < 1.25 && b.y < tr.y + 1.25 && b.y > tr.y - 0.6 && b.vy <= 0.5) { b.vy = 24; b.auSol = false; b.y = tr.y + 1.26; b.rebonds = (b.rebonds | 0) + 1; }
+    }
     b.a = b.arme.objet + ':' + b.arme.rarete;
     b.f = (b.auSol ? 1 : 0) | (t && b.voit ? 2 : 0);
   }
@@ -906,8 +1086,10 @@ export class Hote {
   // Objectif du bot : un ravitaillement posé, ou un objet utile au sol
   viserButin(b, z) {
     let best = null, bd = 120;
+    // Modes : sur une carte de mode, pas un objectif abandonné il y a moins de 10 s (objectifSansProgres)
+    const ignore = cle => !!(this.surCarte && b.ignorer && b.ignorer.cle === cle && this.temps < b.ignorer.jusqua);
     for (const rv of this.ravitos.values()) {
-      if (rv.ouvert || !posRavito(rv, this.temps).pose) continue;
+      if (rv.ouvert || !posRavito(rv, this.temps).pose || ignore('r' + rv.id)) continue; // Modes : ignore
       const d = Math.hypot(rv.x - b.x, rv.z - b.z);
       if (d < bd && Math.hypot(rv.x - z.x, rv.z - z.z) < z.r - 5) { bd = d; best = { ravito: rv.id, x: rv.x, z: rv.z }; }
     }
@@ -916,14 +1098,18 @@ export class Hote {
       bd = 55;
       for (const sa of this.sanctuaires) {
         const d = Math.hypot(sa.x - b.x, sa.z - b.z);
-        if (sa.dispo && d < bd && Math.hypot(sa.x - z.x, sa.z - z.z) < z.r - 5) { bd = d; best = { sanctuaire: sa.id, x: sa.x, z: sa.z }; }
+        if (sa.dispo && d < bd && Math.hypot(sa.x - z.x, sa.z - z.z) < z.r - 5 && !ignore('s' + sa.id)) { bd = d; best = { sanctuaire: sa.id, x: sa.x, z: sa.z }; } // Modes : ignore
       }
     }
     if (!best) {
       bd = 28;
+      // Modes : sur une carte de mode, les objets déjà visés par un autre bot (ils se poussaient sur place devant le râtelier)
+      const vises = this.surCarte ? new Set([...this.joueurs.values()].filter(j => j.bot && j !== b && j.vivant && j.objectif && j.objectif.butin !== undefined).map(j => j.objectif.butin)) : null;
       for (const it of this.butins.values()) {
         const d = Math.hypot(it.x - b.x, it.z - b.z);
         if (d > bd || Math.abs(it.y - b.y) > 5) continue;
+        if (this.butinsPoses && !this.butinsPoses.has(it.id)) continue; // Modes : seulement les objets posés par la carte
+        if (vises && (vises.has(it.id) || ignore('b' + it.id))) continue; // Modes
         let utile = false;
         if (LISTE_ARMES.includes(it.objet)) utile = valeurArme(it) > valeurArme(b.arme) + 0.5;
         else if (it.objet === 'soin' || it.objet === 'pansements') utile = b.soins < 3;
@@ -933,6 +1119,19 @@ export class Hote {
       }
     }
     b.objectif = best;
+  }
+  // Modes : sur une carte de mode, un bot qui n'avance plus vers son objectif (poussé par les autres devant un râtelier,
+  // objet sur une corniche…) l'abandonne au bout de 3 s, et ne le vise plus pendant 10 s (viserButin)
+  objectifSansProgres(b, o, d, dt) {
+    const cle = o.butin !== undefined ? 'b' + o.butin : o.ravito !== undefined ? 'r' + o.ravito : 's' + o.sanctuaire;
+    const s = b.suiviObjectif;
+    if (!s || s.cle !== cle) { b.suiviObjectif = { cle, d, t: 0 }; return false; }
+    if (d < s.d - 1) { s.d = d; s.t = 0; return false; }
+    s.t += dt;
+    if (s.t < 3) return false;
+    b.ignorer = { cle, jusqua: this.temps + 10 };
+    b.suiviObjectif = null;
+    return true;
   }
   prendreObjectif(b) {
     const o = b.objectif;
@@ -957,6 +1156,7 @@ export class Hote {
     for (const j of this.joueurs.values()) {
       if (j === b || !j.vivant || j.ph === 'dirigeable' || j.ph === 'chute' || memeEquipe(b, j)) continue;
       if (this.temps < (j.leurreJusqua || 0)) continue; // Minuit (ombre) vient de laisser un clone : on l'a perdu de vue
+      if (this.temps < (j.protegeJusqua || 0)) continue; // Modes : protégé juste après sa réapparition
       let d = Math.hypot(j.x - b.x, j.y - b.y, j.z - b.z);
       if (d > portee) continue;
       if (j.id === b.agresseur) d *= 0.5;
@@ -1569,8 +1769,17 @@ export class Hote {
   marquer(j, auteur, arme) {
     const k = auteur && auteur !== j.id ? this.joueurs.get(auteur) : null;
     if (k) { k.kills++; this.bonusElimination(k); if (k.bot && Math.random() < 0.4) { k.emT = 2.5; k.em = (k.look && k.look.emote) || 'salut'; } }
+    // Modes : par équipes, le point va à l'équipe du tireur (ou à l'équipe d'en face s'il n'y a pas de tireur : chute…)
+    let eq = 0;
+    if (this.scores) { eq = k && k.equipe ? k.equipe : j.equipe === 1 ? 2 : 1; this.scores[eq] = (this.scores[eq] | 0) + 1; }
+    const regain = this.surCarte ? this.regles.regain | 0 : 0; // Modes : une élimination rend des PV (Rouges contre Bleus)
+    if (regain && k && k.vivant) {
+      const pv = Math.min(regain, 100 - k.pv);
+      k.pv += pv; k.bouclier = Math.min(100, k.bouclier + regain - pv);
+      this.reseau.diffuser({ t: 'pv', id: k.id, pv: k.pv, b: k.bouclier, regain });
+    }
     const dist = k ? Math.round(Math.hypot(k.x - j.x, k.y - j.y, k.z - j.z)) : 0;
-    this.reseau.diffuser({ t: 'frag', v: j.id, k: k ? k.id : null, a: arme || '', kills: k ? k.kills : 0, dist, x: arrondi(j.x), y: arrondi(j.y), z: arrondi(j.z) });
+    this.reseau.diffuser({ t: 'frag', v: j.id, k: k ? k.id : null, a: arme || '', kills: k ? k.kills : 0, dist, x: arrondi(j.x), y: arrondi(j.y), z: arrondi(j.z), ...(this.scores ? { eq, scores: this.scores } : {}) });
     this.lacherEclats(j);
     if (j.esprit && j.esprit.choisi) {
       const type = j.esprit.type, niv = niveauDe(j.esprit);
@@ -1581,7 +1790,11 @@ export class Hote {
     this.reapparaitre(j, null);
     j.ph = 'sol'; // même s'il tombait encore du dirigeable
     if (j.bot) { j.cible = null; j.voit = false; j.agresseur = null; j.objectif = null; j.dest = { x: j.x, z: j.z }; j.destT = 0; j.soinT = 0; j.mun = OBJETS[j.arme.objet].chargeur; j.rechargeT = 0; }
-    if (k && this.objectif && k.kills >= this.objectif && !this.fini) {
+    if (this.scores) { // Modes : l'équipe qui atteint l'objectif (ou marque pendant le « point en or ») gagne
+      if (!this.fini && (this.scores[eq] >= this.objectif || this.prolongation)) this.finirEquipes(eq);
+      return;
+    }
+    if (k && this.objectif && (k.kills >= this.objectif || (this.tournoi && this.temps > this.tournoi.dureeJeu)) && !this.fini) { // Tournois : point décisif
       this.fini = true;
       this.recompenserVictoire([k]);
       this.reseau.diffuser({ t: 'fin', gagnant: k.id, nom: k.nom, kills: k.kills, equipe: 0, gagnants: [k.id], melee: true });
@@ -1594,6 +1807,7 @@ export class Hote {
       if (a) { a.kills++; this.avancerDefi(a.id, 'mannequins'); }
       this.reseau.diffuser({ t: 'mannequin', id: j.id, par: auteur || null, x: arrondi(j.x), y: arrondi(j.y), z: arrondi(j.z) });
     }
+    if (this.surCarte) { this.replacer(j); return; } // Modes
     // au centre de l'île (entraînement) ou quelque part dans la zone (Mêlée)
     const zf = this.regles.zoneFixe ? etatZone(this.zone, this.temps) : null;
     const p = zf ? this.pointTerre(Math.random, zf.x, zf.z, zf.r * 0.8) : this.pointTerre(Math.random, 0, 0, j.mannequin ? 45 : 30);
@@ -1602,6 +1816,81 @@ export class Hote {
     j.pv = 100; j.bouclier = 0; j.poison = null;
     this.reseau.diffuser({ t: 'pv', id: j.id, pv: 100, b: 0, reap: true });
     if (!j.bot) this.reseau.envoyerA(j.id, { t: 'reapparition', x: arrondi(j.x), y: arrondi(j.y), z: arrondi(j.z) });
+  }
+
+  // ---------- Modes : réapparition, état public et fin d'une partie sur une carte de mode ----------
+  // Réapparition sur une carte de mode : un mannequin revient sur sa place ; un joueur sur une place d'apparition (de son
+  // équipe), la plus loin des ennemis parmi 6 ; par équipes, il attend « delaiReapparition » secondes, puis il est
+  // protégé « protection » secondes.
+  replacer(j) {
+    const R = this.regles;
+    if (j.mannequin && j.placeMannequin) { const p = j.placeMannequin; j.x = p.x; j.y = p.y; j.z = p.z; j.ry = p.ry; }
+    else {
+      const ap = this.monde.apparitions || {};
+      const eqs = Array.isArray(ap.equipes) ? ap.equipes : [];
+      let liste = this.nbEquipes > 1 && eqs[j.equipe - 1] && eqs[j.equipe - 1].length ? eqs[j.equipe - 1] : Array.isArray(ap.libre) && ap.libre.length ? ap.libre : eqs.flat();
+      if (!liste.length) liste = [{ x: 0, z: 0 }];
+      let best = liste[0], bd = -1;
+      for (let k = 0; k < Math.min(6, liste.length); k++) {
+        const p = liste[Math.floor(Math.random() * liste.length)];
+        let dmin = 1e9;
+        for (const e of this.joueurs.values()) if (e !== j && e.vivant && !e.mannequin && !memeEquipe(e, j)) dmin = Math.min(dmin, Math.hypot(e.x - p.x, e.z - p.z));
+        if (dmin > bd) { bd = dmin; best = p; }
+      }
+      this.poser(j, [best], 0);
+      j.x += (Math.random() - 0.5) * 1.2; j.z += (Math.random() - 0.5) * 1.2; // (deux joueurs sur la même place)
+    }
+    j.vx = j.vz = j.vy = 0;
+    j.pv = 100; j.bouclier = 0; j.poison = null;
+    const attente = j.mannequin ? 0 : R.delaiReapparition || 0;
+    j.attenteJusqua = this.temps + attente;
+    j.protegeJusqua = this.temps + attente + (j.mannequin ? 0 : R.protection || 0);
+    this.reseau.diffuser({ t: 'pv', id: j.id, pv: 100, b: 0, reap: true });
+    if (!j.bot) this.reseau.envoyerA(j.id, { t: 'reapparition', x: arrondi(j.x), y: arrondi(j.y), z: arrondi(j.z), ry: arrondi(j.ry), attente, protection: R.protection || 0 });
+  }
+
+  // Chaque image, sur une carte de mode : crochet tick du mode, butin de la carte qui revient, fin à la durée, état public
+  tickCarte(dt) {
+    if (this.module) appeler(this.module, 'hote', 'tick', this, dt);
+    this.fixesT += dt;
+    if (this.fixesT >= 1) {
+      this.fixesT = 0;
+      for (const f of this.butinsFixes || []) {
+        if (!f.pt.retour || this.butins.has(f.id)) continue;
+        if (!f.revient) { f.revient = this.temps + f.pt.retour; continue; }
+        if (this.temps < f.revient) continue;
+        const b = this.creerButin({ objet: f.pt.fixe.objet, rarete: f.pt.fixe.rarete | 0, ...this.quantiteFixe(f.pt.fixe.objet) }, f.pt.x, f.pt.y, f.pt.z);
+        f.id = b.id; f.revient = 0;
+        if (this.butinsPoses) this.butinsPoses.add(b.id); // Modes
+      }
+    }
+    const R = this.regles;
+    if (this.scores && !this.fini && R.duree && this.temps >= R.duree + (this.prolongation ? R.prolongation || 0 : 0)) {
+      const a = this.scores[1] | 0, b = this.scores[2] | 0;
+      if (a !== b) this.finirEquipes(a > b ? 1 : 2);
+      else if (!this.prolongation && R.prolongation) { this.prolongation = true; this.reseau.diffuser({ t: 'info', texte: '⚖️ Égalité ! Point en or : la prochaine élimination gagne.' }); }
+      else this.finirEquipes(0);
+    }
+    // état public du mode (scores, chrono, crochet « public ») : envoyé quand il change, 4 fois par seconde au plus
+    this.modeT += dt;
+    if (this.modeT >= 0.25) {
+      this.modeT = 0;
+      const etat = { scores: this.scores, fin: R.duree ? R.duree + (this.prolongation ? R.prolongation || 0 : 0) : 0, prolongation: this.prolongation,
+        p: this.module ? appeler(this.module, 'hote', 'public', this) || null : null };
+      const texte = JSON.stringify(etat);
+      if (texte !== this.modeEnvoi) { this.modeEnvoi = texte; this.reseau.diffuser({ t: 'mode', ...etat }); }
+    }
+  }
+
+  // Fin d'une partie par équipes : e = l'équipe gagnante (0 = match nul)
+  finirEquipes(e) {
+    if (this.fini) return;
+    this.fini = true;
+    const gagnants = [...this.joueurs.values()].filter(j => e && j.equipe === e);
+    if (gagnants.length) this.recompenserVictoire(gagnants.filter(j => j.vivant));
+    const meilleur = gagnants.slice().sort((a, b) => b.kills - a.kills)[0] || null;
+    this.reseau.diffuser({ t: 'fin', gagnant: meilleur ? meilleur.id : null, nom: meilleur ? meilleur.nom : null, kills: meilleur ? meilleur.kills : 0, equipe: e,
+      gagnants: gagnants.map(j => j.id), scores: this.scores, nul: !e, equipes: true, mode: this.options.mode });
   }
 
   avancerDefi(id, cle) {

@@ -1,5 +1,16 @@
 // La liste des 100 nouveautés de la grosse mise à jour (affichée dans l'onglet 📰 Nouveautés).
 export const NOUVEAUTES = [
+  ['🚀 La grosse mise à jour', [
+    'Nouvel accueil : ton perso en grand dans un lobby, les places de tes potes autour, le gros bouton JOUER à droite',
+    'Deux nouveaux onglets, Passe et Tournois ; Nouveautés et Idées sont rangées dans « ⋯ Plus »',
+    'Gemmes 💎 : une nouvelle monnaie qui se gagne seulement en jouant (jamais avec de l\'argent)',
+    'Gemmes du jour : de 1 à 10 gemmes à prendre une fois par jour',
+    'Passe Royal de la saison 2 : 50 paliers à monter en jouant, une voie gratuite et une voie Premium (avec des gemmes)',
+    '14 cosmétiques exclusifs dans le passe, jamais en vente, dont la tenue Gardien du Grand Réveil au palier 50',
+    'Tournois automatiques : duels en Mêlée 1 contre 1, tableau, gemmes à gagner et palmarès',
+    'Les tenues en image s\'affichent dans le bon sens',
+    'De nouveaux modes et de nouvelles cartes sont en test avec l\'équipe du jeu',
+  ]],
   ['🎆 Nouvel An 2027', [
     'Du 30 décembre au 3 janvier : décor de fête sur l\'île (guirlandes, lanternes, panneaux 2027, confettis)',
     'À minuit pile : compte à rebours de 10 secondes et grand feu d\'artifice au-dessus de l\'île, pour tout le monde en même temps',

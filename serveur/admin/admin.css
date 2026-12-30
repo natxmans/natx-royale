@@ -247,3 +247,99 @@ body.visuels .vide.grand::before { content: ''; display: block; width: 160px; he
   .titre.illustree { padding-right: 16px; min-height: 0; }
   .titre.illustree .illus-page { opacity: .22; }
 }
+/* ===== Saison en cours et sa collab (couleurs : variables --collab-* posées par admin.js depuis js/saison.js du jeu) ===== */
+.bandeau-saison { --c-fond: var(--collab-fond, #120a2a); --c-bord: var(--collab-bord, #7c4dff); display: flex; flex-direction: column; gap: 4px; padding: 9px 11px; border-radius: 12px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c-bord) 26%, var(--c-fond)), var(--c-fond)); border: 1.5px solid color-mix(in srgb, var(--c-bord) 70%, transparent); font-size: 12px; line-height: 1.25; }
+.saison-ligne { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px; }
+.saison-num { font-family: 'Lilita One', system-ui; font-size: 13px; letter-spacing: .4px; color: #fff; background: var(--collab-bord, #7c4dff); border-radius: 7px; padding: 1px 7px; }
+.saison-titre { font-weight: 900; color: var(--texte); }
+.logo-collab { font-family: 'Lilita One', system-ui; letter-spacing: .6px; white-space: nowrap; color: #fff; }
+.logo-collab i { font-style: normal; color: var(--collab-croix, #5ef3ff); }
+.logo-collab em { font-style: normal; color: var(--collab-nom, #b79bff); text-shadow: 0 0 8px color-mix(in srgb, var(--collab-lueur, #5ef3ff) 55%, transparent); }
+.saison-panneau { border-color: color-mix(in srgb, var(--collab-bord, #7c4dff) 60%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--collab-bord, #7c4dff) 16%, transparent), transparent 55%), var(--carte); }
+.saison-tete { display: flex; gap: 16px; align-items: flex-start; }
+.saison-illus { width: 96px; height: auto; flex: none; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--collab-lueur, #5ef3ff) 35%, transparent)); }
+.saison-panneau .cartes-stats { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.saison-textes { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.saison-textes h2 { margin: 0; color: var(--texte); }
+.saison-textes > .logo-collab { font-size: 18px; }
+.saison-nouveautes { font-size: 13px; color: var(--doux); gap: 3px; }
+.saison-objets { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; font-weight: 700; }
+.saison-objets li { display: flex; align-items: center; gap: 6px; }
+.vig.mini { width: 28px; height: 28px; border-radius: 7px; }
+.badge.archive { background: rgba(255, 46, 136, .14); color: #ffb3d6; }
+.badge.collab-saison { background: color-mix(in srgb, var(--collab-bord, #7c4dff) 32%, transparent); color: #e3d8ff; }
+.alerte.collab-saison { border-color: var(--collab-bord, #7c4dff); background: color-mix(in srgb, var(--collab-bord, #7c4dff) 14%, transparent); }
+.objet.archive { border-style: dashed; }
+.objet.archive small { color: #ffb3d6; }
+@media (max-width: 760px) {
+  .saison-tete { flex-direction: column; }
+  .saison-illus { width: 72px; }
+}
+
+/* Annonce et bonus : plusieurs bonus en même temps (en cours + une carte par sorte) */
+.liste-bonus { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.bonus-actif { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 13px; background: rgba(255, 210, 63, .08); border: 1.5px solid rgba(255, 210, 63, .35); }
+.bonus-icone { font-size: 24px; line-height: 1; flex: none; }
+.bonus-infos { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.bonus-infos b { color: var(--jaune); word-break: break-word; }
+.bonus-infos small { color: var(--doux); font-weight: 700; font-size: 12px; }
+.grille-bonus { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.carte-bonus { background: rgba(255, 255, 255, .04); border: 1.5px solid var(--bord); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.carte-bonus.actif { border-color: rgba(91, 220, 122, .6); box-shadow: 0 0 0 1px rgba(91, 220, 122, .2) inset; }
+.carte-bonus header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.carte-bonus h3 { margin: 0; flex: 1; min-width: 0; }
+.carte-bonus .aide { font-size: 13px; }
+.form-bonus { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.rappel-promo a { color: var(--cyan); font-weight: 900; }
+@media (max-width: 520px) {
+  .bonus-actif { flex-wrap: wrap; }
+  .grille-bonus { grid-template-columns: 1fr; }
+}
+
+/* ===== Noël Givré (page « Noël Givré » + pastilles des cosmétiques de Noël) ===== */
+/* icône livrée dans son propre fichier (visuels/icones/noel.svg) : un masque, pour qu'elle prenne la couleur du texte comme les autres */
+.ic-fichier { background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+.ic-noel { -webkit-mask-image: url('visuels/icones/noel.svg'); mask-image: url('visuels/icones/noel.svg'); }
+.badge.noel { background: rgba(214, 40, 57, .22); color: #ffc2c8; box-shadow: inset 0 0 0 1px rgba(127, 214, 255, .25); }
+.alerte.noel { border-color: #d62839; background: linear-gradient(90deg, rgba(214, 40, 57, .16), rgba(127, 214, 255, .08)); }
+.interrupteur-noel { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1.5px solid var(--bord); align-self: flex-start; }
+.bouton.position-noel { background: transparent; }
+.bouton.position-noel.choisie { background: linear-gradient(#e2404f, #a81d2c); color: #fff; box-shadow: 0 3px 0 #6e0f19; }
+.bouton.position-noel.choisie:disabled { opacity: 1; }
+.objets-noel { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.objet-noel { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; min-width: 0; }
+.objet-noel .carte-cosm { width: 150px; height: 195px; margin-bottom: 4px; }
+.objet-noel .carte-cosm-image { left: 15px; top: 16px; width: 120px; height: 120px; }
+.objet-noel .carte-cosm-nom { top: 154px; height: 36px; font-size: 13px; }
+.carte-cosm.vide-noel { border-radius: 14px; border: 1.5px dashed rgba(214, 40, 57, .6); background: rgba(214, 40, 57, .08); }
+@media (max-width: 520px) {
+  .objets-noel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .objet-noel .carte-cosm { transform: scale(.85); transform-origin: top center; margin-bottom: -26px; }
+}
+/* Modes : page « Nouveaux modes » (un interrupteur « Staff seulement / Tout le monde » par mode ou carte réservé au staff) */
+.liste-modes { display: flex; flex-direction: column; gap: 10px; }
+.ligne-mode { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .04); border: 1.5px solid var(--bord); }
+.ligne-mode.ouvert { border-color: rgba(91, 220, 122, .5); background: rgba(91, 220, 122, .06); }
+.ligne-mode-texte { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.interrupteur-mode { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1.5px solid var(--bord); }
+.bouton.position-mode { background: transparent; }
+.bouton.position-mode.choisie.staff { background: linear-gradient(#ffd75a, #f39a12); color: #3b2300; box-shadow: 0 3px 0 #b86f00; }
+.bouton.position-mode.choisie.tous { background: linear-gradient(#6fe68c, #2f9e4c); color: #062b12; box-shadow: 0 3px 0 #1d6431; }
+.bouton.position-mode.choisie:disabled { opacity: 1; }
+@media (max-width: 520px) {
+  .interrupteur-mode { width: 100%; }
+  .bouton.position-mode { flex: 1 1 0; justify-content: center; }
+}
+
+/* Nouvel An 2027 */
+.badge.nouvel_an { background: rgba(255, 224, 102, .18); color: #ffe066; box-shadow: inset 0 0 0 1px rgba(155, 92, 255, .35); }
+.interrupteur-nouvel-an { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1.5px solid rgba(255, 255, 255, .12); align-self: flex-start; }
+.bouton.position-nouvel-an { background: transparent; }
+.bouton.position-nouvel-an.choisie { background: linear-gradient(#3b4fb8, #141c3f); color: #ffe066; box-shadow: 0 3px 0 #0b1024; }
+.bouton.position-nouvel-an.choisie:disabled { opacity: 1; }
+.objets-nouvel-an { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.objet-nouvel-an { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; min-width: 0; }
+.carte-nouvel-an { width: 100%; padding: 14px 8px; border-radius: 14px; background: linear-gradient(#141c3f, #3b1f7a); border: 1.5px solid #ffe066; }
+.carte-nouvel-an b { color: #ffe066; }

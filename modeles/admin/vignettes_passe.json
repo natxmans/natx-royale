@@ -1,0 +1,23 @@
+{
+ "_aide": "Vignettes 256 x 256 (WebP, fond transparent) des cosmétiques EXCLUSIFS du Passe Royal (saison 2 « Le Grand Réveil ») et des tournois, même format que vignettes.json (« par_cle »). Faites par sources/construire_passe_vignettes.py, plus les 2 emotes (construire_passe_emotes.py -- --vignettes) et la tenue finale (construire_tenue_gardien.py -- --vignette), ajoutées par sources/fusionner_passe_3d.py. Le vignettes.json d'origine n'est pas modifié : ce petit index est à fusionner (comme vignettes_linkcode.json).",
+ "par_cle": {
+  "chapeau:couronne_de_maree": "vignettes/chapeau/couronne_de_maree.webp",
+  "chapeau:bonnet_de_nuit_etoile": "vignettes/chapeau/bonnet_de_nuit_etoile.webp",
+  "chapeau:masque_esprit_ancien": "vignettes/chapeau/masque_esprit_ancien.webp",
+  "dos:bip_ensommeille": "vignettes/dos/bip_ensommeille.webp",
+  "dos:lanterne_a_esprit": "vignettes/dos/lanterne_a_esprit.webp",
+  "dos:coquille_eveillee": "vignettes/dos/coquille_eveillee.webp",
+  "pioche:trident_de_corail": "vignettes/pioche/trident_de_corail.webp",
+  "pioche:reveil_matin": "vignettes/pioche/reveil_matin.webp",
+  "deltaplane:raie_des_profondeurs": "vignettes/deltaplane/raie_des_profondeurs.webp",
+  "dos:etendard_des_vainqueurs": "vignettes/dos/etendard_des_vainqueurs.webp",
+  "pioche:sceptre_des_duels": "vignettes/pioche/sceptre_des_duels.webp",
+  "trainee:ecume_d_aurore": "vignettes/trainee/ecume_d_aurore.webp",
+  "trainee:bulles_de_lagon": "vignettes/trainee/bulles_de_lagon.webp",
+  "emote:grand_etirement": "vignettes/emote/grand_etirement.webp",
+  "emote:reveil_de_l_ile": "vignettes/emote/reveil_de_l_ile.webp",
+  "tenue:gardien_du_grand_reveil": "vignettes/tenue/gardien_du_grand_reveil.webp"
+ },
+ "nombre_par_cle": 16,
+ "poids_total_ko": 92
+}

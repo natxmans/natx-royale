@@ -15,6 +15,9 @@ export const RARETES_COSM = {
   linkcode:   { nom: 'Collab LinkCode', couleur: '#7c4dff', prix: 1200 },
   nouvel_an:  { nom: 'Nouvel An', couleur: '#ffe066', prix: 1000 }, // Nouvel An 2027 (prix de secours : chaque objet a le sien)
   staff:      { nom: 'Staff', couleur: '#14e0a2', prix: 0 }, // jamais en vente : seulement pour les comptes liés au staff
+  // Passe : sans « prix » (extraire_catalogue.py l'accepte) : ces objets ne se vendent jamais (RARETES_EXCLUSIVES plus bas)
+  passe:      { nom: 'Passe Royal', couleur: '#ff6f3c' }, // jamais en vente : seulement par le Passe Royal
+  tournoi:    { nom: 'Tournoi', couleur: '#ffcc00' },     // jamais en vente : seulement en gagnant des tournois
 };
 
 export const CATEGORIES = [
@@ -158,6 +161,25 @@ export const CATALOGUE = [
   L('bouquet_final', 'deltaplane', 'Bouquet Final', 'nouvel_an', 'Une voile couverte de feux d\'artifice, pour finir la chute en beauté.'),
   L('voile_de_minuit', 'deltaplane', 'Voile de Minuit', 'nouvel_an', 'Un grand cadran dans le ciel : il est toujours l\'heure de faire la fête.'),
   L('pluie_d_etincelles', 'trainee', 'Pluie d\'Étincelles', 'nouvel_an', 'Le cadeau de minuit : une pluie d\'étincelles dorées derrière toi.'),
+  // Passe : les 14 objets EXCLUSIFS du Passe Royal (saison 2 « Le Grand Réveil », docs/PLAN-PASSE-ROYAL.md § 2.3) : jamais en
+  // vente, jamais portés par les bots, jamais en cargaison ; donnés par le serveur (cadeau déjà ouvert) au bon palier
+  L('couronne_de_maree', 'chapeau', 'Couronne de Marée', 'passe', 'Des vagues figées et une perle d\'aurore. Passe Royal, palier 1.'),
+  L('bonnet_de_nuit_etoile', 'chapeau', 'Bonnet de Nuit Étoilé', 'passe', 'Encore cinq minutes… Passe Royal, palier 3.'),
+  L('bip_ensommeille', 'dos', 'Bip Ensommeillé', 'passe', 'Bip fait la sieste sur ton dos. Passe Royal, palier 8.'),
+  L('grand_etirement', 'emote', 'Grand Étirement', 'passe', 'Un bâillement, un étirement, et le soleil se lève. Passe Royal, palier 12.'),
+  L('trident_de_corail', 'pioche', 'Trident de Corail', 'passe', 'Trois branches de corail sur du bois flotté. Passe Royal, palier 15.'),
+  L('lanterne_a_esprit', 'dos', 'Lanterne à Esprit', 'passe', 'Un petit esprit se réveille dans la lanterne. Passe Royal, palier 22.'),
+  L('coquille_eveillee', 'dos', 'Coquille Éveillée', 'passe', 'Elle ouvre un œil… Passe Royal, palier 25.'),
+  L('ecume_d_aurore', 'trainee', 'Écume d\'Aurore', 'passe', 'Bulles et étoiles couleur lever de soleil. Passe Royal, palier 30.'),
+  L('reveil_matin', 'pioche', 'Réveil-Matin', 'passe', 'Il sonne à chaque coup. Passe Royal, palier 32.'),
+  L('masque_esprit_ancien', 'chapeau', 'Masque de l\'Esprit Ancien', 'passe', 'Des runes qui brillent dans la pierre. Passe Royal, palier 35.'),
+  L('raie_des_profondeurs', 'deltaplane', 'Raie des Profondeurs', 'passe', 'Une raie manta qui plane au-dessus de l\'île. Passe Royal, palier 40.'),
+  L('bulles_de_lagon', 'trainee', 'Bulles de Lagon', 'passe', 'Des bulles qui remontent vers le ciel. Passe Royal, palier 42.'),
+  L('reveil_de_l_ile', 'emote', 'Réveil de l\'Île', 'passe', 'Fais sortir une île de la mer. Passe Royal, palier 45.'),
+  L('gardien_du_grand_reveil', 'tenue', 'Gardien du Grand Réveil', 'passe', 'La tenue finale du Passe Royal (palier 50).'),
+  // Tournois : les 2 objets EXCLUSIFS des tournois automatiques (docs/PLAN-TOURNOIS.md § 3.4), mêmes règles
+  L('etendard_des_vainqueurs', 'dos', 'Étendard des Vainqueurs', 'tournoi', 'Pour ta première victoire en tournoi.'),
+  L('sceptre_des_duels', 'pioche', 'Sceptre des Duels', 'tournoi', 'Pour 3 tournois gagnés.'),
 ];
 // Nouvel An 2027 : prix de chaque objet, « offert » (cadeaux du serveur) et o.nouvelAn = true pour les 9 objets de l'event
 if (completerCatalogueNouvelAn(CATALOGUE) !== 9) console.warn('Nouvel An 2027 : les 9 objets ne sont pas tous dans le CATALOGUE');
@@ -211,6 +233,8 @@ for (const o of CATALOGUE) if (COLLAB_FINIE.has(o.cat + ':' + o.id)) o.archive =
 // les objets de la collab de la saison en cours (js/saison.js), montrés à part dans la boutique
 export const COLLAB = CATALOGUE.filter(o => o.rarete === COLLAB_ACTIVE.rarete && !o.archive);
 export const RARETES_COLLAB = new Set(['collab', COLLAB_ACTIVE.rarete, 'nouvel_an']); // Nouvel An 2027 : jamais dans la rotation du jour
+// Passe : raretés du Passe Royal et des tournois : jamais en vente, jamais en promotion, jamais portées par les bots
+export const RARETES_EXCLUSIVES = new Set(['passe', 'tournoi']);
 export const objet = (cat, id) => CATALOGUE.find(o => o.cat === cat && o.id === id);
 
 // ---------- Livraisons quotidiennes (js/livraisons_jour.js, une livraison de 10 objets par jour) ----------
@@ -274,7 +298,8 @@ export function appliquerConfigBoutique(e) {
     const base = ORIGINE.get(cle), r = CONFIG.cosmetiques[cle] || {};
     o.nom = r.nom || base.nom;
     o.desc = r.desc || base.desc;
-    o.rarete = r.rarete && RARETES_COSM[r.rarete] ? r.rarete : base.rarete;
+    // (Passe : un objet du Passe Royal ou des tournois garde sa rareté, et aucun autre ne la prend : le serveur le refuse aussi)
+    o.rarete = r.rarete && RARETES_COSM[r.rarete] && !RARETES_EXCLUSIVES.has(base.rarete) && !RARETES_EXCLUSIVES.has(r.rarete) ? r.rarete : base.rarete;
     o.serie = Number.isInteger(r.collection) ? r.collection : base.serie;
     o.horsVente = r.en_vente === 0;
     o.prixAdmin = Number.isInteger(r.prix) ? r.prix : null;
@@ -302,12 +327,12 @@ export function prixDe(o) {
   const p = prixNormal(o), r = promoDe(o);
   return r ? Math.max(0, Math.round(p * (100 - r.reduction) / 1000) * 10) : p;
 }
-// Nouvel An 2027 : un objet « offert » par un cadeau n'est jamais vendu ; les objets de l'event seulement pendant l'event
-export const enVente = o => !!o && !o.gratuit && !o.horsVente && !o.reserve && !o.archive && !o.offert && (!o.nouvelAn || nouvelAnActif());
+// Passe : jamais en vente ; Nouvel An 2027 : un objet « offert » par un cadeau n'est jamais vendu ; les objets de l'event seulement pendant l'event
+export const enVente = o => !!o && !o.gratuit && !o.horsVente && !o.reserve && !o.archive && !RARETES_EXCLUSIVES.has(o.rarete) && !o.offert && (!o.nouvelAn || nouvelAnActif());
 // cosmétiques ajoutés dans l'espace admin (leur modèle est un modèle livré, voir modeles.js enregistrerAjouts)
 export function ajouterCosmetiquesAdmin(liste) {
   for (const a of Array.isArray(liste) ? liste : []) {
-    if (!a || !CATEGORIES.some(c => c.id === a.cat) || !RARETES_COSM[a.rarete] || a.rarete === 'staff' || objet(a.cat, a.id)) continue;
+    if (!a || !CATEGORIES.some(c => c.id === a.cat) || !RARETES_COSM[a.rarete] || a.rarete === 'staff' || RARETES_EXCLUSIVES.has(a.rarete) || objet(a.cat, a.id)) continue; // (Passe)
     CATALOGUE.push({ id: a.id, cat: a.cat, nom: a.nom, desc: a.desc || '', rarete: a.rarete, ajout: true, prixAdmin: Number.isInteger(a.prix) ? a.prix : null });
   }
 }
@@ -329,7 +354,9 @@ export function nettoyerLook(l) {
 export function lookAuHasard(r = Math.random) {
   const l = {};
   for (const c of Object.keys(LOOK_DEFAUT)) {
-    const liste = CATALOGUE.filter(o => o.cat === c && !o.reserve && !o.archive && !o.offert && (!o.nouvelAn || nouvelAnActif())); // (Nouvel An 2027) les bots ne portent ni la Tenue Staff ni une collab terminée
+    // les bots ne portent ni la Tenue Staff, ni une collab terminée, ni un objet du Passe Royal ou des tournois (Passe)
+    // (Nouvel An 2027 : ni un objet offert par un cadeau, ni un objet de l'event hors de l'event)
+    const liste = CATALOGUE.filter(o => o.cat === c && !o.reserve && !o.archive && !RARETES_EXCLUSIVES.has(o.rarete) && !o.offert && (!o.nouvelAn || nouvelAnActif()));
     l[c] = liste[Math.floor(r() * liste.length)].id;
   }
   if (r() < 0.4) l.chapeau = 'aucun';
@@ -473,6 +500,22 @@ export function sauverProfil(p) {
   if (quandSauve) quandSauve(p);
 }
 export const possede = (p, o) => !!o && p.possedes.includes(cleObjet(o));
+// Accueil A (correctif du 29 déc. 2026) : objets EXCLUSIFS (Passe Royal, tournois) — le casier du navigateur ne suffit pas.
+// « cles » = les exclusifs dont le serveur a la liste ; « confirmes » = ceux que le SERVEUR a donnés à ce joueur (liste complète).
+// Un exclusif de « cles » absent de « confirmes » est retiré du casier, déséquipé (look et styles enregistrés) : rien d'autre.
+// Renvoie les objets retirés (le profil n'est pas sauvé ici).
+export function retirerExclusifsNonConfirmes(p, cles, confirmes) {
+  if (!p || !Array.isArray(p.possedes) || !Array.isArray(cles) || !Array.isArray(confirmes)) return [];
+  const ok = new Set(confirmes.filter(k => typeof k === 'string'));
+  const retires = p.possedes.filter(k => cles.includes(k) && !ok.has(k));
+  if (!retires.length) return [];
+  for (let i = p.possedes.length - 1; i >= 0; i--) if (retires.includes(p.possedes[i])) p.possedes.splice(i, 1);
+  if (Array.isArray(p.nouveautes)) for (let i = p.nouveautes.length - 1; i >= 0; i--) if (retires.includes(p.nouveautes[i])) p.nouveautes.splice(i, 1);
+  const enlever = l => { if (l && typeof l === 'object') for (const c of Object.keys(LOOK_DEFAUT)) if (retires.includes(c + ':' + l[c])) l[c] = LOOK_DEFAUT[c]; };
+  enlever(p.equipe);
+  if (Array.isArray(p.presets)) p.presets.forEach(enlever);
+  return retires;
+}
 export const estDeBase = o => !!o && LOOK_DEFAUT[o.cat] === o.id;
 export function desequiper(p, cat) {
   if (!(cat in LOOK_DEFAUT) || p.equipe[cat] === LOOK_DEFAUT[cat]) return false;

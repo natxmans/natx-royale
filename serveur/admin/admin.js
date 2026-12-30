@@ -3,6 +3,8 @@
 // anti-CSRF reçu à la connexion et un identifiant d'action (X-Action) contre les doubles clics.
 // Le menu ne montre que ce que le rôle permet, mais c'est le SERVEUR qui vérifie la permission à chaque requête.
 // Tout le texte venant du serveur passe par textContent (jamais innerHTML).
+// Passe : pages « 👑 Passe Royal et gemmes » et « ⚔️ Tournois » (fichier à part, docs/PLAN-PASSE-ROYAL.md § 8.9)
+import { installerVuesPasseTournois, vuePasse, vueTournois } from './vues_passe_tournois.js?v=1';
 const $ = s => document.querySelector(s);
 const VRAIE_ADRESSE = 'https://chrysalide.alwaysdata.net/natx/admin/';
 if (/github\.io$/i.test(location.hostname)) location.replace(VRAIE_ADRESSE);
@@ -30,16 +32,20 @@ const svg = (tag, attrs = {}) => { const e = document.createElementNS('http://ww
 // ---------- Visuels livrés par la session modélisation (dossier visuels/ = copie de modeles/admin/, faite par copier_visuels.py) ----------
 // Logo, icônes en trait, badges et cadres de rareté, illustrations des pages, vignettes des cosmétiques.
 // Si le dossier n'est pas là, le panel garde ses émojis (VISUELS.ok reste faux) et marche comme avant.
-const VISUELS = { ok: false, dossier: 'visuels/', vignettes: {}, raretes: new Set(['commun', 'rare', 'epique', 'legendaire', 'collab', 'staff']),
+// (Passe : badges et cadres « passe » et « tournoi » copiés de modeles/interface/ par copier_visuels.py)
+const VISUELS = { ok: false, dossier: 'visuels/', vignettes: {}, raretes: new Set(['commun', 'rare', 'epique', 'legendaire', 'collab', 'linkcode', 'staff', 'noel', 'passe', 'tournoi']),
   icones: new Set(['tableau', 'joueurs', 'signalements', 'sanctions', 'retours', 'cadeaux', 'cosmetiques', 'boutique', 'esprits', 'evenements', 'annonce', 'admins', 'journal', 'sauvegardes', 'serveur', 'compte', 'robot',
     'tenue', 'chapeau', 'dos', 'pioche', 'deltaplane', 'trainee', 'emote', 'rarete', 'cargaison', 'piece']),
-  // illustration de l'en-tête de chaque page
-  pages: { tableau: 'tableau', joueurs: 'joueurs', boutique: 'boutique', cadeaux: 'cadeaux', esprits: 'esprits_15', evenements: 'cargaisons', annonce: 'evenements', cosmetiques: 'raretes' } };
+  // icônes livrées dans leur propre fichier (pas dans icones.svg) : dessinées par admin.css (masque, couleur du texte)
+  iconesFichier: new Set(['noel', 'passe', 'tournois']), // (Passe / Tournois : .ic-passe et .ic-tournois dans passe_tournois.css)
+  // illustration de l'en-tête de chaque page (nom sans extension = la version « _petit.webp »)
+  pages: { tableau: 'tableau', joueurs: 'joueurs', boutique: 'boutique', cadeaux: 'cadeaux', esprits: 'esprits_15', evenements: 'cargaisons', annonce: 'evenements', cosmetiques: 'raretes', noel: 'event_noel.svg',
+    passe: 'passe_royal.svg', tournois: 'tournois.svg' } }; // Passe / Tournois
 let visuelsDemandes = null;
 function chargerVisuels() { // une seule fois (dès l'écran de connexion : ce ne sont que des images, sans donnée du jeu)
   return visuelsDemandes || (visuelsDemandes = (async () => {
     try {
-      const r = await fetch(VISUELS.dossier + 'vignettes.json?v=14');
+      const r = await fetch(VISUELS.dossier + 'vignettes.json?v=21');
       if (!r.ok) return;
       VISUELS.vignettes = (await r.json()).par_cle || {};
       VISUELS.ok = true;
@@ -50,6 +56,7 @@ function chargerVisuels() { // une seule fois (dès l'écran de connexion : ce n
 chargerVisuels();
 // icône en trait (elle prend la couleur du texte) ; null si l'icône n'existe pas
 function icone(id) {
+  if (VISUELS.ok && VISUELS.iconesFichier.has(id)) return el('span', { class: 'ic ic-fichier ic-' + id, 'aria-hidden': 'true' });
   if (!VISUELS.ok || !VISUELS.icones.has(id)) return null;
   const s = svg('svg', { class: 'ic', viewBox: '0 0 24 24', 'aria-hidden': 'true' });
   s.append(svg('use', { href: VISUELS.dossier + 'icones/icones.svg?v=14#i-' + id }));
@@ -76,7 +83,62 @@ function decorerPage(c, p) {
   const i = icone(p.id);
   if (i) h1.prepend(i, ' ');
   const illus = VISUELS.pages[p.id];
-  if (illus) { tete.classList.add('illustree'); tete.append(el('img', { class: 'illus-page', src: `${VISUELS.dossier}illustrations/${illus}_petit.webp?v=14`, alt: '', width: 320, height: 180 })); }
+  const fichier = illus && (illus.includes('.') ? `${illus}?v=21` : `${illus}_petit.webp?v=14`); // « event_noel.svg » : le dessin tel quel
+  if (illus) { tete.classList.add('illustree'); tete.append(el('img', { class: 'illus-page', src: `${VISUELS.dossier}illustrations/${fichier}`, alt: '', width: 320, height: 180 })); }
+}
+
+// ---------- Saison en cours (js/saison.js du jeu, lue par le serveur dans son catalogue) : bandeau du menu + carte du tableau de bord ----------
+// Ce qui change pour les joueurs cette saison (pour répondre à leurs questions) ; rien d'affiché pour une saison pas encore décrite ici.
+const NOUVEAUTES_SAISON = {
+  2: ['Île 2 fois plus grande : 17 lieux, dont le Labo de Bip (il remplace l\'arène)', 'Battle Royale : 49 bots · Éclair : parties de 4 minutes',
+    'Cinématique de l\'histoire : une seule fois par saison (on peut la passer)', 'Antenne de Bip offerte à tout le monde · 4 objets LinkCode en boutique',
+    'Collab de la saison 1 terminée : plus en vente, ceux qui ont ses objets les gardent'],
+};
+const ILLUS_COLLAB = { linkcode: 'collab_linkcode_bip.svg' }; // dessin de la collab (visuels/illustrations/)
+let SAISON = null;
+const couleurSure = c => (typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c) ? c : null);
+const estCollabSaison = o => !!SAISON?.collab?.rarete && o.rarete === SAISON.collab.rarete && !o.archive;
+// « NATX × LINKCODE » (le logo de la collab, en texte)
+function logoCollab(s) {
+  const l = s?.collab?.logo || [];
+  if (l.length === 3) return el('span', { class: 'logo-collab' }, el('b', {}, l[0]), el('i', {}, ` ${l[1]} `), el('em', {}, l[2]));
+  return s?.collab?.nom ? el('span', { class: 'logo-collab' }, 'Collab ' + s.collab.nom) : null;
+}
+function dessinerSaison(s) {
+  SAISON = s || null;
+  const b = $('#bandeauSaison'), racine = document.documentElement;
+  // couleurs de la collab en variables CSS (posées par le CSSOM, permis par la CSP) : bandeau, carte, pastilles, objets
+  const c = s?.collab?.couleurs || {};
+  for (const k of ['fond', 'bord', 'croix', 'nom', 'lueur']) { const v = couleurSure(c[k]); if (v) racine.style.setProperty('--collab-' + k, v); else racine.style.removeProperty('--collab-' + k); }
+  if (!b) return;
+  b.classList.toggle('cache', !s);
+  if (!s) { b.replaceChildren(); return; }
+  b.title = [s.nom, s.titre, s.collab ? 'Collab NATX × ' + s.collab.nom : ''].filter(Boolean).join(' · ');
+  b.replaceChildren(el('span', { class: 'saison-ligne' }, el('span', { class: 'saison-num' }, s.nom), el('span', { class: 'saison-titre' }, s.titre)), logoCollab(s));
+}
+// carte « Saison » du tableau de bord : qui est passé à la saison, collab en cours, collabs terminées (profils envoyés par le jeu)
+function panneauSaison(s) {
+  if (!s) return null;
+  const st = s.stats || {}, rar = s.collab?.rarete;
+  const illus = VISUELS.ok && rar && ILLUS_COLLAB[rar] ? el('img', { class: 'saison-illus', src: `${VISUELS.dossier}illustrations/${ILLUS_COLLAB[rar]}?v=20`, alt: '', width: 120, height: 130 }) : null;
+  const pc = (n, total) => (total ? `${Math.round(100 * n / total)} % des profils · ` : '');
+  const cartes = [];
+  if (st.passes !== null && st.passes !== undefined) {
+    cartes.push(carteStat(`Passés à la ${s.nom.toLowerCase()}`, `${nombre(st.passes)} / ${nombre(st.profils)}`, 'violet',
+      `${pc(st.passes, st.profils)}leur jeu a ${st.objet_offert || 'l\'objet offert'}, offert à tous par le jeu de la saison`));
+  }
+  if (s.collab) cartes.push(carteStat(`Collab ${s.collab.nom}`, nombre(st.collab_possesseurs), 'cyan', 'joueurs avec au moins un objet acheté ou offert (sans compter le cadeau pour tous)'));
+  for (const f of st.collabs_finies || []) cartes.push(carteStat(`${f.nom} (terminée)`, nombre(f.possesseurs), '', `joueurs qui gardent au moins un de ses ${f.objets} objets · plus en vente`));
+  const objets = (st.collab_objets || []).map(o => el('li', {}, vignette(o.cle, 'vig mini') || null, el('b', {}, o.nom), ` : ${nombre(o.joueurs)}`, o.gratuit ? el('span', { class: 'petit' }, ' (offert à tous)') : null));
+  const nouveautes = NOUVEAUTES_SAISON[s.numero];
+  return el('section', { class: 'panneau saison-panneau' },
+    el('div', { class: 'saison-tete' }, illus,
+      el('div', { class: 'saison-textes' }, el('h2', {}, `${s.nom} · ${s.titre}`), logoCollab(s),
+        s.collab?.lieu ? el('p', { class: 'aide' }, `Lieu de la collab sur l'île : ${s.collab.lieu}.`) : null,
+        nouveautes ? el('ul', { class: 'liste-simple saison-nouveautes' }, nouveautes.map(t => el('li', {}, t))) : null)),
+    cartes.length ? el('div', { class: 'cartes-stats' }, cartes) : null,
+    objets.length ? el('div', {}, el('h3', {}, `Objets de la collab ${s.collab?.nom || ''} (joueurs qui les ont)`), el('ul', { class: 'saison-objets' }, objets)) : null,
+    el('p', { class: 'aide' }, 'Compté sur les profils que le jeu envoie (au plus toutes les 10 minutes) : indicatif, comme la page Joueurs. Un joueur qui n\'a pas rouvert le jeu depuis la nouvelle saison compte comme « pas encore passé ».'));
 }
 const date = s => s ? new Date(s * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 const jour = s => s ? new Date(s * 1000).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
@@ -214,6 +276,9 @@ $('#formConnexion').addEventListener('submit', async e => {
 $('#btnDeconnexion').addEventListener('click', async () => { try { await api('POST', '/deconnexion'); } catch (e) { /* rien */ } montrerConnexion('Tu es déconnecté.'); });
 
 // ================================================================ navigation (menu selon le rôle)
+// « c fini noël » (26/12/2026) : la page « Noël Givré » est cachée (ses routes n'existent plus sur le serveur tant que
+// NOEL_BRANCHE vaut False dans gestion.py). Le code de la page reste là pour l'an prochain : true ici ET dans gestion.py.
+const NOEL_BRANCHE = false;
 const PAGES = [
   { id: 'tableau', titre: '📊 Tableau de bord', perm: 'tableau', f: vueTableau },
   { groupe: 'Joueurs' },
@@ -228,6 +293,11 @@ const PAGES = [
   { id: 'boutique', titre: '🛒 Boutique et promos', perm: 'cosmetiques.voir', f: vueBoutique },
   { id: 'esprits', titre: '✨ Esprits', perm: 'esprits.voir', f: vueEsprits },
   { id: 'evenements', titre: '📦 Cargaisons et événements', perm: 'evenements.voir', f: vueEvenements },
+  { id: 'noel', titre: '🎄 Noël Givré', perm: 'evenements.voir', f: vueNoel },
+  { id: 'nouvel_an', titre: '🎆 Nouvel An 2027', perm: 'evenements.voir', f: vueNouvelAn }, // Nouvel An 2027
+  { id: 'passe', titre: '👑 Passe Royal et gemmes', perm: 'passe.voir', f: vuePasse }, // Passe
+  { id: 'tournois', titre: '⚔️ Tournois', perm: 'tournois.voir', f: vueTournois }, // Tournois
+  { id: 'modes', titre: '🆚 Nouveaux modes', perm: 'modes.voir', f: vueModes }, // Modes
   { id: 'annonce', titre: '📢 Annonce et bonus', perm: 'annonce', f: vueAnnonce },
   { groupe: 'Sécurité' },
   { id: 'admins', titre: '🛡️ Administrateurs', perm: 'admins.voir', f: vueAdmins },
@@ -235,7 +305,7 @@ const PAGES = [
   { id: 'sauvegardes', titre: '💾 Sauvegardes', perm: 'sauvegardes.voir', f: vueSauvegardes },
   { id: 'serveur', titre: '🖥️ État du serveur', perm: 'serveur', f: vueServeur },
   { id: 'compte', titre: '👤 Mon compte', perm: null, f: vueCompte },
-];
+].filter(p => NOEL_BRANCHE || p.id !== 'noel'); // Noël débranché : pas de page « Noël Givré » dans le menu
 
 function dessinerMenu() {
   const nav = $('#navigation');
@@ -285,6 +355,8 @@ async function router() {
 }
 window.addEventListener('hashchange', router);
 const recharger = () => router();
+// Passe / Tournois : les deux pages reçoivent les outils du panel (juste APRÈS « recharger », qui n'existe pas avant)
+installerVuesPasseTournois({ el, api, action, demander, pastille, carteStat, nombre, date, duree, recharger, PERM, personneOuTexte, icone, vignette, toast });
 
 function ouvrirTiroir(titre, ...contenu) {
   $('#tiroirTitre').textContent = titre;
@@ -299,6 +371,7 @@ async function demarrer() {
   await chargerVisuels();
   $('#nomAdmin').replaceChildren(icone('compte') || '👤', ' ' + MOI.identifiant);
   $('#roleAdmin').textContent = MOI.role_nom;
+  dessinerSaison(MOI.saison);
   dessinerMenu();
   $('#ecranConnexion').classList.add('cache');
   $('#ecranAdmin').classList.remove('cache');
@@ -332,6 +405,7 @@ async function vueTableau() {
   return [
     el('header', { class: 'titre' }, el('h1', {}, 'Tableau de bord'), el('button', { class: 'bouton discret', onclick: recharger }, '↻ Actualiser')),
     el('div', { class: 'cartes-stats' }, cartes),
+    panneauSaison(d.saison),
     el('div', { class: 'grille-2' },
       panneau('Les 14 derniers jours', barres([
         { nom: 'Joueurs actifs', valeurs: serie.map(x => ({ x: x.jour, y: x.actifs })) },
@@ -421,7 +495,7 @@ async function vueFicheJoueur(code) {
       el('td', {}, new Date(x.derniere * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })), el('td', {}, x.nb))), 'Aucune connexion notée.'))));
   blocs.push(el('div', { class: 'grille-2' },
     panneau('🚩 Signalements reçus', tableau(['Date', 'Motif', 'Texte', 'Statut'], d.signalements_recus.map(x => el('tr', {}, el('td', {}, date(x.cree_le)), el('td', {}, x.motif), el('td', {}, x.texte || '—'), el('td', {}, x.statut))), 'Aucun.')),
-    panneau('🎮 Dernières parties', tableau(['Date', 'Mode', 'Joueurs', 'Place', 'Élim.'], d.parties.map(x => el('tr', {}, el('td', {}, date(x.cree_le)), el('td', {}, x.mode), el('td', {}, x.nb_joueurs), el('td', {}, x.place || '—'), el('td', {}, x.kills))), 'Aucune partie envoyée.'))));
+    panneau('🎮 Dernières parties', tableau(['Date', 'Mode', 'Joueurs', 'Place', 'Élim.'], d.parties.map(x => el('tr', {}, el('td', {}, date(x.cree_le)), el('td', {}, x.mode_nom || x.mode /* Modes : nom du mode (+ carte) */), el('td', {}, x.nb_joueurs), el('td', {}, x.place || '—'), el('td', {}, x.kills))), 'Aucune partie envoyée.'))));
   blocs.push(panneau('⛔ Sanctions (historique complet)', tableau(['Type', 'Motif', 'Début', 'Fin', 'Par', 'État', ''], d.sanctions.map(s => el('tr', {},
     el('td', {}, NOMS_SANCTIONS[s.type] || s.type), el('td', {}, s.motif), el('td', {}, date(s.debut)), el('td', {}, s.fin ? date(s.fin) : 'sans limite'), el('td', {}, s.par || '—'),
     el('td', {}, s.active ? pastille('en cours', 'rouge') : s.leve_le ? pastille('levée le ' + jour(s.leve_le) + (s.leve_par_nom ? ' par ' + s.leve_par_nom : ''), 'gris') : pastille('terminée', 'gris')),
@@ -652,7 +726,7 @@ async function vueCadeaux() {
   if (PERM('cadeaux.creer')) blocs.push(formCadeau(cat, d.expediteur_defaut));
   const recherche = el('input', { type: 'search', placeholder: 'Titre, expéditeur, code cadeau, code joueur ou pseudo…', value: etatCadeaux.q, maxlength: 40 });
   let t; recherche.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { etatCadeaux.q = recherche.value; etatCadeaux.page = 0; recharger(); }, 400); });
-  const origine = choix({ '': 'Toutes les origines', admin: 'Envoyés par l\'équipe', cargaison: 'Gagnés dans une cargaison', export: 'Esprits exportés sur un autel', robot: 'Récompenses du robot' }, etatCadeaux.origine,
+  const origine = choix({ '': 'Toutes les origines', admin: 'Envoyés par l\'équipe', cargaison: 'Gagnés dans une cargaison', export: 'Esprits exportés sur un autel', robot: 'Récompenses du robot', noel: 'Calendrier de Noël', nouvel_an: 'Nouvel An 2027' }, etatCadeaux.origine,
     { onchange: e => { etatCadeaux.origine = e.target.value; recharger(); } });
   // un cadeau que tous ses destinataires ont ouvert sort tout seul de la liste ; on peut quand même les revoir
   const etat = choix({ '': 'Cadeaux en cours', ouverts: `Cadeaux ouverts, retirés tout seuls (${d.ouverts_retires || 0})`, tous: 'Tous les cadeaux' }, etatCadeaux.etat,
@@ -704,7 +778,10 @@ function formCadeau(cat, expediteurDefaut) {
     const q = rech.value.toLowerCase();
     affiches = offrables.filter(o => (!filtreCat.value || o.cat === filtreCat.value) && (!filtreRar.value || o.rarete === filtreRar.value) && (!q || o.nom.toLowerCase().includes(q)));
     grille.replaceChildren(...affiches.slice(0, 400).map(o => {
-      const c = el('button', { class: 'objet' + (b.objets.has(o.cle) ? ' choisi' : ''), type: 'button', title: o.cle }, el('b', {}, o.nom), el('small', {}, `${o.cat} · ${cat.raretes[o.rarete]?.nom || o.rarete}${o.nouveau250 ? ' · nouveau' : ''}`));
+      // collab terminée (saison passée) : plus en vente, mais on peut encore l'offrir ; collab de la saison : marquée aussi
+      const etiquette = o.archive ? ' · collab terminée' : estCollabSaison(o) ? ' · collab de la saison' : '';
+      const c = el('button', { class: 'objet' + (b.objets.has(o.cle) ? ' choisi' : '') + (o.archive ? ' archive' : ''), type: 'button', title: o.cle },
+        el('b', {}, o.nom), el('small', {}, `${o.cat} · ${cat.raretes[o.rarete]?.nom || o.rarete}${o.nouveau250 ? ' · nouveau' : ''}${etiquette}`));
       c.style.setProperty('--rarete', cat.raretes[o.rarete]?.couleur || '#888');
       c.onclick = () => { b.objets.has(o.cle) ? b.objets.delete(o.cle) : b.objets.add(o.cle); dessiner(); };
       return c;
@@ -727,7 +804,9 @@ function formCadeau(cat, expediteurDefaut) {
   };
   return panneau('🎁 Nouveau cadeau',
     el('p', { class: 'aide' }, 'Pièces, cosmétiques : pour tout le monde, un seul joueur (son code joueur est dans la Boutique du jeu) ou ceux qui tapent un code. ',
-      'Le serveur le livre une seule fois par joueur ; le joueur le voit dans sa boîte de réception avec le nom de l\'expéditeur.'),
+      'Le serveur le livre une seule fois par joueur ; le joueur le voit dans sa boîte de réception avec le nom de l\'expéditeur. ',
+      'Les objets d\'une collab terminée ne sont plus en vente, mais on peut encore les offrir. ',
+      'Les objets du Passe Royal et des tournois : seulement pour un seul joueur, et seulement par un administrateur.'),
     el('div', { class: 'form-grille' }, champ('Nom du cadeau', titre), champ('Message (facultatif)', message), champ('Expéditeur affiché', expediteur),
       champ('Pour qui ?', cible), blocJoueur, blocCode, blocMax, champ('Pièces offertes', pieces), champ('Valable', dureeC)),
     el('div', { class: 'titre-objets' }, el('h3', {}, 'Objets à offrir'), compte),
@@ -785,7 +864,8 @@ async function vueCosmetiques() {
   const filtresB = el('div', { class: 'filtres' }, recherche,
     choix({ '': 'Toutes catégories', ...cats }, etatCosm.cat, { onchange: e => maj('cat', e.target.value) }),
     choix({ '': 'Toutes raretés', ...Object.fromEntries(Object.entries(d.raretes).map(([k, v]) => [k, v.nom])) }, etatCosm.rarete, { onchange: e => maj('rarete', e.target.value) }),
-    choix({ '': 'Tous', nouveaux: 'Les 250 nouveaux', anciens: 'Les anciens', livres: 'Avec ressource', manquants: '⚠️ Ressource manquante', hors_vente: 'Hors vente', modifies: 'Modifiés par l\'admin', ajouts: 'Ajoutés par l\'admin' }, etatCosm.statut, { onchange: e => maj('statut', e.target.value) }),
+    choix({ '': 'Tous', nouveaux: 'Les 250 nouveaux', anciens: 'Les anciens', livres: 'Avec ressource', manquants: '⚠️ Ressource manquante', hors_vente: 'Hors vente', modifies: 'Modifiés par l\'admin', ajouts: 'Ajoutés par l\'admin',
+      ...(d.saison?.collab ? { collab_saison: `🤖 Collab de la saison (${d.saison.collab.nom})` } : {}), collab_finie: '📦 Collabs terminées' }, etatCosm.statut, { onchange: e => maj('statut', e.target.value) }),
     choix({ '': 'Toutes collections', ...Object.fromEntries(d.collections.map(c => [c.n, `${c.n}. ${c.nom}`])) }, etatCosm.collection, { onchange: e => maj('collection', e.target.value) }));
   const lignes = d.cosmetiques.map(o => {
     const r = d.raretes[o.rarete] || {};
@@ -794,9 +874,13 @@ async function vueCosmetiques() {
     return el('tr', { class: 'cliquable', onclick: () => ficheCosmetique(o, d) },
       el('td', {}, el('div', { class: 'avec-vignette' }, vignette(o.cle), el('div', {}, el('b', {}, o.nom), el('div', { class: 'petit' }, o.cle)))),
       el('td', {}, iCat ? [iCat, ' ' + nomCat] : (cats[o.cat] || o.cat)), el('td', {}, nomRar),
-      el('td', {}, o.prix != null ? [icone('piece') || '🪙', ' ' + o.prix] : '—'), el('td', {}, o.collection ? (d.collections.find(c => c.n === o.collection)?.nom || o.collection) : '—'),
+      el('td', {}, EXCLUSIFS_JEU[o.exclusif] ? EXCLUSIFS_JEU[o.exclusif].prix : o.prix != null ? [icone('piece') || '🪙', ' ' + o.prix] : '—'), el('td', {}, o.collection ? (d.collections.find(c => c.n === o.collection)?.nom || o.collection) : '—'),
       el('td', {}, o.livre ? pastille('✔ ' + (o.nouveau250 ? 'livré' : 'intégré'), 'vert') : pastille('modèle manquant', 'rouge')),
-      el('td', {}, o.en_vente ? pastille('en vente', 'cyan') : pastille('hors vente', 'gris'), o.modifie ? pastille('modifié', 'jaune') : null, o.nouveau250 ? pastille('nouveau', 'violet') : null));
+      el('td', {}, o.archive ? pastille('collab terminée', 'archive') : o.en_vente ? pastille('en vente', 'cyan') : o.gratuit ? pastille('offert à tous', 'vert') : pastille('hors vente', 'gris'),
+        estCollabSaison(o) ? pastille('collab de la saison', 'collab-saison') : null,
+        EXCLUSIFS_JEU[o.exclusif] ? pastille(EXCLUSIFS_JEU[o.exclusif].nom, 'jaune') : o.exclusif ? pastille('exclusif du calendrier', 'noel') : o.noel ? pastille('Noël Givré', 'noel') : null, // (Passe)
+        o.nouvel_an ? pastille('Nouvel An 2027', 'nouvel_an') : null, // Nouvel An 2027
+        o.modifie ? pastille('modifié', 'jaune') : null, o.nouveau250 ? pastille('nouveau', 'violet') : null));
   });
   const c = d.controle;
   const controle = panneau('🔎 Contrôle des identifiants et des ressources',
@@ -814,18 +898,25 @@ async function vueCosmetiques() {
   return blocs;
 }
 
+// Passe / Tournois : objets EXCLUSIFS du Passe Royal et des tournois (o.exclusif = leur rareté, donné par le serveur) :
+// jamais en vente, ni en cargaison, ni en promotion, ni portés par les bots ; le serveur refuse de les mettre en vente
+const EXCLUSIFS_JEU = {
+  passe: { nom: 'exclusif du Passe Royal', prix: '👑 Passe Royal', texte: '👑 Exclusif du Passe Royal : jamais vendu, ni en cargaison, ni en promotion, ni porté par les bots (le serveur refuse de le mettre en vente). Il se gagne seulement dans le passe.' },
+  tournoi: { nom: 'exclusif des tournois', prix: '⚔️ Tournois', texte: '⚔️ Exclusif des tournois : jamais vendu, ni en cargaison, ni en promotion, ni porté par les bots (le serveur refuse de le mettre en vente). Il se gagne seulement en gagnant des tournois.' },
+};
 function ficheCosmetique(o, d) {
   const modif = PERM('cosmetiques.modifier');
   const nom = el('input', { maxlength: 40, value: o.nom, disabled: !modif });
   const desc = el('textarea', { rows: 3, maxlength: 200, value: o.desc || '', disabled: !modif });
-  const rarete = choix(Object.fromEntries(Object.entries(d.raretes).map(([k, v]) => [k, v.nom])), o.rarete, { disabled: !modif });
+  // (Passe : un objet exclusif garde sa rareté ; les autres ne peuvent pas prendre « Passe Royal » ni « Tournoi » : le serveur refuse)
+  const rarete = choix(Object.fromEntries(Object.entries(d.raretes).filter(([k]) => k === o.rarete || !EXCLUSIFS_JEU[k]).map(([k, v]) => [k, v.nom])), o.rarete, { disabled: !modif || !!EXCLUSIFS_JEU[o.exclusif] });
   const prix = el('input', { type: 'number', min: 0, max: 100000, step: 50, value: o.prix ?? '', placeholder: 'prix de la rareté', disabled: !modif });
-  const vente = el('input', { type: 'checkbox', checked: o.en_vente, disabled: !modif || !o.livre });
+  const vente = el('input', { type: 'checkbox', checked: o.en_vente, disabled: !modif || !o.livre || o.archive || !!o.exclusif });
   const coll = choix({ '': 'Aucune', ...Object.fromEntries(d.collections.map(c => [c.n, `${c.n}. ${c.nom}`])) }, o.collection ?? '', { disabled: !modif });
   const b = el('button', { class: 'bouton principal' }, 'Enregistrer');
   b.onclick = async () => {
     const corps = { cle: o.cle, nom: nom.value, description: desc.value, rarete: rarete.value, prix: prix.value === '' || +prix.value === o.prix_base ? null : +prix.value,
-      en_vente: vente.checked, collection: coll.value === '' ? null : +coll.value };
+      en_vente: o.archive || o.exclusif ? null : vente.checked, collection: coll.value === '' ? null : +coll.value }; // collab terminée, exclusif de Noël : le jeu décide (jamais en vente)
     if (await action(b, () => api('POST', '/cosmetiques', corps), 'Cosmétique modifié (le jeu le voit à sa prochaine mise à jour, ≤ 3 min).')) { fermerTiroir(); recharger(); }
   };
   const reinit = el('button', { class: 'bouton discret' }, 'Revenir aux valeurs d\'origine');
@@ -834,10 +925,15 @@ function ficheCosmetique(o, d) {
   };
   ouvrirTiroir(o.nom, carteCosmetique(o, o.rarete),
     el('div', { class: 'meta' }, `${o.cle}${o.ref ? ' · CSV : ' + o.ref : ''}`),
+    o.archive ? el('p', { class: 'alerte' }, '📦 Collab terminée : plus en vente dans le jeu (ni boutique, ni bots). Ceux qui l\'ont la gardent, et on peut encore l\'offrir en cadeau.') : null,
+    estCollabSaison(o) ? el('p', { class: 'alerte collab-saison' }, `🤖 Collab de la saison : ${SAISON.collab.nom} (${SAISON.nom} · ${SAISON.titre}).`) : null,
+    EXCLUSIFS_JEU[o.exclusif] ? el('p', { class: 'alerte' }, EXCLUSIFS_JEU[o.exclusif].texte) // (Passe)
+      : o.exclusif ? el('p', { class: 'alerte noel' }, '🎄 Exclusif du calendrier de Noël : jamais vendu (le serveur refuse de le mettre en vente). On peut encore l\'offrir en cadeau.')
+      : o.noel ? el('p', { class: 'alerte noel' }, '🎄 Boutique de Noël Givré : en vente pendant l\'event (20 décembre → 3 janvier).') : null,
     el('p', {}, 'Ressource : ', o.livre ? pastille(o.ressource, 'vert') : pastille(o.ressource, 'rouge'), o.triangles ? ` · ${o.triangles} triangles` : ''),
     o.livre ? el('p', {}, el('a', { class: 'bouton', href: JEU + '?essayer=' + encodeURIComponent(o.cle), target: '_blank', rel: 'noopener' }, '👁️ Prévisualiser dans le jeu')) : null,
     el('div', { class: 'bloc' }, champ('Nom', nom), champ('Description', desc), champ('Rareté', rarete), champ(`Prix (vide = ${o.prix_base ?? '?'} 🪙, prix de la rareté)`, prix),
-      el('label', { class: 'ligne' }, vente, o.livre ? 'En vente dans la boutique' : 'En vente (impossible : ressource manquante)'), champ('Collection', coll),
+      el('label', { class: 'ligne' }, vente, o.archive ? 'En vente (impossible : collab terminée)' : EXCLUSIFS_JEU[o.exclusif] ? `En vente (impossible : ${EXCLUSIFS_JEU[o.exclusif].nom})` : o.exclusif ? 'En vente (impossible : exclusif du calendrier de Noël)' : o.livre ? 'En vente dans la boutique' : 'En vente (impossible : ressource manquante)'), champ('Collection', coll),
       modif ? el('div', { class: 'actions' }, b, o.modifie ? reinit : null) : el('p', { class: 'aide' }, 'Ton rôle permet seulement de consulter.')));
 }
 
@@ -859,7 +955,7 @@ function panneauAjout(d) {
     'Il n\'y en a aucun pour l\'instant : chaque modèle livré a déjà son cosmétique. On ne met jamais en vente un objet sans ressource.'));
   const modele = choix(Object.fromEntries(libres.map(r => [r.fichier + '|' + r.objet, `${r.categorie} — ${r.objet} (${r.fichier})`])), '');
   const nom = el('input', { maxlength: 40 }), desc = el('input', { maxlength: 200 });
-  const rarete = choix(Object.fromEntries(Object.entries(d.raretes).map(([k, v]) => [k, v.nom])), 'rare');
+  const rarete = choix(Object.fromEntries(Object.entries(d.raretes).filter(([k]) => !EXCLUSIFS_JEU[k]).map(([k, v]) => [k, v.nom])), 'rare'); // (Passe : raretés réservées exclues)
   const prix = el('input', { type: 'number', min: 0, max: 100000, step: 50, placeholder: 'prix de la rareté' });
   const b = el('button', { class: 'bouton principal' }, 'Ajouter');
   b.onclick = async () => {
@@ -883,7 +979,7 @@ async function vueBoutique() {
   const listeObj = (ensemble, nom) => {
     const zone = el('div', { class: 'puces' });
     const dessiner = () => zone.replaceChildren(...[...ensemble].map(c => el('span', { class: 'puce' }, nomDe(c), modif ? el('button', { type: 'button', onclick: () => { ensemble.delete(c); dessiner(); } }, '✕') : null)),
-      modif ? ajouterObjet(cat, c => { ensemble.add(c); dessiner(); }) : null);
+      modif ? ajouterObjet(cat, c => { ensemble.add(c); dessiner(); }, vendable) : null);
     dessiner();
     return champ(nom, zone);
   };
@@ -900,12 +996,15 @@ async function vueBoutique() {
   blocs.push(panneau('📜 Historique des modifications (boutique et cosmétiques)', d.historique.length ? el('ul', { class: 'journal' }, d.historique.map(h => el('li', {}, el('time', {}, date(h.cree_le)), ' ', el('b', {}, h.par || '?'), ' : ', h.action))) : el('p', { class: 'vide' }, 'Rien pour l\'instant.')));
   return blocs;
 }
-function ajouterObjet(cat, ajouter) {
-  const liste = el('datalist', { id: 'objets-' + Math.random().toString(36).slice(2) }, cat.objets.filter(o => !o.gratuit).map(o => el('option', { value: o.cle }, o.nom)));
+// garder : quels objets proposer (la boutique et les promos ne proposent pas les collabs terminées, jamais en vente dans le jeu)
+const vendable = o => !o.archive;
+function ajouterObjet(cat, ajouter, garder = () => true) {
+  const proposes = cat.objets.filter(o => !o.gratuit && garder(o));
+  const liste = el('datalist', { id: 'objets-' + Math.random().toString(36).slice(2) }, proposes.map(o => el('option', { value: o.cle }, o.nom)));
   const input = el('input', { list: liste.id, placeholder: '+ objet (tape son nom)…', class: 'petit-input' });
   input.addEventListener('change', () => {
     const v = input.value.trim();
-    const o = cat.objets.find(x => x.cle === v || x.nom.toLowerCase() === v.toLowerCase());
+    const o = cat.objets.find(x => garder(x) && (x.cle === v || x.nom.toLowerCase() === v.toLowerCase()));
     if (o) { ajouter(o.cle); input.value = ''; } else toast('Objet inconnu.', true);
   });
   return el('span', {}, input, liste);
@@ -930,7 +1029,7 @@ function panneauPromos(d, cat, modif) {
       const opts = cible.value === 'categorie' ? Object.fromEntries(cat.categories.map(c => [c.id, c.nom])) : cible.value === 'rarete' ? Object.fromEntries(Object.entries(cat.raretes).map(([k, v]) => [k, v.nom]))
         : cible.value === 'collection' ? Object.fromEntries((cat.collections || []).map(c => [c.n, `${c.n}. ${c.nom}`])) : null;
       if (opts) valeurs.replaceChildren(...Object.entries(opts).map(([k, v]) => el('label', { class: 'ligne' }, el('input', { type: 'checkbox', onchange: e => (e.target.checked ? choisis.add(k) : choisis.delete(k)) }), v)));
-      else { const zone = el('div', { class: 'puces' }); const dess = () => zone.replaceChildren(...[...choisis].map(c => el('span', { class: 'puce' }, cat.objets.find(o => o.cle === c)?.nom || c)), ajouterObjet(cat, c => { choisis.add(c); dess(); })); dess(); valeurs.replaceChildren(zone); }
+      else { const zone = el('div', { class: 'puces' }); const dess = () => zone.replaceChildren(...[...choisis].map(c => el('span', { class: 'puce' }, cat.objets.find(o => o.cle === c)?.nom || c)), ajouterObjet(cat, c => { choisis.add(c); dess(); }, vendable)); dess(); valeurs.replaceChildren(zone); }
     };
     cible.onchange = majValeurs;
     const maintenant = Math.floor(Date.now() / 1000);
@@ -1075,6 +1174,166 @@ function formEvenement(d, cat, e) {
     el('div', { class: 'actions' }, b)));
 }
 
+// ================================================================ Noël Givré (event du 20 décembre au 3 janvier)
+// Le SERVEUR (gestion.py) garde l'heure, les cases du calendrier, les récompenses (tirées par lui) et l'interrupteur.
+// Ici on regarde, et on choisit la position de l'interrupteur : permission « evenements.modifier » vérifiée par le serveur,
+// mot CONFIRMER demandé, changement noté au journal d'audit.
+const AIDE_MODES_NOEL = {
+  auto: 'Allumé tout seul du 20 décembre 00:00 au 3 janvier 23:59 (heure de Paris), éteint le reste de l\'année.',
+  on: 'Allumé tout de suite, même hors des dates (pour essayer le décor et la boutique de Noël). Le calendrier, lui, suit toujours les vraies dates : jamais une case en avance.',
+  off: 'Tout éteint, même pendant les dates : plus de décor ni de boutique de Noël, et plus aucune case du calendrier ne s\'ouvre.',
+};
+const jourNoel = t => new Date(t * 1000).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+async function vueNoel() {
+  const d = await api('GET', '/noel');
+  const modif = PERM('evenements.modifier');
+  // l'interrupteur à 3 positions
+  const positions = Object.entries(d.modes).map(([m, nom]) => {
+    const b = el('button', { type: 'button', class: 'bouton position-noel' + (m === d.mode ? ' choisie' : ''), 'aria-pressed': String(m === d.mode), disabled: !modif }, nom);
+    b.onclick = async () => {
+      if (m === d.mode) return;
+      const conf = await demander({ titre: `Noël Givré : « ${nom} » ?`, texte: AIDE_MODES_NOEL[m], mot: 'CONFIRMER', bouton: 'Changer l\'interrupteur', danger: m === 'off' });
+      if (conf && await action(b, () => api('POST', '/noel', { mode: m, ...conf }), `Interrupteur sur « ${nom} ». Le jeu le voit à sa prochaine mise à jour (3 min au plus).`)) recharger();
+    };
+    return b;
+  });
+  const etat = d.actif ? pastille('allumé en ce moment', 'vert') : pastille('éteint en ce moment', 'gris');
+  const cartes = [
+    carteStat('Cases ouvertes', nombre(d.total.ouvertes), 'vert', `${nombre(d.joueurs)} joueur(s) différent(s)`),
+    carteStat('Pièces données', nombre(d.total.pieces), 'jaune', d.total.secours ? `dont ${nombre(d.total.secours)} fois des pièces à la place d'un objet` : 'par le calendrier'),
+    carteStat('Éclats donnés', nombre(d.total.eclats), 'cyan', 'ajoutés par le serveur'),
+    carteStat('Objets donnés', nombre(d.total.objets), 'violet', 'Bonnet, Aurore et objets de la boutique'),
+  ];
+  const nomObjet = cle => d.objets.find(o => o.cle === cle)?.nom || cle;
+  const lignesCases = d.cases.map(c => el('tr', {},
+    el('td', {}, el('b', {}, `${c.jour} décembre`), c.jour === 25 ? pastille('gros cadeau', 'noel') : null, el('div', { class: 'petit' }, 'dès le ' + date(c.ouvrable_le))),
+    el('td', { class: 'petit' }, c.contenu),
+    el('td', {}, c.ouvrable ? pastille('ouvrable', 'vert') : d.maintenant < c.ouvrable_le ? pastille('pas encore', 'cyan') : pastille('fermée', 'gris')),
+    el('td', {}, nombre(c.ouvertes)), el('td', {}, nombre(c.pieces)), el('td', {}, nombre(c.eclats)),
+    el('td', {}, Object.keys(c.objets).length ? Object.entries(c.objets).map(([k, n]) => el('div', { class: 'petit' }, `${nomObjet(k)} × ${n}`)) : '—',
+      c.secours ? el('div', { class: 'petit' }, `pièces à la place : ${c.secours}`) : null)));
+  const lignesDernieres = d.dernieres.map(x => el('tr', {}, el('td', {}, date(x.ouvert_le)), el('td', {}, personneOuTexte(x.qui || { code: x.code })),
+    el('td', {}, `${x.jour} déc.`), el('td', {}, x.recompense)));
+  const objets = d.objets.map(o => el('div', { class: 'objet-noel' },
+    carteCosmetique(o, 'noel') || el('div', { class: 'carte-cosm vide-noel' }, el('span', { class: 'carte-cosm-nom' }, o.nom)),
+    el('div', { class: 'petit' }, o.prix ? [icone('piece') || '🪙', ` ${nombre(o.prix)} · boutique de Noël`] : `exclusif : case du ${o.offert_le} décembre`),
+    el('div', { class: 'petit' }, `${nombre(o.joueurs)} joueur(s) l'ont · ${nombre(o.donnes)} donné(s) par le calendrier`),
+    o.dans_catalogue ? null : pastille('pas encore dans le jeu', 'jaune')));
+  return [
+    el('header', { class: 'titre' }, el('h1', {}, 'Noël Givré'), el('button', { class: 'bouton discret', onclick: recharger }, '↻ Actualiser')),
+    el('p', { class: 'aide' }, `Du ${jourNoel(d.debut)} au ${jourNoel(d.fin)} (heure de Paris) : neige, décor de Noël, Boutique de Noël et calendrier de l'Avent (une case par jour, du 20 au 25 décembre). `,
+      'Le SERVEUR tire chaque récompense, ajoute lui-même les éclats et ne donne chaque case qu\'une seule fois par joueur, avec SON heure (changer l\'heure du téléphone ne sert à rien).'),
+    panneau('🎚️ Interrupteur', el('div', { class: 'interrupteur-noel' }, positions), el('p', { class: 'aide' }, AIDE_MODES_NOEL[d.mode]),
+      el('p', {}, 'En ce moment : ', etat, d.jour ? [' · case du jour : ', el('b', {}, `${d.jour} décembre`)] : d.fini ? ' · calendrier fermé' : null, el('span', { class: 'petit' }, ` · heure du serveur : ${date(d.maintenant)}`)),
+      modif ? null : el('p', { class: 'aide' }, 'Ton rôle permet seulement de consulter.')),
+    el('div', { class: 'cartes-stats' }, cartes),
+    panneau('📅 Calendrier de l\'Avent (case par case)', tableau(['Case', 'Contenu (tiré par le serveur)', 'État', 'Ouvertes', 'Pièces', 'Éclats', 'Objets donnés'], lignesCases),
+      el('p', { class: 'aide' }, `Au plus, un joueur reçoit ${nombre(d.maximums.pieces)} pièces et ${nombre(d.maximums.eclats)} éclats sur les 6 cases (en plus du Bonnet Givré, de l'Aurore Givrée et d'objets de la boutique). `,
+        'Un objet de la boutique n\'est jamais donné en double : s\'il les a tous (ou si le serveur ne connaît pas encore ses objets), il reçoit des pièces à la place.')),
+    panneau('🎁 Les 30 dernières cases ouvertes', tableau(['Quand', 'Joueur', 'Case', 'Récompense'], lignesDernieres, 'Aucune case ouverte pour l\'instant.')),
+    panneau('🎄 Les 10 cosmétiques de Noël', el('div', { class: 'objets-noel' }, objets),
+      d.catalogue_ok && d.rarete_ok ? null : el('p', { class: 'alerte' }, 'Le catalogue du serveur ne connaît pas encore tous les objets de Noël : il sera mis à jour à la prochaine publication du jeu (deployer.sh relance extraire_catalogue.py).')),
+  ];
+}
+
+// ================================================================ Nouvel An 2027 (event du 30 décembre au 3 janvier)
+// Le SERVEUR (section « Nouvel An » de gestion.py) garde l'heure, les 2 cadeaux, les résolutions et l'interrupteur.
+// Ici on regarde, et on choisit la position de l'interrupteur (evenements.modifier, mot CONFIRMER, journal d'audit).
+const AIDE_MODES_NOUVEL_AN = {
+  auto: 'Allumé tout seul du 30 décembre 00:00 au 3 janvier 23:59 (heure de Paris), éteint le reste de l\'année.',
+  on: 'Allumé tout de suite, même hors des dates (pour essayer le décor et la boutique). Le feu de minuit, les cadeaux et les résolutions suivent toujours les vraies dates.',
+  off: 'Tout éteint : plus de décor, de feu, de boutique du Nouvel An, plus de nouveau cadeau, plus de résolution à récupérer. Les cadeaux déjà créés se gèrent dans la page Cadeaux.',
+};
+const jourNouvelAn = t => new Date(t * 1000).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
+async function vueNouvelAn() {
+  const d = await api('GET', '/nouvel_an');
+  const modif = PERM('evenements.modifier');
+  const positions = Object.entries(d.modes).map(([m, nom]) => {
+    const b = el('button', { type: 'button', class: 'bouton position-nouvel-an' + (m === d.mode ? ' choisie' : ''), 'aria-pressed': String(m === d.mode), disabled: !modif }, nom);
+    b.onclick = async () => {
+      if (m === d.mode) return;
+      const conf = await demander({ titre: `Nouvel An 2027 : « ${nom} » ?`, texte: AIDE_MODES_NOUVEL_AN[m], mot: 'CONFIRMER', bouton: 'Changer l\'interrupteur', danger: m === 'off' });
+      if (conf && await action(b, () => api('POST', '/nouvel_an', { mode: m, ...conf }), `Interrupteur sur « ${nom} ». Le jeu le voit à sa prochaine mise à jour (3 min au plus).`)) recharger();
+    };
+    return b;
+  });
+  const etat = d.actif ? pastille('allumé en ce moment', 'vert') : pastille('éteint en ce moment', 'gris');
+  const cartes = [
+    carteStat('Résolutions récupérées', nombre(d.resolutions.reduce((s, r) => s + r.recuperees, 0)), 'vert', `${nombre(d.total.joueurs)} joueur(s) différent(s)`),
+    carteStat('Pièces données', nombre(d.total.pieces), 'jaune', 'résolutions (les cadeaux à part)'),
+    carteStat('Éclats donnés', nombre(d.total.eclats), 'cyan', 'ajoutés par le serveur'),
+    carteStat('Parties pendant l\'event', nombre(d.total.parties_event), 'violet', 'enregistrées par le serveur'),
+  ];
+  const lignesCadeaux = d.cadeaux.map(c => el('tr', {}, el('td', {}, el('b', {}, c.titre), el('div', { class: 'petit' }, 'dès le ' + date(c.dispo_le) + (c.contenu ? ' · ' + c.contenu : ''))),
+    el('td', {}, c.cadeau_id ? pastille('créé', 'vert') : d.maintenant < c.dispo_le ? pastille('pas encore', 'cyan') : pastille('pas créé', 'jaune')),
+    el('td', {}, nombre(c.recus || 0)), el('td', {}, nombre(c.ouverts || 0))));
+  const lignesResolutions = d.resolutions.map(r => el('tr', {}, el('td', {}, el('b', {}, r.titre), el('div', { class: 'petit' }, r.texte || '')),
+    el('td', {}, [r.pieces ? `${nombre(r.pieces)} 🪙` : null, r.eclats ? ` ${nombre(r.eclats)} 💠` : null]), el('td', {}, nombre(r.recuperees))));
+  const lignesDernieres = d.dernieres.map(x => el('tr', {}, el('td', {}, date(x.quand)), el('td', {}, personneOuTexte(x.qui)),
+    el('td', {}, x.resolution), el('td', {}, x.recompense)));
+  const objets = d.objets.map(o => el('div', { class: 'objet-nouvel-an' },
+    carteCosmetique(o, 'nouvel_an') || el('div', { class: 'carte-nouvel-an' }, el('b', {}, o.nom), el('div', { class: 'petit' }, o.cle)),
+    el('div', { class: 'petit' }, o.prix ? [icone('piece') || '🪙', ` ${nombre(o.prix)} · boutique du Nouvel An`] : `offert : ${o.offert}`),
+    o.dans_catalogue ? null : pastille('pas encore dans le jeu', 'jaune')));
+  return [
+    el('header', { class: 'titre' }, el('h1', {}, 'Nouvel An 2027'), el('button', { class: 'bouton discret', onclick: recharger }, '↻ Actualiser')),
+    el('p', { class: 'aide' }, `Du ${jourNouvelAn(d.debut)} au ${jourNouvelAn(d.fin)} (heure de Paris), grand feu à minuit pile le ${jourNouvelAn(d.minuit)}. `,
+      'Le SERVEUR crée les 2 cadeaux, compte les résolutions à partir des parties qu\'il enregistre, ajoute lui-même les éclats et ne donne chaque récompense qu\'une seule fois, avec SON heure.'),
+    panneau('🎚️ Interrupteur', el('div', { class: 'interrupteur-nouvel-an' }, positions), el('p', { class: 'aide' }, AIDE_MODES_NOUVEL_AN[d.mode]),
+      el('p', {}, 'En ce moment : ', etat, ` · phase : ${d.phase}`, el('span', { class: 'petit' }, ` · heure du serveur : ${date(d.maintenant)}`)),
+      modif ? null : el('p', { class: 'aide' }, 'Ton rôle permet seulement de consulter.')),
+    el('div', { class: 'cartes-stats' }, cartes),
+    panneau('🎁 Les 2 cadeaux pour tout le monde', tableau(['Cadeau', 'État', 'Reçus', 'Ouverts'], lignesCadeaux)),
+    panneau('🎯 Les 5 résolutions', tableau(['Résolution', 'Récompense', 'Récupérées'], lignesResolutions)),
+    panneau('🕛 Les 30 dernières récupérées', tableau(['Quand', 'Joueur', 'Résolution', 'Récompense'], lignesDernieres, 'Aucune pour l\'instant.')),
+    panneau('🎆 Les 9 cosmétiques', el('div', { class: 'objets-nouvel-an' }, objets),
+      d.catalogue_ok && d.rarete_ok ? null : el('p', { class: 'alerte' }, 'Le catalogue du serveur ne connaît pas encore tous les objets du Nouvel An : les cadeaux ne seront créés qu\'après la mise à jour de catalogue.json.')),
+  ];
+}
+
+// ================================================================ Modes : nouveaux modes et nouvelles cartes réservés au staff
+// Le SERVEUR (gestion.py, MODES_RESERVES) garde la liste « modes_ouverts » et l'envoie au jeu (GET /api/jeu).
+// Par défaut, chaque nouveau mode et chaque nouvelle carte ne sont proposés qu'aux joueurs liés au staff (et à ceux
+// qu'un joueur du staff invite dans sa partie). Ici on choisit, pour chacun : « Staff seulement » ou « Tout le monde ».
+// Permission « modes.modifier » vérifiée par le serveur ; ouvrir demande le mot CONFIRMER ; chaque changement va au journal.
+async function vueModes() {
+  const d = await api('GET', '/modes');
+  const modif = PERM('modes.modifier');
+  const lignes = d.modes.map(m => {
+    const positions = [[false, '🛡️ Staff seulement'], [true, '🌍 Tout le monde']].map(([ouvert, nom]) => {
+      const choisie = m.ouvert === ouvert;
+      const b = el('button', { type: 'button', class: 'bouton position-mode' + (choisie ? ' choisie ' + (ouvert ? 'tous' : 'staff') : ''), 'aria-pressed': String(choisie), disabled: !modif }, nom);
+      b.onclick = async () => {
+        if (choisie) return;
+        const conf = await demander(ouvert
+          ? { titre: `Ouvrir « ${m.nom} » à tout le monde ?`, texte: `${m.texte} Tous les joueurs pourront y jouer à la prochaine mise à jour de leur jeu (3 minutes au plus).`, mot: 'CONFIRMER', bouton: 'Ouvrir à tout le monde', danger: true }
+          : { titre: `« ${m.nom} » : staff seulement ?`, texte: 'Seuls les joueurs liés au staff le verront de nouveau (et ceux qu\'ils invitent dans leur partie).', bouton: 'Réserver au staff', danger: false });
+        if (conf && await action(b, () => api('POST', '/modes', { cle: m.cle, ouvert, ...conf }), ouvert ? `« ${m.nom} » : ouvert à tout le monde.` : `« ${m.nom} » : de nouveau réservé au staff.`)) recharger();
+      };
+      return b;
+    });
+    return el('div', { class: 'ligne-mode' + (m.ouvert ? ' ouvert' : '') },
+      el('div', { class: 'ligne-mode-texte' },
+        el('div', {}, el('b', {}, `${m.icone} ${m.nom}`), ' ', m.ouvert ? pastille('tout le monde', 'vert') : pastille('staff seulement', 'jaune')),
+        el('div', { class: 'petit' }, m.texte),
+        el('div', { class: 'petit' }, `Mode « ${m.nom_mode} » · carte « ${m.nom_carte} » · ${nombre(m.parties_7j)} partie(s) et ${nombre(m.joueurs_7j)} joueur(s) en 7 jours (${nombre(m.parties_total)} en tout)`)),
+      el('div', { class: 'interrupteur-mode', role: 'group', 'aria-label': 'Qui peut jouer : ' + m.nom }, positions));
+  });
+  const nbOuverts = d.ouverts.length;
+  return [
+    el('header', { class: 'titre' }, el('h1', {}, 'Nouveaux modes'), el('button', { class: 'bouton discret', onclick: recharger }, '↻ Actualiser')),
+    el('p', { class: 'aide' }, 'Rouges contre Bleus et les nouvelles cartes des modes ne sont proposés qu\'aux joueurs dont le compte est lié au staff (page « Mon compte »), pour les essayer. ',
+      'Un joueur du staff qui lance une partie peut y inviter n\'importe qui : le jeu de l\'invité demande au serveur si l\'hôte est vraiment du staff. ',
+      'Tant que c\'est « Staff seulement », les autres joueurs gardent exactement le jeu d\'avant.'),
+    panneau('🎚️ Qui peut y jouer ?',
+      el('p', {}, nbOuverts ? `${nbOuverts} sur ${d.modes.length} ouvert(s) à tout le monde.` : 'Tout est réservé au staff (réglage de départ).'),
+      el('div', { class: 'liste-modes' }, lignes),
+      modif ? null : el('p', { class: 'aide' }, 'Ton rôle permet seulement de consulter.'),
+      el('p', { class: 'aide' }, 'Le jeu voit le changement à sa prochaine mise à jour (3 minutes au plus, ou en rechargeant la page). Tant que la version du jeu qui contient ces modes n\'est pas publiée, cet interrupteur ne change rien pour les joueurs. ',
+        'Les parties d\'une nouvelle carte ne sont comptées que si le jeu envoie le nom de la carte. Chaque changement est écrit au journal d\'audit (catégorie « modes »).')),
+  ];
+}
+
 // ================================================================ annonce et bonus
 async function vueAnnonce() {
   const d = await api('GET', '/jeu');
@@ -1087,22 +1346,95 @@ async function vueAnnonce() {
   texte.oninput = majApercu; style.onchange = majApercu;
   const bA = el('button', { class: 'bouton principal' }, 'Enregistrer l\'annonce');
   bA.onclick = async () => { if (await action(bA, () => api('POST', '/jeu', { annonce: { texte: texte.value, style: style.value, active: active.checked } }), 'Annonce enregistrée.')) recharger(); };
-  const mult = choix({ 1.5: '× 1,5', 2: '× 2', 3: '× 3' }, '2');
-  const dureeB = choix({ 1: '1 heure', 3: '3 heures', 12: '12 heures', 24: '1 jour', 48: '2 jours', 72: '3 jours', 168: '1 semaine' }, '24');
-  const nomB = el('input', { maxlength: 40, placeholder: 'Ex. : Week-end double pièces' });
-  const enCours = d.en_ligne.bonus;
-  const bB = el('button', { class: 'bouton principal' }, '⚡ Lancer le bonus');
-  bB.onclick = async () => { if (await action(bB, () => api('POST', '/jeu', { bonus: { multiplicateur: +mult.value, heures: +dureeB.value, texte: nomB.value } }), 'Bonus lancé.')) recharger(); };
-  const bS = el('button', { class: 'bouton danger' }, 'Arrêter le bonus');
-  bS.onclick = async () => { if (await action(bS, () => api('POST', '/jeu', { bonus: { multiplicateur: 1 } }), 'Bonus arrêté.')) recharger(); };
   return [
     el('header', { class: 'titre' }, el('h1', {}, 'Annonce et bonus')),
     el('div', { class: 'grille-2' },
       panneau('📢 Annonce dans le menu du jeu', champ('Message (200 caractères)', texte), champ('Style', style), el('label', { class: 'ligne' }, active, 'Afficher dans le jeu'), el('p', { class: 'aide' }, 'Aperçu :'), apercu, el('div', { class: 'actions' }, bA)),
-      panneau('⚡ Bonus de pièces', el('p', { class: 'aide' }, 'Les pièces gagnées en fin de partie sont multipliées pendant la durée choisie.'),
-        el('p', { class: 'etat-bonus' }, enCours ? `En cours : ${enCours.texte} × ${enCours.multiplicateur} jusqu'au ${date(enCours.fin)}` : 'Aucun bonus en cours.'),
-        champ('Multiplicateur', mult), champ('Durée', dureeB), champ('Nom de l\'événement', nomB), el('div', { class: 'actions' }, bB, enCours ? bS : null))),
+      panneauBonusEnCours(d)),
+    panneauLancerBonus(d),
   ];
+}
+
+// ---------- Bonus : plusieurs en même temps (pièces, XP, éclats, cadeau de connexion, défis, butin de fête) ----------
+// Le panel les construit à partir de la liste du SERVEUR (types_bonus) : c'est lui qui vérifie les valeurs permises,
+// la durée (1 h à 14 jours) et la permission « annonce » à chaque requête, et qui note tout au journal.
+const DUREES_BONUS = { 1: '1 heure', 3: '3 heures', 6: '6 heures', 12: '12 heures', 24: '1 jour', 48: '2 jours', 72: '3 jours', 168: '1 semaine', 336: '2 semaines' };
+const fois = m => '× ' + String(m).replace('.', ',');
+// temps qui reste, facile à lire : « encore 2 j 3 h », « encore 5 h 20 min », « encore 12 min »
+function resteBonus(fin) {
+  const s = fin - Math.floor(Date.now() / 1000);
+  if (s <= 0) return 'terminé';
+  const j = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return 'encore ' + (j ? `${j} j${h ? ` ${h} h` : ''}` : h ? `${h} h${m ? ` ${m} min` : ''}` : `${Math.max(1, m)} min`);
+}
+async function envoyerBonus(bouton, corps, ok) {
+  if (await action(bouton, () => api('POST', '/jeu', corps), ok)) recharger();
+}
+const heureCourte = s => new Date(s * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+// Ce qui tourne en ce moment (lancé ici), et le programme du jour (automatique) pour comparer
+function panneauBonusEnCours(d) {
+  const liste = d.en_cours || [];
+  const lignes = liste.map(b => {
+    const stop = el('button', { class: 'bouton danger' }, 'Arrêter');
+    stop.onclick = () => envoyerBonus(stop, { bonus: { type: b.type, arreter: true } }, `${b.nom} : arrêté.`);
+    return el('li', { class: 'bonus-actif' }, el('span', { class: 'bonus-icone', 'aria-hidden': 'true' }, b.icone),
+      el('div', { class: 'bonus-infos' }, el('b', {}, b.texte, b.multiplicateur ? ' ' + fois(b.multiplicateur) : ''),
+        el('small', {}, `${b.nom} · jusqu'au ${date(b.fin)} (${resteBonus(b.fin)})`)), stop);
+  });
+  const tout = el('button', { class: 'bouton danger' }, 'Arrêter tous les bonus');
+  tout.onclick = async () => {
+    const ok = await demander({ titre: 'Arrêter tous les bonus', texte: `Les ${liste.length} bonus en cours s'arrêtent tout de suite sur le serveur (les éclats d'esprit aussi, même en pleine partie). `
+      + 'Les jeux ouverts le voient en moins de 3 minutes : une partie qui finit juste après peut encore avoir ses pièces, son XP et ses défis multipliés.', bouton: 'Tout arrêter' });
+    if (ok) envoyerBonus(tout, { arreter_tout: true }, 'Tous les bonus sont arrêtés.');
+  };
+  const maintenant = d.maintenant || Math.floor(Date.now() / 1000);
+  // le soir, les prochains événements sont ceux de demain : on le dit
+  const jour = s => new Date(s * 1000).toDateString();
+  const quand = s => (jour(s) === jour(maintenant) ? 'à ' : 'demain à ') + heureCourte(s);
+  const prog = (d.programme || []).map(e => el('li', {}, e.debut <= maintenant ? pastille('en ce moment', 'jaune') : pastille(quand(e.debut), 'gris'),
+    ` ${e.icone} ${e.nom} : ${e.texte} (jusqu'à ${heureCourte(e.fin)})`));
+  return panneau('🎁 Bonus en cours',
+    lignes.length ? el('ul', { class: 'liste-bonus' }, lignes) : el('p', { class: 'etat-bonus' }, 'Aucun bonus lancé en ce moment.'),
+    liste.length > 1 ? el('div', { class: 'actions' }, tout) : null,
+    el('p', { class: 'aide' }, 'Les joueurs les voient en haut de l\'accueil du jeu (et le bonus d\'XP à la fin de chaque partie).'),
+    el('p', { class: 'aide' }, 'Lancer ou arrêter : les jeux ouverts le voient en moins de 3 minutes, même en pleine partie '
+      + '(une partie qui finit juste après peut encore avoir ses pièces, son XP et ses défis multipliés ; le butin de fête est choisi au début de chaque partie). '
+      + 'Les éclats d\'esprit, comptés par le serveur, changent tout de suite.'),
+    el('h3', {}, '🗓️ Programme du jour (automatique)'),
+    prog.length ? el('ul', { class: 'liste-simple' }, prog) : el('p', { class: 'aide' }, 'Rien d\'automatique aujourd\'hui (programme éteint ou terminé).'),
+    el('p', { class: 'aide' }, 'Quand un événement du programme fait la même chose qu\'un bonus (heure dorée = pièces × 2, mode vedette = XP × 2, butin de fête), le plus fort des deux compte : ils ne s\'additionnent pas.'));
+}
+
+// Une carte par sorte de bonus : valeur, durée, nom affiché, Lancer (ou Remplacer) et Arrêter
+function panneauLancerBonus(d) {
+  const enCours = Object.fromEntries((d.en_cours || []).map(b => [b.type, b]));
+  const cartes = (d.types_bonus || []).map(t => {
+    const actuel = enCours[t.type];
+    // (liste dans l'ordre : un objet JS rangerait « 1,5 » après « 2 » et « 3 »)
+    const choisi = String(actuel?.multiplicateur ?? (t.valeurs.includes(2) ? 2 : t.valeurs[0]));
+    const mult = t.valeurs.length ? el('select', { 'aria-label': 'Multiplicateur : ' + t.nom },
+      t.valeurs.map(v => el('option', { value: String(v), selected: String(v) === choisi ? true : null }, fois(v)))) : null;
+    const dureeB = choix(DUREES_BONUS, '24', { 'aria-label': 'Durée : ' + t.nom });
+    const nom = el('input', { maxlength: 40, placeholder: 'Ex. : ' + (t.type === 'pieces' ? 'Week-end double pièces' : t.nom + ' du week-end') });
+    const lancer = el('button', { class: 'bouton principal' }, actuel ? 'Remplacer' : 'Lancer');
+    lancer.onclick = () => envoyerBonus(lancer, { bonus: { type: t.type, ...(mult ? { multiplicateur: +mult.value } : { actif: true }), heures: +dureeB.value, texte: nom.value } },
+      `${t.nom} : lancé pour ${DUREES_BONUS[dureeB.value]}.`);
+    const stop = actuel ? el('button', { class: 'bouton danger' }, 'Arrêter') : null;
+    if (stop) stop.onclick = () => envoyerBonus(stop, { bonus: { type: t.type, arreter: true } }, `${t.nom} : arrêté.`);
+    return el('section', { class: 'carte-bonus' + (actuel ? ' actif' : '') },
+      el('header', {}, el('span', { class: 'bonus-icone', 'aria-hidden': 'true' }, t.icone), el('h3', {}, t.nom), actuel ? pastille('en cours', 'vert') : null),
+      el('p', { class: 'aide' }, t.effet),
+      actuel ? el('p', { class: 'etat-bonus' }, `En cours : ${actuel.texte}${actuel.multiplicateur ? ' ' + fois(actuel.multiplicateur) : ''} jusqu'au ${date(actuel.fin)}`) : null,
+      el('div', { class: 'form-bonus' }, mult ? champ('Multiplicateur', mult) : null, champ('Durée', dureeB)),
+      champ('Nom affiché dans le jeu (facultatif)', nom),
+      el('div', { class: 'actions' }, lancer, stop));
+  });
+  const promo = PERM('cosmetiques.voir') ? el('a', { href: '#boutique' }, 'Boutique et promos') : el('b', {}, 'Boutique et promos');
+  return panneau('🚀 Lancer un bonus',
+    el('p', { class: 'aide' }, 'Plusieurs bonus peuvent tourner en même temps. Lancer un bonus qui tourne déjà le remplace (nouvelle valeur, nouvelle fin). Tout est noté au journal.'),
+    el('div', { class: 'grille-bonus' }, cartes),
+    el('p', { class: 'aide rappel-promo' }, '🏷️ Promo boutique (−X % sur les prix) : elles existent déjà, dans la page « ', promo, ' » (pas en double ici).'));
 }
 
 // ================================================================ administrateurs

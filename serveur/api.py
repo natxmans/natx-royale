@@ -54,7 +54,32 @@ CATEGORIES = {
     'performance': 'Performance', 'interface': 'Interface', 'autre': 'Autre',
 }
 STATUTS = ['nouveau', 'a_etudier', 'en_cours', 'accepte', 'refuse', 'corrige']
-MODES = {'br', 'solo', 'duo', 'trio', 'escouade', 'eclair', 'melee', 'tireurs', 'lune', 'entrainement'}
+# Modes : les 10 modes d'avant + les nouveaux modes du plan docs/PLAN-MODES-ET-CARTES.md (§ 4.13), mêmes identifiants que
+# js/partage.js et js/mode_<id>.js. Un mode inconnu est toujours enregistré comme « solo » (api_partie).
+# Bataille Flocon (« flocons », mode de Noël) n'y est PAS : Noël est fini, le mode est gardé pour l'an prochain
+# (à ajouter ici, et dans MODES_MULTI_VIES, le jour où il revient dans le jeu).
+NOMS_MODES = {
+    'br': 'Battle Royale', 'solo': 'Solo', 'duo': 'Duo', 'trio': 'Trio', 'escouade': 'Escouade', 'eclair': 'Éclair', 'melee': 'Mêlée',
+    'tireurs': "Tireurs d'élite", 'lune': 'Lune', 'entrainement': 'Entraînement',
+    # Modes : nouveaux (Rouges contre Bleus d'abord réservé au staff ; les autres pas encore dans le jeu)
+    'rouges_bleus': 'Rouges contre Bleus', 'boomerang': 'Boomerang', 'valse': 'Valse des Armes', 'contagion': 'Contagion Gluante',
+    'fanion': 'Capture du Fanion', 'baladeuse': 'Zone Baladeuse', 'caisses': 'Duel des Caisses', 'cachecache': 'Cache-Cache Bric-à-Brac',
+    'parcours': 'Parcours des Nuages', 'kermesse': 'Grande Kermesse',
+}
+MODES = set(NOMS_MODES)
+MODES_NOUVEAUX = {'rouges_bleus', 'boomerang', 'valse', 'contagion', 'fanion', 'baladeuse', 'caisses', 'cachecache', 'parcours', 'kermesse'}  # Modes
+# Modes : on y réapparaît (ou on joue en manches) : plus d'éliminations que de joueurs, ou beaucoup en très peu de temps,
+# c'est NORMAL. robot.analyser_joueur ne s'en sert donc pas comme preuve ni comme indice de triche.
+MODES_MULTI_VIES = {'entrainement', 'melee'} | MODES_NOUVEAUX
+# Modes : cartes connues (js/cartes.js). Le jeu PEUT dire sur quelle carte la partie s'est jouée (champ « carte » de
+# POST /api/parties) ; sans ce champ (ancien jeu) ou avec une carte inconnue : rien d'enregistré (NULL = l'île, comme avant).
+# Pas le Hameau des Sapins-Givrés (« givre », carte de Bataille Flocon) : Noël est fini.
+NOMS_CARTES = {
+    'ile': 'Île du Grand Réveil', 'canyon': 'Canyon Coupé', 'tourbillon': 'Arène Tourbillon', 'camp': "Camp d'Entraînement",
+    'gorges': 'Gorges des Échos', 'lune': 'Cratère Lunaire', 'ilot': 'Îlot Turbo', 'boomerang': 'Île Boomerang',
+    'gare': 'Gare des Mille Wagons', 'labo': 'Labo Gélatine', 'chateaux': 'Châteaux Jumeaux', 'vergers': 'Coteaux des Vergers',
+    'ring': 'Ring Carré', 'manoir': 'Manoir Biscornu', 'nuages': 'Tour des Nuages', 'foire': 'Fête Foraine des Pompons',
+}
 # Version des règles du jeu (= VERSION_REGLES de js/regles.js, un test le vérifie). À augmenter EN MÊME TEMPS que celle
 # du jeu, et déployer le serveur AVANT le jeu : sinon les acceptations de la nouvelle version sont refusées.
 VERSION_REGLES = 1
@@ -170,6 +195,7 @@ CREATE TABLE IF NOT EXISTS eclats_depenses (
   rarete TEXT NOT NULL, prix INTEGER NOT NULL, cree_le INTEGER NOT NULL, PRIMARY KEY (joueur_id, demande));
 """
 CIBLES = {'tous', 'joueur', 'code'}
+RARETES_EXCLUSIVES = ('passe', 'tournoi')  # objets du Passe Royal et des tournois : jamais en vente, offerts à UN joueur seulement
 STYLES_ANNONCE = {'info', 'evenement', 'alerte'}
 ALPHABET_CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'  # sans 0/O ni 1/I : faciles à recopier
 CATALOGUE_FICHIER = os.path.join(ICI, 'catalogue.json')
@@ -227,7 +253,7 @@ def connexion():
                 db.execute('ALTER TABLE joueurs ADD COLUMN vu_le INTEGER')
             if 'ref' not in colonnes:
                 db.execute('ALTER TABLE joueurs ADD COLUMN ref TEXT')
-            migrer(db)
+            migrer(db)  # (+ tables du Passe Royal et des tournois : à la fin de migrer, voir plus bas)
             _schema_ok = True
     return db
 
@@ -263,6 +289,12 @@ def migrer(db):
     ajouter_colonnes(db, 'journal', ['categorie TEXT', 'cible TEXT', 'details TEXT', 'ip_hash TEXT'])
     # avis passés « À étudier » : transmis_le = quand la veille (outils/veille_a_etudier.py) l'a emporté
     ajouter_colonnes(db, 'retours', ['transmis_le INTEGER'])
+    # bonus « éclats d'esprit » de l'admin : le multiplicateur de la partie (gardé jusqu'à 1 h si le bonus finit tout seul),
+    # le total déjà compté (comme le jeu compte, sans bonus) et le début du « morceau » de partie à ce multiplicateur
+    # (seg_gagnes, seg_total) : quand le multiplicateur change, seuls les éclats ramassés APRÈS comptent au nouveau
+    ajouter_colonnes(db, 'eclats_parties', ['bonus REAL', 'jeu_total INTEGER', 'seg_gagnes INTEGER', 'seg_total INTEGER'])
+    # Modes : la carte de la partie (NOMS_CARTES), quand le jeu la donne ; NULL = pas dite (ancien jeu) = l'île
+    ajouter_colonnes(db, 'parties', ['carte TEXT'])
     # rôles : le tout premier compte (celui de Nathan) devient super administrateur s'il n'y en a pas encore
     if not db.execute("SELECT 1 FROM admins WHERE role='super_admin'").fetchone():
         premier = db.execute('SELECT id FROM admins ORDER BY id LIMIT 1').fetchone()
@@ -274,6 +306,11 @@ def migrer(db):
             db.execute('INSERT INTO sanctions(joueur_id, type, motif, debut) VALUES (?,?,?,?)',
                        (l['id'], type_, "Blocage fait avec l'ancien panel", maintenant()))
         db.execute('UPDATE joueurs SET bloque=0 WHERE id=?', (l['id'],))
+    # Passe Royal (gemmes 💎) et tournois automatiques : leurs tables (docs/PLAN-PASSE-ROYAL.md § 8.1 b). Ici, à la fin de
+    # migrer, et pas seulement dans connexion() : la restauration d'une sauvegarde (gestion.py) appelle aussi migrer.
+    for _nom in ('passe_royal', 'tournois'):
+        if _nom in sys.modules:
+            sys.modules[_nom].init(db)
 
 
 def hacher_ip(ip):
@@ -553,10 +590,11 @@ def api_partie(req, db):
             return max(mini, min(maxi, int(d.get(k) or 0)))
         except (TypeError, ValueError):
             return 0
-    mode = d.get('mode') if d.get('mode') in MODES else 'solo'
+    mode = d.get('mode') if isinstance(d.get('mode'), str) and d.get('mode') in MODES else 'solo'
+    carte = d.get('carte') if isinstance(d.get('carte'), str) and d.get('carte') in NOMS_CARTES else None  # Modes : facultatif
     joueur_vu(db, jid)
-    db.execute('INSERT OR IGNORE INTO parties(partie_id, joueur_id, cree_le, mode, nb_joueurs, place, kills, duree) VALUES (?,?,?,?,?,?,?,?)',
-               (pid, jid, maintenant(), mode, entier('nb_joueurs', 1, 64), entier('place', 0, 64), entier('kills', 0, 200), entier('duree', 0, 7200)))
+    db.execute('INSERT OR IGNORE INTO parties(partie_id, joueur_id, cree_le, mode, nb_joueurs, place, kills, duree, carte) VALUES (?,?,?,?,?,?,?,?,?)',
+               (pid, jid, maintenant(), mode, entier('nb_joueurs', 1, 64), entier('place', 0, 64), entier('kills', 0, 200), entier('duree', 0, 7200), carte))
     return 201, {'ok': True}
 
 
@@ -626,15 +664,73 @@ def api_vote(req, db, rid, enlever=False):
     return 200, {'ok': True, 'votes': total, 'a_vote': 0 if enlever else 1}
 
 
+# ---------------------------------------------------------------- bonus lancés depuis l'espace admin (page « Annonce et bonus »)
+# Plusieurs bonus peuvent tourner EN MÊME TEMPS, chacun avec sa valeur, sa fin et son texte. Chacun a sa clé dans reglages_jeu :
+# 'bonus' pour les pièces (la clé d'origine : les anciens jeux la lisent telle quelle) et 'bonus_<sorte>' pour les autres.
+# Le jeu reçoit les autres dans « bonus_plus » (un ancien jeu ne regarde pas cette clé : il continue à marcher).
+# Les éclats d'esprit sont comptés ICI (gestion.api_eclats_gagner) : leur bonus est appliqué par le serveur, jamais par le jeu.
+TYPES_BONUS = {
+    'pieces': {'nom': 'Bonus de pièces', 'icone': '⚡', 'court': 'pièces', 'valeurs': (1.5, 2, 3),
+               'effet': 'Les pièces gagnées en fin de partie sont multipliées.'},
+    'xp': {'nom': "Bonus d'XP", 'icone': '⭐', 'court': 'XP', 'valeurs': (1.5, 2, 3),
+           'effet': "L'XP gagnée en fin de partie est multipliée (avec le mode vedette du programme, le plus fort des deux compte)."},
+    'eclats': {'nom': "Éclats d'esprit", 'icone': '💠', 'court': 'éclats', 'valeurs': (1.5, 2, 3),
+               'effet': "Les éclats ramassés en partie sont multipliés PAR LE SERVEUR, et les limites (150 par partie, 600 par jour) "
+                        "montent d'autant. L'arrêter ou le remplacer compte tout de suite, même dans les parties en cours."},
+    'connexion': {'nom': 'Cadeau de connexion', 'icone': '🎁', 'court': 'cadeau de connexion', 'valeurs': (2, 3, 5),
+                  'effet': 'Le bonus du jour (150 pièces à la première connexion de la journée) est multiplié.'},
+    'defis': {'nom': 'Défis du jour', 'icone': '🎯', 'court': 'défis du jour', 'valeurs': (1.5, 2, 3),
+              'effet': 'Les pièces et l\'XP de chaque défi du jour réussi sont multipliées.'},
+    'fete': {'nom': 'Butin de fête', 'icone': '🌟', 'court': 'butin de fête', 'valeurs': (),
+             'effet': "Plus d'objets rares, épiques et légendaires dans les coffres et au sol (choisi par l'hôte au début de chaque partie, pareil pour tous ses joueurs)."},
+}
+DUREE_BONUS_MAX = 24 * 14  # heures (14 jours)
+
+
+def cle_bonus(type_):
+    return 'bonus' if type_ == 'pieces' else 'bonus_' + type_
+
+
+def bonus_en_cours(db, type_, t=None):
+    """Le bonus de cette sorte s'il tourne en ce moment : {multiplicateur (None pour le butin de fête), fin, texte, debut}, sinon None.
+    Relu avec méfiance (valeur permise, nombre) : le serveur s'en sert pour compter les éclats."""
+    info = TYPES_BONUS.get(type_)
+    b = lire_reglage(db, cle_bonus(type_)) if info else None
+    t = maintenant() if t is None else t
+    if not isinstance(b, dict) or not isinstance(b.get('fin'), int) or b['fin'] <= t:
+        return None
+    if info['valeurs']:
+        m = b.get('multiplicateur')
+        if isinstance(m, bool) or not isinstance(m, (int, float)) or m not in info['valeurs']:
+            return None
+    elif b.get('actif') is not True:
+        return None
+    else:
+        m = None
+    return {'multiplicateur': m, 'fin': b['fin'], 'texte': b.get('texte') or info['nom'], 'debut': b.get('debut')}
+
+
+def multiplicateur_bonus(db, type_, t=None):
+    """1 sans bonus en cours, sinon le multiplicateur (pour les calculs du serveur)."""
+    b = bonus_en_cours(db, type_, t)
+    return b['multiplicateur'] if b and b['multiplicateur'] else 1
+
+
 def etat_jeu(db):
-    """Ce que le menu du jeu affiche : l'annonce de l'admin et le bonus de pièces en cours."""
+    """Ce que le menu du jeu affiche : l'annonce de l'admin, le bonus de pièces et les autres bonus en cours."""
     a = lire_reglage(db, 'annonce') or {}
     b = lire_reglage(db, 'bonus') or {}
+    t = maintenant()
     annonce = {'texte': a['texte'], 'style': a.get('style', 'info')} if a.get('active') and a.get('texte') else None
     bonus = None
-    if b.get('multiplicateur', 1) > 1 and b.get('fin', 0) > maintenant():
+    if b.get('multiplicateur', 1) > 1 and b.get('fin', 0) > t:
         bonus = {'multiplicateur': b['multiplicateur'], 'fin': b['fin'], 'texte': b.get('texte') or 'Bonus de pièces'}
-    return {'annonce': annonce, 'bonus': bonus}
+    autres = {}
+    for type_ in TYPES_BONUS:
+        e = bonus_en_cours(db, type_, t) if type_ != 'pieces' else None
+        if e:
+            autres[type_] = {'multiplicateur': e['multiplicateur'], 'fin': e['fin'], 'texte': e['texte']}
+    return {'annonce': annonce, 'bonus': bonus, 'bonus_plus': autres}
 
 
 def api_jeu(req, db):
@@ -859,6 +955,9 @@ PERMISSIONS = {
     'esprits.modifier': {_S, _A, _E},
     'evenements.voir': {_S, _A, _E},
     'evenements.modifier': {_S, _A, _E},
+    # Modes : page « Nouveaux modes » (nouveaux modes et cartes réservés au staff, à ouvrir à tout le monde) : gestion.py
+    'modes.voir': {_S, _A, _E},
+    'modes.modifier': {_S, _A},
     'journal': {_S, _A},
     'robot.regler': {_S, _A},  # robot modérateur : marche/arrêt, heure, droit de suspendre
     'admins.voir': {_S, _A},
@@ -968,7 +1067,8 @@ def admin_moi(req, db):
     s = session_admin(req, db, libre=True)
     return 200, {'identifiant': s['identifiant'], 'csrf': s['csrf'], 'categories': CATEGORIES, 'statuts': STATUTS,
                  'role': s['role'], 'role_nom': ROLES[s['role']], 'roles': ROLES, 'permissions': permissions_de(s['role']),
-                 'doit_changer_mdp': bool(s['doit_changer_mdp']), 'types_sanctions': TYPES_SANCTIONS}
+                 'doit_changer_mdp': bool(s['doit_changer_mdp']), 'types_sanctions': TYPES_SANCTIONS,
+                 'saison': gestion.saison_courte()}  # habillage du panel : numéro, titre et collab de la saison (js/saison.js)
 
 
 def admin_tableau(req, db):
@@ -1175,6 +1275,15 @@ def admin_cadeau_creer(req, db):
     cible = d.get('cible')
     if cible not in CIBLES:
         raise Erreur(400, 'Choisis pour qui est le cadeau.')
+    # objets EXCLUSIFS (Passe Royal, tournois : jamais en vente, et le serveur les « confirme » s'ils viennent d'un cadeau
+    # ouvert) : seulement dans un cadeau pour UN joueur, et seulement par un administrateur. Jamais pour tout le monde,
+    # jamais dans un code cadeau (sinon un code partagé les donnerait à n'importe qui).
+    rarete_de = {o['cle']: o.get('rarete') for o in catalogue()['objets']}
+    if any(rarete_de.get(o) in RARETES_EXCLUSIVES for o in objets):
+        if cible != 'joueur':
+            raise Erreur(400, "Les objets du Passe Royal et des tournois s'offrent seulement à UN joueur (pas à tout le monde, pas dans un code).")
+        if s['role'] not in (_S, _A):
+            raise Erreur(403, 'Seul un administrateur peut offrir un objet du Passe Royal ou des tournois.')
     joueur_id = code = maxi = None
     if cible == 'joueur':
         joueur_id = joueur_par_code(db, d.get('joueur'))
@@ -1232,32 +1341,97 @@ def admin_cadeau_supprimer(req, db, cid):
 
 def admin_jeu(req, db):
     session_admin(req, db, permission='annonce')
-    return 200, {'annonce': lire_reglage(db, 'annonce') or {}, 'bonus': lire_reglage(db, 'bonus') or {}, 'en_ligne': etat_jeu(db), 'maintenant': maintenant()}
+    t = maintenant()
+    # ce qui tourne en ce moment (toutes les sortes), et le programme du jour (heure dorée, butin de fête… automatiques)
+    en_cours = [{'type': k, 'nom': v['nom'], 'icone': v['icone'], **e} for k, v in TYPES_BONUS.items() for e in [bonus_en_cours(db, k, t)] if e]
+    programme = [e for e in gestion.programme_du_jour(db, t) if e['fin'] > t][:2]
+    return 200, {'annonce': lire_reglage(db, 'annonce') or {}, 'bonus': lire_reglage(db, 'bonus') or {},
+                 'bonus_plus': {k: lire_reglage(db, cle_bonus(k)) or {} for k in TYPES_BONUS if k != 'pieces'},
+                 'types_bonus': [{'type': k, 'nom': v['nom'], 'icone': v['icone'], 'effet': v['effet'], 'valeurs': list(v['valeurs'])}
+                                 for k, v in TYPES_BONUS.items()],
+                 'duree_max': DUREE_BONUS_MAX, 'en_cours': en_cours, 'programme': programme, 'en_ligne': etat_jeu(db), 'maintenant': t}
+
+
+def nombre_strict(v):
+    """Un vrai nombre (jamais un booléen), ou un texte qui n'est qu'un nombre (« 2 », « 1,5 ») ; sinon None."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v) if abs(v) < 1e9 else None  # écarte aussi l'infini et NaN
+    if isinstance(v, str) and re.fullmatch(r'\d{1,4}([.,]\d{1,3})?', v.strip()):
+        return float(v.strip().replace(',', '.'))
+    return None
+
+
+def lire_bonus(b, t):
+    """Demande du panel pour UN bonus → (sorte, réglage à écrire, texte du journal). Tout ce qui sort des bornes est refusé (400).
+    Lancer : {type, multiplicateur (ou actif: true pour le butin de fête), heures (1 à 336), texte}.
+    Arrêter : {type, arreter: true} ou multiplicateur 1 (ce qu'envoie l'ancien panel) ou actif: false. Sans « type » = pièces."""
+    type_ = b.get('type', 'pieces')
+    if not isinstance(type_, str) or type_ not in TYPES_BONUS:
+        raise Erreur(400, 'Sorte de bonus inconnue.')
+    info = TYPES_BONUS[type_]
+    texte = ' '.join(nettoyer(b.get('texte'), 40).split())  # sur UNE ligne (bandeau du jeu, fin de partie, liste du panel)
+    arret, mult = b.get('arreter') is True, None
+    if not arret and info['valeurs']:
+        # sans multiplicateur : « arrêter » seulement pour les pièces (ce que faisait l'ancien panel) ; les autres sortes le demandent
+        if b.get('multiplicateur') is None and type_ != 'pieces':
+            raise Erreur(400, 'Bonus invalide : multiplicateur manquant.')
+        mult = nombre_strict(b['multiplicateur']) if b.get('multiplicateur') is not None else 1.0
+        if mult is None:
+            raise Erreur(400, 'Bonus invalide.')
+        if mult == 1:
+            arret = True
+        elif mult not in info['valeurs']:
+            permis = [f'{v:g}'.replace('.', ',') for v in info['valeurs']]
+            raise Erreur(400, f"Multiplicateur : {', '.join(permis[:-1])} ou {permis[-1]} (1 pour arrêter).")
+    elif not arret:
+        if b.get('actif') is False:
+            arret = True
+        elif b.get('actif') is not True:
+            raise Erreur(400, 'Bonus invalide.')
+    if arret:
+        reglage = {'multiplicateur': 1.0, 'fin': 0, 'texte': texte if type_ == 'pieces' else ''} if info['valeurs'] else {'actif': False, 'fin': 0, 'texte': ''}
+        return type_, reglage, 'bonus arrêté' if type_ == 'pieces' else f"bonus {info['court']} arrêté"
+    heures = nombre_strict(b.get('heures'))
+    if heures is None or heures != int(heures) or not 1 <= heures <= DUREE_BONUS_MAX:
+        raise Erreur(400, 'Durée du bonus : entre 1 heure et 14 jours.')
+    heures = int(heures)
+    duree = f'{heures} h' if heures < 24 or heures % 24 else f'{heures // 24} j'
+    reglage = {'fin': t + heures * 3600, 'texte': texte, 'debut': t}
+    if info['valeurs']:
+        reglage['multiplicateur'] = mult
+        action = f'bonus pièces x{mult:g}' if type_ == 'pieces' else f"bonus {info['court']} x{mult:g} ({duree})"
+    else:
+        reglage['actif'] = True
+        action = f"bonus {info['court']} lancé ({duree})"
+    return type_, reglage, action
 
 
 def admin_jeu_modifier(req, db):
     s = session_admin(req, db, ecriture=True, permission='annonce')
     d = req.json()
+    t = maintenant()
+    # tout est vérifié AVANT d'écrire quoi que ce soit (une demande refusée ne change rien)
+    bonus = lire_bonus(d['bonus'], t) if isinstance(d.get('bonus'), dict) else None
     if isinstance(d.get('annonce'), dict):
         a = d['annonce']
         texte = nettoyer(a.get('texte'), 200)
         style = a.get('style') if a.get('style') in STYLES_ANNONCE else 'info'
         ecrire_reglage(db, 'annonce', {'texte': texte, 'style': style, 'active': bool(a.get('active')) and bool(texte)})
         journaliser(db, s, 'annonce ' + ('affichée' if a.get('active') and texte else 'cachée'), 'jeu', 'annonce', {'texte': texte, 'style': style}, req=req)
-    if isinstance(d.get('bonus'), dict):
-        b = d['bonus']
-        try:
-            mult = float(b.get('multiplicateur') or 1)
-            heures = int(b.get('heures') or 0)
-        except (TypeError, ValueError):
-            raise Erreur(400, 'Bonus invalide.')
-        if mult not in (1, 1.5, 2, 3):
-            raise Erreur(400, 'Multiplicateur : 1, 1,5, 2 ou 3.')
-        if mult > 1 and not 1 <= heures <= 24 * 14:
-            raise Erreur(400, 'Durée du bonus : entre 1 heure et 14 jours.')
-        bonus = {'multiplicateur': mult, 'fin': maintenant() + heures * 3600 if mult > 1 else 0, 'texte': nettoyer(b.get('texte'), 40)}
-        ecrire_reglage(db, 'bonus', bonus)
-        journaliser(db, s, f'bonus pièces x{mult:g}' if mult > 1 else 'bonus arrêté', 'jeu', 'bonus', bonus, req=req)
+    if bonus:
+        type_, reglage, action = bonus
+        ecrire_reglage(db, cle_bonus(type_), reglage)
+        if type_ == 'eclats':  # arrêté ou remplacé : les parties en cours ne gardent pas l'ancien multiplicateur
+            gestion.fermer_bonus_eclats(db)
+        journaliser(db, s, action, 'jeu', cle_bonus(type_), reglage, req=req)
+    if d.get('arreter_tout') is True:  # bouton « Arrêter tous les bonus »
+        arretes = [k for k in TYPES_BONUS if bonus_en_cours(db, k, t)]
+        for k in arretes:
+            ecrire_reglage(db, cle_bonus(k), {'multiplicateur': 1.0, 'fin': 0, 'texte': ''} if TYPES_BONUS[k]['valeurs'] else {'actif': False, 'fin': 0, 'texte': ''})
+        gestion.fermer_bonus_eclats(db)  # même si le bonus d'éclats venait de finir tout seul : plus de « garde » pour personne
+        journaliser(db, s, f'tous les bonus arrêtés ({len(arretes)})', 'jeu', 'bonus', {'arretes': arretes}, req=req)
     return admin_jeu(req, db)
 
 
@@ -1422,6 +1596,7 @@ def traiter(req):
             if _compteur[0] % 50 == 1:
                 gestion.sauvegarde_auto_si_besoin()
             robot.passage_auto_si_besoin()  # robot modérateur : une fois par jour (test en mémoire, voir robot.py)
+            tournois.avancer_si_besoin()  # tournois automatiques : rapide, avec un verrou, jamais bloquant
             # protection contre les doubles actions : un même clic (X-Action) n'est jamais exécuté deux fois
             if not public and req.methode != 'GET':
                 cle_action = req.entete('X-Action')
@@ -1458,6 +1633,13 @@ import gestion  # noqa: E402
 ROUTES[:0] = gestion.ROUTES
 import robot  # noqa: E402  (robot modérateur quotidien : signalements, avis)
 ROUTES[:0] = robot.ROUTES
+import passe_royal  # noqa: E402  (gemmes 💎 + Passe Royal : docs/PLAN-PASSE-ROYAL.md)
+ROUTES[:0] = passe_royal.ROUTES
+import tournois  # noqa: E402  (tournois automatiques : docs/PLAN-TOURNOIS.md)
+ROUTES[:0] = tournois.ROUTES
+for _module in (passe_royal, tournois):
+    for _perm, _roles in _module.PERMISSIONS.items():
+        PERMISSIONS.setdefault(_perm, set(_roles))
 
 
 # ---------------------------------------------------------------- ligne de commande

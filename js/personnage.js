@@ -79,9 +79,13 @@ function matTenue(F, nomCase, c) {
   return mat('tf' + f.slug + nomCase + niveau + (f.teinte ? c : ''), () => {
     const T = f.taille || 256;
     const [x, y, w, h] = (f.cases || {})[nomCase] || [0, 0, T, T];
+    // Passe (correctif du 28 déc. 2026) : les UV de personnage.glb suivent la règle glTF (v = 0 en HAUT de l'image), alors que
+    // TextureLoader charge les images avec flipY = true : chaque case était dessinée à l'envers (« STAFF » retourné dans le dos).
+    // flipY = false : la ligne du haut de l'image est v = 0, et la case [x, y, w, h] (pixels depuis le haut) commence à y / T.
     const decoupe = source => {
       const t = source.clone();
-      t.repeat.set(w / T, h / T); t.offset.set(x / T, 1 - (y + h) / T);
+      t.flipY = false;
+      t.repeat.set(w / T, h / T); t.offset.set(x / T, y / T);
       t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
       t.needsUpdate = true;
       return t;
@@ -294,7 +298,8 @@ function tenue(id, c, peau, hd = false, sansFiche = false) {
 const CHAPEAUX_COUVRANTS = new Set(['casquette', 'bonnet', 'cowboy', 'toque', 'hautdeforme', 'viking', 'tricorne', 'helice', 'sorcier', 'casquepompier',
   'cone_de_minuit', 'minuit_pile']); // Nouvel An 2027 : les cheveux ne passent pas à travers
 // casques et capuches qui enveloppent toute la tête (rapport de la session modélisation) : cheveux cachés
-const CHAPEAUX_CACHE_CHEVEUX = new Set(['casquette_code', 'heaume', 'heaume_des_ruines', 'casque_polaire', 'casque_retro', 'capuche_nuageuse', 'capuche_sylvestre', 'capuche_lunaire']);
+const CHAPEAUX_CACHE_CHEVEUX = new Set(['casquette_code', 'heaume', 'heaume_des_ruines', 'casque_polaire', 'casque_retro', 'capuche_nuageuse', 'capuche_sylvestre', 'capuche_lunaire',
+  'bonnet_de_nuit_etoile']); // Passe : le bonnet du Passe Royal couvre les cheveux
 function chapeau(id, c, blender = false) {
   if (blender) {
     const bl = modeleGlb('chapeau_' + id);
@@ -1154,7 +1159,9 @@ function pistesDe(g, u, clip) {
     for (const piste of clip.tracks) {
       const { nodeName, propertyName } = THREE.PropertyBinding.parseTrackName(piste.name);
       const noeud = g.getObjectByName(nodeName);
-      if (noeud && (propertyName === 'quaternion' || propertyName === 'position')) liste.push({ noeud, nom: nodeName, prop: propertyName, interp: piste.createInterpolant() });
+      // Passe : l'échelle n'est lue que pour les accessoires d'émote (prop_…) ; les articulations n'ont jamais d'échelle
+      const echelle = propertyName === 'scale' && nodeName.startsWith('prop_');
+      if (noeud && (propertyName === 'quaternion' || propertyName === 'position' || echelle)) liste.push({ noeud, nom: nodeName, prop: propertyName, interp: piste.createInterpolant() });
     }
     u.pistes.set(clip, liste);
   }
@@ -1166,8 +1173,35 @@ function appliquerClip(g, u, clip, t, poids = 1, filtre = null) {
     const val = p.interp.evaluate(t);
     if (poids >= 1) p.noeud[p.prop].fromArray(val);
     else if (p.prop === 'quaternion') p.noeud.quaternion.slerp(_q.fromArray(val), poids);
-    else p.noeud.position.lerp(_v.fromArray(val), poids);
+    else p.noeud[p.prop].lerp(_v.fromArray(val), poids);
   }
+}
+// Passe : accessoires d'une émote (soleil du Grand Étirement, anneau d'eau et île du Réveil de l'Île) : fiche.accessoires.
+// Clonés dans le groupe du personnage AVANT que pistesDe lise les pistes du clip (elles les animent : position, rotation,
+// échelle), retirés à la fin de l'émote ou si elle est coupée (le cache des pistes de ce clip est alors oublié).
+function accrocherAccessoires(g, u, f, clip) {
+  if (u.accEmote || !Array.isArray(f.accessoires) || !f.accessoires.length) return;
+  const liste = [];
+  for (const a of f.accessoires) {
+    const nom = a && typeof a.objet === 'string' ? a.objet : null;
+    const o = nom && modeleGlb(nom, { ombres: false });
+    if (!o) continue;
+    o.name = nom;
+    o.scale.setScalar(0.001); // caché tant que sa piste ne l'a pas fait apparaître
+    o.userData.accessoireEmote = true;
+    g.add(o);
+    liste.push(o);
+  }
+  if (!liste.length) return; // modèles pas encore chargés : on réessaie à l'image suivante (l'émote se joue déjà sans eux)
+  if (u.pistes) u.pistes.delete(clip); // relu avec les accessoires
+  u.accEmote = { liste, clip };
+}
+function retirerAccessoires(u) {
+  const a = u.accEmote;
+  if (!a) return;
+  for (const o of a.liste) o.removeFromParent();
+  if (u.pistes) u.pistes.delete(a.clip);
+  u.accEmote = null;
 }
 function jouerClipEmote(g, u, clip, f) {
   const d = clip.duration || f.duree || 1;
@@ -1254,14 +1288,18 @@ export function animerPersonnage(g, dt, etat) {
   const balance = Math.sin(u.phase) * amp * 0.75;
   remettre(u);
   if (etat.emote && etat.auSol !== false) {
-    if (u.emote !== etat.emote) { u.emote = etat.emote; u.emoteT = 0; u.mainArme.visible = false; }
+    if (u.emote !== etat.emote) { retirerAccessoires(u); u.emote = etat.emote; u.emoteT = 0; u.mainArme.visible = false; }
     u.emoteT += dt;
     const f = ficheEmote(etat.emote);
     const clip = f && clipAnimation(f.clip);
-    if (clip) jouerClipEmote(g, u, clip, f);
+    if (clip) {
+      accrocherAccessoires(g, u, f, clip); // Passe : avant pistesDe (dans jouerClipEmote)
+      jouerClipEmote(g, u, clip, f);
+    }
     else poseEmote(u, etat.emote, u.emoteT);
   } else {
     if (u.emote) { u.emote = null; u.mainArme.visible = true; }
+    retirerAccessoires(u); // Passe : émote finie ou coupée
     if (!etat.auSol) {
       u.jg.rotation.x = 0.5; u.jd.rotation.x = -0.2;
       u.genouG.rotation.x = -0.9; u.genouD.rotation.x = -0.4;

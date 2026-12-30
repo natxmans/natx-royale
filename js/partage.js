@@ -1,6 +1,8 @@
 // Règles communes à l'hôte et aux invités : zone, dirigeable, cases de construction.
 import { CASE, DEMI, ECHELLE } from './monde.js';
 import { borner } from './outils.js';
+import { moduleDe } from './modes.js'; // Modes : les nouveaux modes (js/mode_*.js)
+import { cartePrete } from './cartes.js'; // Modes : les cartes des modes (js/carte_*.js)
 
 // ---------- Zone qui rétrécit ----------
 // [attente, durée du rétrécissement, rayon visé, dégâts par seconde]
@@ -10,13 +12,20 @@ const T1 = 1 + (ECHELLE - 1) * 0.6, T2 = 1 + (ECHELLE - 1) * 0.3;
 const PLAN = [[100 * T1, 45 * T1, 150 * K, 1], [60 * T1, 35 * T1, 85 * K, 2], [50 * T2, 28 * T2, 45 * K, 4], [40, 22, 22 * K, 6], [30, 20, 8, 8], [25, 25, 0, 10]];
 
 export const VITESSES_ZONE = { lente: 1.45, normale: 1, rapide: 0.62, eclair: 0.38 };
+// Modes : sur une carte de mode (finie par O.finirCarte), tout est à l'échelle de son rayon de jeu R ; sur l'île
+// (carteFinie absent), R = DEMI et le calcul est EXACTEMENT celui d'avant (mêmes tirages, dans le même ordre).
+const planCarte = R => { const k = R / 200; return [[100, 45, 150 * k, 1], [60, 35, 85 * k, 2], [50, 28, 45 * k, 4], [40, 22, 22 * k, 6], [30, 20, Math.min(8, 8 * k), 8], [25, 25, 0, 10]]; };
 export function creerPlanZone(r, monde, options = {}) {
   const etapes = [];
-  const R0 = DEMI * 1.45;
+  const carte = !!(monde && monde.carteFinie); // Modes
+  const R = carte ? monde.rayonJeu : DEMI; // Modes
+  const R0 = R * 1.45;
   // Entraînement : la zone ne bouge jamais
   if (options.entrainement) return [{ debut: 1e7, fin: 1e7 + 1, x0: 0, z0: 0, r0: R0, x1: 0, z1: 0, r1: R0, deg: 0 }];
+  // Modes : carte sans zone (zoneCarte { type: 'aucune' }) : une zone immobile qui ne fait jamais mal
+  if (carte && monde.zoneCarte && monde.zoneCarte.type === 'aucune') return [{ debut: 1e7, fin: 1e7 + 1, x0: 0, z0: 0, r0: R0, x1: 0, z1: 0, r1: R0, deg: 0 }];
   // Mêlée : une petite zone qui ne bouge pas, autour d'un lieu de l'île
-  const fixe = (MODES[options.mode] || {}).zoneFixe;
+  const fixe = carte ? 0 : (MODES[options.mode] || {}).zoneFixe; // Modes : pas sur une carte de mode
   if (fixe) {
     const lieux = (monde.lieux || []).filter(l => !l.cote);
     const l = lieux.length ? lieux[Math.floor(r() * lieux.length)] : { x: 0, z: 0 };
@@ -24,10 +33,10 @@ export function creerPlanZone(r, monde, options = {}) {
   }
   const k = VITESSES_ZONE[options.vitesseZone] || 1;
   let cx = 0, cz = 0, rayon = R0, t = 0;
-  for (const [att0, ret0, rc, deg] of PLAN) {
+  for (const [att0, ret0, rc, deg] of (carte ? planCarte(R) : PLAN)) { // Modes : plan à l'échelle de la carte
     const att = att0 * k, ret = ret0 * k;
     let nx = cx, nz = cz;
-    const marge = rayon === R0 ? DEMI * 0.42 : (rayon - rc) * 0.85;
+    const marge = rayon === R0 ? R * 0.42 : (rayon - rc) * 0.85; // Modes : R (= DEMI sur l'île)
     for (let k = 0; k < 40; k++) {
       const a = r() * Math.PI * 2, d = Math.sqrt(r()) * marge;
       nx = cx + Math.cos(a) * d; nz = cz + Math.sin(a) * d;
@@ -57,7 +66,13 @@ export function etatZone(etapes, t) {
 
 // ---------- Dirigeable qui traverse l'île ----------
 // cible = un point au-dessus duquel le dirigeable doit passer (la petite zone de la Mêlée)
-export function creerDirigeable(r, cible = null) {
+export function creerDirigeable(r, cible = null, monde = null) {
+  // Modes : sur une carte de mode à dirigeable (Gorges, Lune…), il traverse le rayon de jeu, plus court et plus bas
+  if (monde && monde.carteFinie) {
+    const R = monde.rayonJeu, a = r() * Math.PI * 2, decal = (r() - 0.5) * R * 0.46;
+    const px = -Math.sin(a) * decal, pz = Math.cos(a) * decal, L = R * 0.96;
+    return { ax: -Math.cos(a) * L + px, az: -Math.sin(a) * L + pz, bx: Math.cos(a) * L + px, bz: Math.sin(a) * L + pz, duree: Math.max(22, Math.round(40 * R / 240)), y: 120 };
+  }
   const a = r() * Math.PI * 2, decal = (r() - 0.5) * (cible ? 40 : 120 * ECHELLE);
   const px = (cible ? cible.x : 0) - Math.sin(a) * decal, pz = (cible ? cible.z : 0) + Math.cos(a) * decal;
   const L = cible ? DEMI * 0.96 / ECHELLE : DEMI * 0.96;
@@ -182,7 +197,42 @@ export const MODES = {
     regle: 'Pas de zone, munitions et matériaux à volonté, tu réapparais. Réussis les 3 défis pour gagner !',
   },
 };
+// ---------- Modes : modes et cartes réservés au staff (docs/PLAN-MODES-ET-CARTES.md § 4.6 à 4.9) ----------
+// Les nouveaux modes proposés cette saison (PAS de Bataille Flocon : gardée pour l'an prochain). Un mode n'est ajouté à
+// MODES que si son module (js/mode_*.js) ET sa carte sont prêts ; il est marqué « reserve » : seuls le staff (badge
+// vérifié par le serveur) et les joueurs à qui l'espace admin l'a ouvert (modes_ouverts) le voient dans le menu.
+export const MODES_RESERVES = ['rouges_bleus'];
+for (const id of MODES_RESERVES) {
+  const mod = moduleDe(id);
+  if (mod && cartePrete(mod.regles.carte)) MODES[id] = { ...mod.regles, reserve: true };
+}
+// La nouvelle carte de 4 modes qui existent déjà (sinon ils restent sur l'île) ; réservée elle aussi (clé « carte:<id> »)
+export const NOUVELLES_CARTES = { melee: 'tourbillon', entrainement: 'camp', tireurs: 'gorges', lune: 'lune' };
+// acces = { staff: true/false, ouverts: [clés] } (clés : nom du mode, ou « carte:<id> » pour une nouvelle carte)
+export const accesOuvert = (cle, acces) => !!(acces && (acces.staff === true || (Array.isArray(acces.ouverts) && acces.ouverts.includes(cle))));
+// mode REÇU de l'hôte : n'importe quel mode connu (c'est l'invité qui vérifie ensuite le badge de l'hôte)
 export const modeValide = m => (MODES[m] ? m : 'br');
+export const modeConnu = modeValide;
+// mode proposé dans le menu / lancé par l'hôte : un mode réservé seulement avec l'accès
+export const modeDisponible = (id, acces) => !!MODES[id] && (!MODES[id].reserve || accesOuvert(id, acces));
+export const modeChoisi = (id, acces) => (modeDisponible(id, acces) ? id : 'br');
+// La nouvelle carte qu'on PEUT choisir pour ce mode (null s'il n'y en a pas, ou si elle n'est pas prête ou pas ouverte)
+export function carteProposee(mode, acces) {
+  const c = NOUVELLES_CARTES[mode];
+  return c && cartePrete(c) && accesOuvert('carte:' + c, acces) ? c : null;
+}
+// La carte où se joue la partie : celle du mode nouveau, la nouvelle carte voulue (si permise), sinon l'île
+export function carteDuMode(mode, voulue, acces) {
+  const r = MODES[mode];
+  if (r && r.reserve) return r.carte;
+  const c = carteProposee(mode, acces);
+  return c && voulue === c ? c : 'ile';
+}
+// Ce qu'un invité doit vérifier (badge de l'hôte) avant d'accepter une partie : la clé réservée, ou null
+export function cleReservee(mode, carte) {
+  if (MODES[mode] && MODES[mode].reserve) return mode;
+  return carte && carte !== 'ile' ? 'carte:' + carte : null;
+}
 export const REGAIN_SOLO = 25;
 // Entraînement : le premier qui réussit les 3 défis gagne
 export const DEFIS_ENTRAINEMENT = [

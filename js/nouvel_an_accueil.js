@@ -1,21 +1,29 @@
 // Nouvel An 2027 · La Nuit des Étincelles : l'ACCUEIL et le CHEF D'ORCHESTRE de l'event (plan docs/PLAN-EVENT-NOUVEL-AN.md
 // § 2.5, § 5.4, § 6, § 7).
-// - bandeau « NOUVEL AN 2027 » en haut de la scène du personnage (#sceneJouer) : compte à rebours jusqu'à minuit (heure du
-//   SERVEUR), puis « Bonne année 2027 ! · Résolutions 2/5 · Fin dans 2 j 3 h » ; un clic ouvre la fenêtre de l'event ;
+// - bandeau « NOUVEL AN 2027 » dans la carte d'event de l'accueil A (#placeEvent, en haut de la colonne de gauche ; sans
+//   #placeEvent : en haut de #sceneJouer, comme avant) : compte à rebours jusqu'à minuit (heure du SERVEUR), puis
+//   « Bonne année 2027 ! · Résolutions 2/5 · Fin dans 2 j 3 h » ; un clic ouvre la fenêtre de l'event ;
 // - bouton 🎆 à côté de la boîte de cadeaux (#btnBoite), avec une pastille quand une résolution est à récupérer ;
 // - fenêtre « Nouvel An 2027 » (3 onglets : Ce soir, Cadeaux, Résolutions) ;
 // - les 10 dernières secondes : gros chiffres dorés au milieu de l'accueil (petits en haut en partie), puis l'écran
 //   « Bonne année 2027 ! » avec des confettis ;
 // - le feu d'artifice (js/nouvel_an_feux.js, chargé seulement quand il sert) : grand feu de minuit, petits feux du soir,
 //   « Revoir le feu de minuit » ; préférence du joueur pour les feux EN PARTIE (Tous / Minuit seulement / Aucun) ;
-// - le décor de fête sur l'île (js/nouvel_an_decor.js), posé / enlevé hors partie quand l'event s'allume / s'éteint.
-// Tout est ajouté en JavaScript (index.html et style.css ne changent pas) et SEULEMENT quand l'event est allumé : le reste
-// de l'année, rien n'est téléchargé (ni nouvel_an.css, ni images, ni feux). Allumer / éteindre marche en direct.
+//   ACCUEIL A : l'île n'est plus dessinée sur l'accueil (page Jouer) ; le feu y est dessiné dans un calque à lui, au fond du
+//   lobby (#fondLobby, derrière le perso et sous les panneaux), placé dans la zone libre entre les colonnes ;
+// - accueil A : une touche de fête légère dans le fond du lobby (guirlande, étincelles, ciel qui s'assombrit pendant les
+//   feux), en CSS seulement : aucun modèle 3D en plus ;
+// - le décor de fête sur l'île (js/nouvel_an_decor.js), posé / enlevé hors partie quand l'event s'allume / s'éteint (l'île
+//   se voit encore sur les autres pages du menu ; en partie, jeu.js pose le décor « de partie » dans debutPartie).
+// Tout est ajouté en JavaScript (rien dans index.html sauf #placeEvent et la grille de la Boutique) et SEULEMENT quand l'event
+// est allumé : le reste de l'année, rien n'est téléchargé (ni nouvel_an.css, ni images, ni feux). Allumer / éteindre marche
+// en direct.
 //
 // Ce module ne DÉCIDE de rien qui donne quelque chose : les cadeaux et les résolutions sont vérifiés par le SERVEUR
 // (POST /api/nouvel_an/etat et /reclamer). Le localStorage ne garde que la préférence d'affichage des feux.
 //
 // Branchement (jeu.js, juste après initCadeaux(...)) : voir le plan § 11.2.
+import * as THREE from 'three'; // (accueil A : le calque du feu dans le lobby ; three est déjà chargé par jeu.js)
 import {
   NOUVEL_AN, configurerNouvelAn, reglerNouvelAnServeur, reglerModeNouvelAn, heureServeur, nouvelAnActif, phaseNouvelAn,
   modeNouvelAn, compteARebours, texteCompte, texteDuree, fenetresPetitsFeux, petitsFeuxEntre, surNouvelAn, lireTestLocal,
@@ -197,6 +205,9 @@ function montrerElements() {
   const voir = actifAffiche === true && cssPret;
   dom.bouton.classList.toggle('cache', !voir);
   dom.banniere.classList.toggle('cache', !voir);
+  // accueil A : la carte d'event (#placeEvent) se montre seulement quand elle a quelque chose à montrer
+  const place = dom.banniere.parentElement;
+  if (place && place.id === 'placeEvent') place.classList.toggle('cache', !place.querySelector(':scope > :not(.cache)'));
   if (voir) majBanniere();
 }
 function image(fichier, { classe = '', l = 64, h = 64, alt = '', secours = '' } = {}) {
@@ -225,7 +236,9 @@ function construire() {
   else ($('.droite-entete') || $('#menu') || document.body).append(bouton);
   bouton.onclick = () => { ctx.son?.('clic'); ouvrirNouvelAn(); };
 
-  // bandeau en haut de la scène du personnage (à la place du bandeau de la collab, qui reste dans la Boutique)
+  // bandeau : accueil A = la carte d'event en haut de la colonne de gauche (#placeEvent) ; sinon en haut de la scène du
+  // personnage (comme avant)
+  const place = $('#placeEvent');
   const banniere = document.createElement('button');
   banniere.id = 'nouvelAnBanniere';
   banniere.type = 'button';
@@ -233,7 +246,9 @@ function construire() {
   banniere.setAttribute('aria-label', 'Nouvel An 2027 : ouvrir la fenêtre de l\'event');
   const pic = document.createElement('picture');
   const source = document.createElement('source');
-  source.media = '(max-width: 640px), (max-height: 520px)';
+  // (accueil A : la colonne a toujours la même largeur, le grand bandeau y tient ; seul le téléphone debout, où la carte
+  // prend toute la largeur en une petite ligne, prend celui du téléphone)
+  source.media = place ? '(max-width: 600px) and (orientation: portrait)' : '(max-width: 640px), (max-height: 520px)';
   source.srcset = urlNA('banniere_nouvel_an_mobile.svg');
   const img = document.createElement('img');
   img.className = 'banniere-nouvel-an-img'; img.src = urlNA('banniere_nouvel_an.svg'); img.width = 1600; img.height = 400; img.alt = 'Nouvel An 2027'; img.draggable = false;
@@ -249,7 +264,8 @@ function construire() {
   const pastilleBanniere = document.createElement('span'); pastilleBanniere.className = 'pastille-nouvel-an pastille-banniere-na cache';
   banniere.append(pic, secours, compte, phrase, pastilleBanniere);
   const scene = $('#sceneJouer');
-  if (scene) scene.prepend(banniere); else $('#pageJouer')?.prepend(banniere);
+  if (place) place.append(banniere);
+  else if (scene) scene.prepend(banniere); else $('#pageJouer')?.prepend(banniere);
   banniere.onclick = () => { ctx.son?.('clic'); ouvrirNouvelAn(); };
 
   // calque du compte à rebours (10 dernières secondes) et écran « Bonne année 2027 ! »
@@ -274,7 +290,7 @@ function construire() {
 function majBanniere(t = heureServeur()) {
   if (!dom || dom.banniere.classList.contains('cache')) return;
   const ph = phaseNouvelAn(t), c = compteARebours(t);
-  dom.banniere.classList.toggle('passe', !c);
+  dom.banniere.classList.toggle('apres-minuit-na', !c); // (pas « passe » : c'est la classe du Passe Royal, passe.css)
   if (c && ph !== 'spectacle' && ph !== 'apres') {
     maj(dom.compteDebut, c.total <= N.dureeCompte ? '🕛 ' : '🕛 Minuit dans ');
     maj(dom.compteLong, texteCompte(t));
@@ -289,7 +305,7 @@ function majBanniere(t = heureServeur()) {
 function phraseBanniere(t, ph) {
   if (!Number.isFinite(t)) return 'Le grand feu d\'artifice, c\'est à minuit pile !';
   if (ph === 'compte') return 'Prépare-toi… le feu va partir !';
-  if (ph === 'spectacle') return 'Regarde le ciel au-dessus de l\'île !';
+  if (ph === 'spectacle') return 'Lève les yeux : le grand feu a commencé !';
   if (t < N.minuit) return t < N.minuit - 3600 ? 'Le grand feu d\'artifice, c\'est à minuit pile, pour tout le monde en même temps !' : 'Plus qu\'une heure avant le grand feu !';
   if (!feu.vu && revoirPossible(t) && t < N.minuit + 6 * 3600) return 'Tu as raté le feu ? Revoir le feu de minuit';
   const r = resolutionsRecuperees(), bouts = [];
@@ -509,6 +525,11 @@ function qualiteFeu(enPartie, q) {
   const m = moduleFeux();
   let nom = TEST.qualite || (['basse', 'moyenne', 'haute'].includes(q) ? q : ctx?.reglages?.qualite) || 'moyenne';
   if (!['basse', 'moyenne', 'haute'].includes(nom)) nom = 'moyenne';
+  // Accueil A (correction du 30 déc. 2026) : dans le lobby, la qualité basse donnait un grand feu trop maigre (quelques
+  // gerbes blanches, une fusée sur deux). Le lobby ne dessine pas l'île : le feu y passe en « moyenne » (gerbes de couleur,
+  // toutes les fusées), sur le calque à 1 pixel par point en basse (ratioLobby). Le garde-fou du spectacle redescend
+  // tout seul d'un cran si l'appareil peine. En partie et sur l'ancien accueil : rien ne change.
+  if (!enPartie && feu.lobby && nom === 'basse') nom = 'moyenne';
   return enPartie && m && typeof m.qualiteUnCranPlusBas === 'function' ? m.qualiteUnCranPlusBas(nom) : enPartie ? ({ haute: 'moyenne', moyenne: 'basse' }[nom] || 'basse') : nom;
 }
 function moteur(enPartie, q) {
@@ -533,7 +554,11 @@ function cadreFeu(mode, graine = 0) {
   if (!m) return null;
   if (mode === 'cote') return (feu.cadreCote = m.creerCadre('cote', feu.camera, { centre: { x: 0, z: 0 }, sol: 0, graine, dans: feu.cadreCote }));
   feu.cadre = m.creerCadre(mode, feu.camera, { centre: { x: 0, z: 0 }, sol: 0, dans: feu.cadre });
-  if (mode === 'accueil' && feu.cadre) versZoneLibre(feu.cadre);
+  if (mode === 'accueil' && feu.cadre) {
+    // (accueil A : la fusée qui part est-elle un chiffre de « 2027 » ? le spectacle lance sa fusée n° « prochain »)
+    const s = feu.revoir || feu.grand, f = s && Array.isArray(s.programme) ? s.programme[s.prochain] : null;
+    if (!(feu.lobby && versLobby(feu.cadre, !!f && f.type === 'chiffre'))) versZoneLibre(feu.cadre);
+  }
   return feu.cadre;
 }
 // À l'accueil, le feu se place au-dessus de la zone libre de la page Jouer (#sceneJouer), pas derrière le panneau du menu
@@ -556,6 +581,263 @@ function versZoneLibre(c) {
     c.ecart = borner(Math.min(c.ecart, demi * w * 0.78 - 20), 30, 160);
     c.echelle = borner(c.ecart / 160, 0.45, 1);
   } catch (e) { /* le cadre reste celui du milieu */ }
+}
+
+// ---------- Accueil A : le feu dans le fond du lobby ----------
+// Sur l'accueil A, l'île n'est pas dessinée : le feu (les MÊMES particules, vues par la MÊME caméra qui tourne au-dessus
+// de l'île) est dessiné dans un calque à lui (#fondLobby > canvas.feux-lobby), derrière le perso et sous les panneaux.
+// Le cadre est posé dans la zone libre : entre les deux colonnes (ordinateur, téléphone couché) ou entre la carte du haut et
+// les boutons du bas (téléphone debout), sous la barre du haut ; les éclats dans le haut de cette zone (autour de la tête
+// du perso et au-dessus), les fusées partent du bas de l'écran (de derrière la scène).
+const LOBBY = Object.freeze({
+  hautMin: 10,      // px sous la barre du haut (ou sous la carte du haut) : rien au-dessus
+  basZone: 0.52,    // les éclats les plus bas : à 52 % de la hauteur de la zone libre
+  calmeMax: 30,     // s sans feu (et hors des moments de feux) : le calque est rendu (mémoire de la carte graphique libérée)
+  tete: 0.12,       // le haut de la tête du perso (casquette comprise) : 12 % de la hauteur de sa scène (caméra fixe d'apercu.js)
+});
+const lobby = { zone: null, zoneT: -Infinity, canvas: null, rendu: null, l: 0, h: 0, ratio: 1, qui: null, calme: 0, voile: null,
+  opaciteVoile: -1, fete: null, erreur: null, rendus: 0, cree: 0, grandFeu: false };
+const DEBOUT_NA = '(max-width: 600px) and (orientation: portrait)'; // (téléphone debout : la même règle que accueil.css et nouvel_an.css)
+function surLobbyDom() {
+  const f = document.getElementById('fondLobby'), menu = document.getElementById('menu'), page = document.getElementById('pageJouer');
+  return !!f && !!menu && !menu.classList.contains('cache') && !!page && !page.classList.contains('cache');
+}
+// La zone libre de l'accueil A, en px CSS (mesurée au plus 2 fois par seconde : le cadre est demandé à chaque fusée)
+function zoneLobby() {
+  const t = ms();
+  if (lobby.zone && t - lobby.zoneT < 500) return lobby.zone;
+  const L = innerWidth, H = innerHeight;
+  if (!(L > 50 && H > 50)) return null;
+  const ent = document.querySelector('#menu > .entete'), cg = document.querySelector('#pageJouer .col-gauche'), cd = document.querySelector('#pageJouer .col-droite');
+  const re = ent && ent.getBoundingClientRect(), rg = cg && cg.getBoundingClientRect(), rd = cd && cd.getBoundingClientRect();
+  let haut = re && re.height > 0 ? re.bottom : 0, bas = H, gauche = 0, droite = L;
+  // (téléphone debout, pendant le grand feu : la carte du haut s'efface, nouvel_an.css → elle ne compte plus ; la même règle
+  // que le CSS, pas l'opacité du moment : elle s'efface en 0,6 s)
+  const cgEffacee = !!lobby.grandFeu && typeof matchMedia === 'function' && matchMedia(DEBOUT_NA).matches;
+  if ((rg && rg.width > L * 0.6) || (rd && rd.width > L * 0.6)) { // téléphone debout : la carte du haut au-dessus, les boutons en dessous
+    if (rg && rg.height > 0 && !cgEffacee) haut = Math.max(haut, rg.bottom);
+    if (rd && rd.height > 0) bas = Math.min(bas, rd.top);
+  } else {
+    if (rg && rg.width > 0) gauche = Math.max(gauche, rg.right);
+    if (rd && rd.width > 0) droite = Math.min(droite, rd.left);
+  }
+  haut += LOBBY.hautMin;
+  if (droite - gauche < 80) { gauche = 0; droite = L; } // (écran trop étroit : tout l'écran)
+  if (bas - haut < 80) { haut = Math.min(haut, H * 0.2); bas = Math.max(bas, H * 0.8); }
+  lobby.zone = { gauche, droite, haut, bas, L, H };
+  lobby.zoneT = t;
+  return lobby.zone;
+}
+// L'altitude (m) d'un point au-dessus de l'origine du cadre qui tombe à la hauteur py (px CSS) de l'écran (recherche par
+// moitiés : la caméra regarde un peu vers le bas, plus haut = plus haut à l'écran, tant que le point est devant elle)
+function altitudePourPx(c, cam, py, H) {
+  const cible = 1 - 2 * py / H;
+  const v = feu.vAlt || (feu.vAlt = c.origine.clone());
+  let bas = -1500, haut = 1200;
+  for (let i = 0; i < 28; i++) {
+    const m = (bas + haut) / 2;
+    v.copy(c.origine); v.y = m; v.project(cam);
+    if (v.y < cible) bas = m; else haut = m;
+  }
+  return (bas + haut) / 2;
+}
+// Le cadre 'accueil' déplacé dans la zone libre du lobby. Renvoie false (et ne change rien) si ça ne se calcule pas.
+// chiffre = la fusée est un chiffre de « 2027 » : il s'écrit AU-DESSUS de la tête du perso (pas derrière elle).
+function versLobby(c, chiffre = false) {
+  const cam = feu.camera, z = zoneLobby();
+  if (!cam || !z || !cam.projectionMatrix || typeof c.origine.clone !== 'function') return false;
+  const avant = { o: c.origine.clone(), ecart: c.ecart, echelle: c.echelle, bas: c.altitude.bas, haut: c.altitude.haut, sol: c.sol };
+  try {
+    cam.updateMatrixWorld(); // (sur l'accueil A, le jeu ne dessine pas l'île : la caméra n'est pas mise à jour ailleurs)
+    const { L, H } = z;
+    // 1) de côté : le milieu du feu au milieu de la zone libre, largeur limitée à la zone (comme versZoneLibre)
+    const cible = (z.gauche + z.droite) / L - 1, demi = (z.droite - z.gauche) / L;
+    const v = feu.vZone || (feu.vZone = c.origine.clone());
+    v.copy(c.origine); v.y = c.sol + (c.altitude.bas + c.altitude.haut) / 2;
+    v.project(cam);
+    if (!Number.isFinite(v.x) || v.z <= -1 || v.z >= 1) throw new Error('hors champ');
+    const d = Math.hypot(c.origine.x - cam.position.x, c.origine.z - cam.position.z);
+    const tanV = Math.tan((cam.fov || 60) * Math.PI / 360);
+    const w = d * tanV * (cam.aspect || L / H); // demi-largeur vue (m) à la distance du feu
+    c.origine.addScaledVector(c.droite, (cible - v.x) * w);
+    c.ecart = borner(demi * w * 0.78 - 20, 24, 160);
+    c.echelle = borner(c.ecart / 160, 0.3, 1); // (pas de plancher à 0,45 : « 2027 » ne se chevauche pas sur un écran étroit)
+    // 2) en hauteur : les éclats dans le haut de la zone libre (une demi-pivoine de marge sous la barre du haut)
+    const pxParM = H / (2 * tanV * Math.max(1, d));
+    const marge = Math.max(40 * c.echelle * pxParM, 26 * c.echelle * pxParM + 6); // (rayon d'une pivoine ; moitié d'un chiffre)
+    const yHaut = z.haut + marge;
+    const yBas = Math.max(yHaut + 30, z.haut + (z.bas - z.haut) * LOBBY.basZone);
+    const altHaut = altitudePourPx(c, cam, yHaut, H), altBas = altitudePourPx(c, cam, yBas, H);
+    if (!Number.isFinite(altHaut) || !Number.isFinite(altBas) || altHaut < altBas + 5) throw new Error('zone trop petite');
+    c.altitude.haut = altHaut; c.altitude.bas = altBas;
+    // 3) les fusées montent du bas de l'écran (de derrière la scène du perso)
+    const sol = altitudePourPx(c, cam, H + 12, H);
+    c.sol = Math.min(Number.isFinite(sol) ? sol : c.sol, altBas - 30);
+    c.origine.y = c.sol;
+    // 4) un chiffre de « 2027 » : entre la barre du haut (ou la carte du haut) et la tête du perso, plus petit s'il le faut,
+    // et au-dessus du perso de côté (sans sortir de la zone libre). Place trop petite : il reste comme les éclats.
+    const rs = chiffre ? document.getElementById('sceneJouer')?.getBoundingClientRect() : null;
+    if (rs && rs.width > 80 && rs.height > 80) {
+      const yTop = z.haut - LOBBY.hautMin + 8, yBot = rs.top + rs.height * LOBBY.tete - 4, dispo = yBot - yTop;
+      const altC = dispo >= 16 ? altitudePourPx(c, cam, (yTop + yBot) / 2, H) : NaN;
+      if (Number.isFinite(altC) && altC > c.sol + 30) {
+        // (un chiffre fait 52 m × échelle de haut, debout : sa hauteur à l'écran pour l'échelle 1, mesurée avec la caméra ;
+        // + 6 px pour l'épaisseur des points)
+        v.copy(c.origine); v.y = altC + 26; v.project(cam); const yh = v.y;
+        v.copy(c.origine); v.y = altC - 26; v.project(cam);
+        const pxUn = (yh - v.y) * H / 2;
+        const ech = borner(Math.min(c.echelle, pxUn > 1 ? (dispo - 6) / pxUn : c.echelle), 0.3, 1);
+        c.ecart *= ech / c.echelle; c.echelle = ech; // (les chiffres plus petits se rapprochent d'autant : « 2027 » garde sa forme)
+        c.altitude.haut = c.altitude.bas = altC;
+        const demi4 = (0.36 * c.ecart + 16 * c.echelle) * pxParM; // (px : du milieu de « 2027 » au bord du dernier chiffre)
+        const xc = z.droite - z.gauche > 2 * demi4 ? borner((rs.left + rs.right) / 2, z.gauche + demi4, z.droite - demi4) : (z.gauche + z.droite) / 2;
+        v.copy(c.origine); v.y = altC; v.project(cam);
+        if (Number.isFinite(v.x)) c.origine.addScaledVector(c.droite, (2 * xc / L - 1 - v.x) * w);
+      }
+    }
+    c.lobby = true;
+    return true;
+  } catch (e) {
+    c.origine.copy(avant.o); c.ecart = avant.ecart; c.echelle = avant.echelle; c.altitude.bas = avant.bas; c.altitude.haut = avant.haut; c.sol = avant.sol;
+    c.lobby = false;
+    return false;
+  }
+}
+
+// Le calque du feu (un petit moteur de dessin à lui, créé une minute avant le feu et rendu après 30 s de calme)
+const ratioLobby = q => Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, q === 'haute' ? 1.5 : q === 'basse' ? 1 : 1.25);
+function tailleLobby(q) {
+  const f = document.getElementById('fondLobby');
+  const l = Math.max(1, Math.round((f && f.clientWidth) || innerWidth)), h = Math.max(1, Math.round((f && f.clientHeight) || innerHeight));
+  const r = ratioLobby(TEST.qualite || q || ctx?.reglages?.qualite);
+  return { l, h, r, px: Math.max(1, Math.round(h * r)) };
+}
+function creerRenduLobby(q) {
+  if (lobby.rendu) return lobby.rendu;
+  if (lobby.erreur) return null;
+  const f = document.getElementById('fondLobby');
+  if (!f) return null;
+  try {
+    const c = document.createElement('canvas');
+    c.className = 'feux-lobby';
+    c.setAttribute('aria-hidden', 'true');
+    c.style.visibility = 'hidden';
+    f.append(c);
+    const r = new THREE.WebGLRenderer({ canvas: c, antialias: false, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: false });
+    r.setClearColor(0x000000, 1); // (noir + « screen » dans le CSS : le noir ne se voit pas, la lumière s'ajoute au fond)
+    lobby.canvas = c; lobby.rendu = r; lobby.l = 0; lobby.h = 0; lobby.qui = null; lobby.calme = 0; lobby.cree++;
+    regleTailleLobby(q);
+    // le matériau du feu préparé tout de suite (pas d'à-coup à la première fusée)
+    const pts = feu.moteur && feu.moteur.points;
+    if (pts && feu.camera) { const vis = pts.visible; pts.visible = true; try { r.compile(pts, feu.camera); } catch (e) { /* préparé à la première image */ } pts.visible = vis; }
+    return r;
+  } catch (e) {
+    console.info('Nouvel An 2027 : pas de calque du feu dans le lobby', (e && e.message) || e);
+    lobby.erreur = String((e && e.message) || e);
+    libererLobby();
+    return null;
+  }
+}
+function regleTailleLobby(q) {
+  if (!lobby.rendu) return;
+  const t = tailleLobby(q);
+  if (t.l === lobby.l && t.h === lobby.h && t.r === lobby.ratio) return;
+  lobby.l = t.l; lobby.h = t.h; lobby.ratio = t.r;
+  lobby.rendu.setPixelRatio(t.r);
+  lobby.rendu.setSize(t.l, t.h, false);
+}
+function libererLobby() {
+  if (lobby.rendu) { try { lobby.rendu.dispose(); lobby.rendu.forceContextLoss(); } catch (e) { /* rien */ } }
+  if (lobby.canvas) lobby.canvas.remove();
+  lobby.rendu = null; lobby.canvas = null; lobby.l = 0; lobby.h = 0; lobby.qui = null; lobby.calme = 0;
+}
+// La touche de fête du lobby (CSS seulement) : un voile qui assombrit le ciel pendant les feux, une guirlande d'ampoules et
+// quelques étincelles qui scintillent. Rien de 3D, rien de téléchargé (nouvel_an.css est déjà là).
+function decorerLobby(oui) {
+  const f = document.getElementById('fondLobby');
+  if (!f) return;
+  f.classList.toggle('fete-nouvel-an', !!oui);
+  if (!oui) {
+    for (const el of [lobby.voile, lobby.fete]) if (el) el.remove();
+    lobby.voile = null; lobby.fete = null; lobby.opaciteVoile = -1;
+    marquerGrandFeu(false);
+    libererLobby();
+    return;
+  }
+  if (!lobby.voile) {
+    lobby.voile = document.createElement('div');
+    lobby.voile.className = 'voile-nouvel-an';
+    lobby.voile.style.opacity = '0';
+    f.append(lobby.voile);
+  }
+  if (!lobby.fete) {
+    const fete = document.createElement('div');
+    fete.className = 'fete-lobby-na';
+    // deux festons de guirlande (0 → 50 %, 50 → 100 %), 9 ampoules chacun ; quelques étincelles dans le ciel
+    const COUL = ['#ffd23f', '#fff6d8', '#ff4f9a', '#3fe0ff'];
+    let html = '<svg class="fil-na" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">'
+      + '<path d="M0 6 Q250 86 500 6 Q750 86 1000 6" fill="none" stroke="rgba(255,236,170,.55)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+    let n = 0;
+    for (const debut of [0, 0.5]) {
+      for (let i = 1; i <= 9; i++) {
+        const x = i / 10, y = 6 + 160 * x * (1 - x); // (sur le fil : la courbe « Q » du chemin SVG, creux de 40 au milieu)
+        html += `<i class="ampoule-na" style="left:${((debut + x * 0.5) * 100).toFixed(2)}%;top:${y.toFixed(1)}%;--c:${COUL[n % COUL.length]};--r:${(-(n * 0.37) % 2.4).toFixed(2)}s"></i>`;
+        n++;
+      }
+    }
+    for (let i = 0; i < 10; i++) {
+      const h = hacherEtincelle(i);
+      html += `<b class="etincelle-na" style="left:${(6 + (h % 880) / 10).toFixed(1)}%;top:${(14 + ((h >>> 10) % 300) / 10).toFixed(1)}%;--d:${(2.2 + ((h >>> 20) % 18) / 10).toFixed(1)}s;--r:${(-((h >>> 5) % 30) / 10).toFixed(1)}s"></b>`;
+    }
+    fete.innerHTML = html;
+    f.append(fete);
+    lobby.fete = fete;
+  }
+  // (ordre dans #fondLobby : aurore, rayons, lucioles, voile, guirlande, calque du feu)
+  if (lobby.canvas) f.append(lobby.canvas);
+}
+// #menu.grand-feu-na pendant le grand feu vu dans le lobby (nouvel_an.css : téléphone debout, la carte du haut s'efface)
+function marquerGrandFeu(oui) {
+  if (lobby.grandFeu === oui) return;
+  lobby.grandFeu = oui;
+  document.getElementById('menu')?.classList.toggle('grand-feu-na', oui);
+  lobby.zoneT = -Infinity; // (la zone libre change : mesurée de nouveau)
+}
+const hacherEtincelle = i => { let h = Math.imul(i + 0x2027, 0x9e3779b1) >>> 0; h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
+
+// Chaque image (fin de majNouvelAn) : voile du ciel, et le feu dessiné dans le calque du lobby quand on est sur l'accueil A
+function majLobby(dt, o) {
+  const mo = feu.moteur, pts = mo && !mo.detruit ? mo.points : null;
+  const ici = !!feu.lobby;
+  marquerGrandFeu(ici && !!feu.grandFenetre);
+  // voile : le ciel du lobby s'assombrit pendant les feux (comme le ciel de fête de l'île)
+  if (lobby.voile) {
+    const n = ici ? Math.round(nuitAccueilNouvelAn() * 50) / 50 : 0;
+    if (n !== lobby.opaciteVoile) { lobby.opaciteVoile = n; lobby.voile.style.opacity = String(Math.round(n * 0.82 * 100) / 100); }
+  }
+  // qui dessine les particules : le lobby ou le jeu. Au changement, tout le tampon est renvoyé à la carte graphique de celui
+  // qui reprend (chacun a sa copie : sans ça, celle qui n'a pas servi garderait de vieilles particules)
+  const qui = ici ? 'lobby' : 'jeu';
+  if (pts && qui !== lobby.qui && mo.tampon) { mo.tampon.clearUpdateRanges(); mo.tampon.needsUpdate = true; }
+  lobby.qui = qui;
+  // le calque existe une minute avant le grand feu, pendant les petits feux, « Revoir » et tant que des particules vivent
+  const besoin = ici && !!pts && (feu.fenetreFeux || pts.visible);
+  if (besoin && !lobby.rendu) creerRenduLobby(o.qualite);
+  if (!lobby.rendu) return;
+  if (besoin) lobby.calme = 0; else lobby.calme += Math.max(0, dt || 0);
+  if (!ici || lobby.calme > LOBBY.calmeMax || !pts) { if (lobby.calme > LOBBY.calmeMax || !pts || !actifAffiche) libererLobby(); else lobby.canvas.style.visibility = 'hidden'; return; }
+  const voir = pts.visible;
+  if (lobby.canvas.style.visibility !== (voir ? 'visible' : 'hidden')) lobby.canvas.style.visibility = voir ? 'visible' : 'hidden';
+  if (!voir) return;
+  regleTailleLobby(o.qualite);
+  try {
+    lobby.rendu.render(pts, feu.camera);
+    lobby.rendus++;
+  } catch (e) {
+    console.warn('Nouvel An 2027 : le calque du feu du lobby a planté', e);
+    lobby.erreur = String((e && e.message) || e);
+    libererLobby();
+  }
 }
 function arreterFeux(detruire = false) {
   for (const s of [feu.grand, feu.revoir, ...feu.bouquets]) if (s) { try { s.arreter(); } catch (e) { /* rien */ } }
@@ -581,6 +863,7 @@ export function revoirFeuDeMinuit() {
 }
 
 function majFeux(t, ph, actif, enPartie, o) {
+  feu.fenetreFeux = false; feu.grandFenetre = false;
   if (!actif || !Number.isFinite(t) || !ctx.scene || feu.module === false) { if (feu.moteur || feu.grand) arreterFeux(!actif); return; }
   const pref = lirePrefFeux();
   const voirMinuit = !enPartie || pref !== 'aucun';
@@ -588,6 +871,9 @@ function majFeux(t, ph, actif, enPartie, o) {
   // (le moteur est prêt une minute avant minuit : le fichier des feux a le temps d'arriver)
   const tempsGrand = t >= N.minuit - 60 && t < N.minuit + N.dureeSpectacle + 30 && ph !== 'eteint' && ph !== 'fini';
   const petits = ph === 'apres' && !feu.revoir && fenetresPetitsFeux().some(([a, b]) => t >= a - 8 && t < b + 10);
+  feu.fenetreFeux = tempsGrand || (petits && voirPetits) || !!feu.revoir || feu.bouquets.length > 0; // (accueil A : le calque du lobby est prêt)
+  // (accueil A, téléphone debout : du coup de minuit aux dernières fusées, et pendant « Revoir », la carte du haut s'efface)
+  feu.grandFenetre = (tempsGrand && t >= N.minuit && t < N.minuit + N.dureeSpectacle + 6) || !!feu.revoir;
   if (!tempsGrand && !petits && !feu.revoir && !feu.bouquets.length) {
     if (feu.moteur) feu.moteur.maj(t, feu.camera, hauteurImage(o), soirFeux(enPartie, o)); // (les dernières particules s'éteignent)
     return;
@@ -641,12 +927,14 @@ function majFeux(t, ph, actif, enPartie, o) {
   mo.maj(t, feu.camera, hauteurImage(o), soirFeux(enPartie, o));
 }
 function hauteurImage(o) {
+  if (feu.lobby) return tailleLobby(o && o.qualite).px; // (accueil A : la hauteur du calque du lobby, en pixels)
   if (o && o.hauteurPx > 0) return o.hauteurPx;
   const c = ctx?.renderer?.domElement;
   if (c && c.height > 0) return c.height;
   return (typeof innerHeight === 'number' ? innerHeight : 800) * Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, 1.5);
 }
-const soirFeux = (enPartie, o) => (enPartie ? borner(Number(o.soir) || 0, 0, 1) : Math.max(nuitAccueilNouvelAn(), 0));
+// (accueil A : le fond du lobby est toujours un ciel de nuit, le feu y garde ses couleurs de nuit)
+const soirFeux = (enPartie, o) => (enPartie ? borner(Number(o.soir) || 0, 0, 1) : feu.lobby ? 1 : Math.max(nuitAccueilNouvelAn(), 0));
 
 // ---------- Ciel de fête de l'accueil (plan § 7) ----------
 // 0,9 pendant le grand feu (montée de T0 − 60 à T0 − 45, descente en 20 s après la fin), 0,6 pendant les petits feux du
@@ -717,7 +1005,15 @@ function majBonneAnnee(t, ph, enPartie, dt) {
   }
   if (bonneAnnee.debut > -Infinity) {
     const age = ms() - bonneAnnee.debut;
-    if (age > bonneAnnee.duree - 700 && !bonneAnnee.enPartie) dom.bonne.classList.add('retrecit'); // (il rejoint le bandeau)
+    if (age > bonneAnnee.duree - 700 && !bonneAnnee.enPartie && !dom.bonne.classList.contains('retrecit')) {
+      // (il rejoint le bandeau : accueil A, la carte d'event en haut à gauche ; sinon en haut au milieu)
+      const r = !dom.banniere.classList.contains('cache') ? dom.banniere.getBoundingClientRect() : null;
+      if (r && r.width > 0 && r.height > 0) {
+        dom.bonne.style.setProperty('--x-retrecit', Math.round(r.left + r.width / 2) + 'px');
+        dom.bonne.style.setProperty('--y-retrecit', Math.round(r.top + r.height / 2) + 'px');
+      } else { dom.bonne.style.removeProperty('--x-retrecit'); dom.bonne.style.removeProperty('--y-retrecit'); }
+      dom.bonne.classList.add('retrecit');
+    }
     if (age > bonneAnnee.duree || cinematique()) { dom.bonne.classList.add('cache'); bonneAnnee.debut = -Infinity; }
   }
   if (bonneAnnee.confettis && !bonneAnnee.confettis.maj(Math.min(0.1, Math.max(0, dt || 0)))) { bonneAnnee.confettis.detruire(); bonneAnnee.confettis = null; }
@@ -785,6 +1081,7 @@ function appliquer(actif) {
     arreterFeux(true);
     if (bonneAnnee.confettis) { bonneAnnee.confettis.detruire(); bonneAnnee.confettis = null; }
   }
+  decorerLobby(actif); // accueil A : la touche de fête du lobby (et le calque du feu rendu quand l'event s'éteint)
   majDecor(true);
   if (actif) {
     majBanniere();
@@ -860,9 +1157,12 @@ export function majNouvelAn(dt = 0, o = {}) {
   const enPartie = o.enPartie ?? (typeof ctx.enJeu === 'function' ? !!ctx.enJeu() : false);
   feu.enPartie = !!enPartie;
   feu.camera = o.camera || ctx.camera || feu.camera;
+  // accueil A (o.accueil = jeu.js : écran du menu, page Jouer) : l'île n'est pas dessinée, le feu va dans le calque du lobby
+  feu.lobby = !enPartie && actifAffiche === true && !!o.accueil && surLobbyDom();
   majCompte(t, ph, enPartie);
   majBonneAnnee(t, ph, enPartie, dt);
   majFeux(t, ph, actif, enPartie, { ...o, dt });
+  majLobby(dt, o);
   if (actif) {
     const fete = feu.grand && !feu.grandCache && (ph === 'spectacle') ? 0.85 : 0;
     majDecorNouvelAn(feu.camera, t, Math.max(enPartie ? borner(Number(o.soir) || 0, 0, 1) : nuitAccueilNouvelAn(), fete));
@@ -910,7 +1210,7 @@ export function initNouvelAn(c = {}) {
   appliquer(nouvelAnActif());
   setInterval(tic, 1000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden' && actifAffiche) majBanniere(); });
-  if (typeof addEventListener === 'function') addEventListener('resize', () => bonneAnnee.confettis?.redim());
+  if (typeof addEventListener === 'function') addEventListener('resize', () => { bonneAnnee.confettis?.redim(); lobby.zoneT = -Infinity; });
 }
 
 // Pour les tests et la console
@@ -932,7 +1232,14 @@ export function etatAccueilNouvelAn() {
     prefFeux: lirePrefFeux(),
     compte: dom ? { visible: !dom.calque.classList.contains('cache'), chiffre: dom.chiffreAffiche, enPartie: dom.calque.classList.contains('en-partie') } : null,
     bonneAnnee: { vue: bonneAnnee.vue, visible: !!dom && !dom.bonne.classList.contains('cache'), enPartie: bonneAnnee.enPartie, confettis: bonneAnnee.confettis ? bonneAnnee.confettis.liste.length : 0 },
-    banniere: dom ? { visible: !dom.banniere.classList.contains('cache'), debut: dom.compteDebut.textContent, compte: dom.compteLong.textContent, court: dom.compteCourt.textContent, phrase: dom.phrase.textContent } : null,
+    banniere: dom ? { visible: !dom.banniere.classList.contains('cache'), debut: dom.compteDebut.textContent, compte: dom.compteLong.textContent, court: dom.compteCourt.textContent, phrase: dom.phrase.textContent,
+      place: dom.banniere.parentElement ? dom.banniere.parentElement.id || null : null } : null,
+    lobby: { ici: !!feu.lobby, grandFeu: !!lobby.grandFeu, calque: !!lobby.rendu, visible: !!(lobby.canvas && lobby.canvas.style.visibility === 'visible'), rendus: lobby.rendus, cree: lobby.cree,
+      taille: lobby.rendu ? [lobby.l, lobby.h, lobby.ratio] : null, voile: lobby.voile ? Number(lobby.voile.style.opacity) : null, fete: !!lobby.fete,
+      cadre: feu.cadre ? { lobby: !!feu.cadre.lobby, ecart: Math.round(feu.cadre.ecart), echelle: Math.round(feu.cadre.echelle * 100) / 100,
+        bas: Math.round(feu.cadre.altitude.bas), haut: Math.round(feu.cadre.altitude.haut), sol: Math.round(feu.cadre.sol) } : null,
+      zone: lobby.zone ? { g: Math.round(lobby.zone.gauche), d: Math.round(lobby.zone.droite), h: Math.round(lobby.zone.haut), b: Math.round(lobby.zone.bas) } : null,
+      erreur: lobby.erreur },
     bouton: dom ? { visible: !dom.bouton.classList.contains('cache'), pastille: dom.pastille.classList.contains('cache') ? 0 : dom.pastille.textContent } : null,
     fenetre: fenetreOuverte() ? ongletOuvert : null,
     nuit: nuitAccueilNouvelAn(), musique: musiqueMise,

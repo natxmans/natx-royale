@@ -170,6 +170,10 @@ def reglages_cosmetiques(db):
     return {l['cle']: dict(l) for l in db.execute('SELECT * FROM cosmetiques_reglages')}
 
 
+# Passe : Passe Royal et tournois : jamais vendus, ni en cargaison, ni en promotion (docs/PLAN-PASSE-ROYAL.md § 8.3)
+RARETES_EXCLUSIVES = ('passe', 'tournoi')
+
+
 def tous_les_cosmetiques(db):
     """Anciens + 250 nouveaux + ajouts de l'admin, avec les réglages de l'admin appliqués."""
     c = cat()
@@ -194,12 +198,27 @@ def tous_les_cosmetiques(db):
         r = reg.get(o['cle'], {})
         o['nom_origine'], o['rarete_origine'] = o['nom'], o['rarete']
         o['prix_base'] = prix_base.get(o['rarete'])
+        if o['cle'] in NOEL_OBJETS:  # Noël Givré : chaque objet a SON prix (comme dans le jeu) ; pas de prix = exclusif du calendrier
+            o['noel'], o['prix_base'] = True, NOEL_OBJETS[o['cle']][1]
+            o['exclusif'] = 'calendrier' if o['prix_base'] is None else None
+        if o['cle'] in NOUVEL_AN_OBJETS:  # Nouvel An 2027 : prix propre ; pas de prix = offert par un cadeau du serveur, jamais vendu
+            o['nouvel_an'], o['prix_base'] = True, NOUVEL_AN_OBJETS[o['cle']][1]
         for k_r, k_o in (('nom', 'nom'), ('description', 'desc'), ('rarete', 'rarete')):
             if r.get(k_r):
                 o[k_o] = r[k_r]
-        o['prix'] = r['prix'] if r.get('prix') is not None else prix_base.get(o['rarete'])
+        # Passe : objet du Passe Royal (« passe ») ou des tournois (« tournoi ») : le panel affiche « exclusif » au lieu d'un
+        # prix, et il n'est jamais en vente (ligne « en_vente » plus bas) ; la rareté d'ORIGINE compte aussi
+        if o['rarete_origine'] in RARETES_EXCLUSIVES or o['rarete'] in RARETES_EXCLUSIVES:
+            o['exclusif'] = o['rarete_origine'] if o['rarete_origine'] in RARETES_EXCLUSIVES else o['rarete']
+        o['prix'] = r['prix'] if r.get('prix') is not None else o['prix_base']
         o['en_vente'] = (r['en_vente'] != 0) if r.get('en_vente') is not None else not o.get('gratuit')
-        if o.get('ajout') and not o.get('actif_ajout'):
+        if o.get('nouvel_an') and o['prix_base'] is None and r.get('en_vente') is None:  # Nouvel An 2027 : les 2 offerts, pas en vente
+            o['en_vente'] = False
+        if (o.get('ajout') and not o.get('actif_ajout')) or o.get('exclusif'):  # exclusif (calendrier de Noël, Passe Royal, tournois) : jamais vendu
+            o['en_vente'] = False
+        # collab d'une saison passée : le jeu ne la vend plus jamais ; ses possesseurs la gardent, on peut encore l'offrir
+        o['archive'] = bool(o.get('archive'))
+        if o['archive']:
             o['en_vente'] = False
         o['collection'] = r['collection'] if r.get('collection') is not None else o.get('serie')
         o['modifie'] = bool(r)
@@ -208,11 +227,51 @@ def tous_les_cosmetiques(db):
 
 def cles_vendables(db):
     """Objets qui existent VRAIMENT dans le jeu (pour les cadeaux, les cargaisons, les promotions)."""
-    return {o['cle'] for o in tous_les_cosmetiques(db) if o['livre'] and (not o.get('ajout') or o.get('actif_ajout'))}
+    return {o['cle'] for o in tous_les_cosmetiques(db)
+            if o['livre'] and (not o.get('ajout') or o.get('actif_ajout'))
+            and o.get('rarete') not in RARETES_EXCLUSIVES and o.get('rarete_origine') not in RARETES_EXCLUSIVES}  # Passe
 
 
 def esprits_jeu():
     return cat().get('esprits', {})
+
+
+# ================================================================ saison en cours (js/saison.js, lue par extraire_catalogue.py)
+def saison_courte():
+    """Numéro, titre et collab de la saison : l'habillage du panel (aucune donnée de joueur). None si le catalogue ne la connaît pas."""
+    s = cat().get('saison') or {}
+    if not isinstance(s.get('numero'), int):
+        return None
+    c = s.get('collab') or {}
+    return {'numero': s['numero'], 'nom': s.get('nom') or f"Saison {s['numero']}", 'titre': s.get('titre') or '',
+            'collab': {k: c.get(k) for k in ('nom', 'rarete', 'logo', 'couleurs', 'lieu')} if c else None}
+
+
+def stats_saison(db):
+    """Tableau de bord : qui joue déjà à la saison en cours, qui a les objets de sa collab, et ceux des collabs terminées.
+    Tiré des profils envoyés par le jeu (indicatif, comme la page Joueurs) : le jeu de la saison ajoute TOUT SEUL l'objet offert
+    de sa collab (ex. l'Antenne de Bip) à chaque joueur, donc un profil qui l'a = un joueur passé à cette saison."""
+    s = saison_courte()
+    if not s:
+        return None
+    complet = cat().get('saison') or {}
+    objets = [o for o in (complet.get('collab') or {}).get('objets', []) if isinstance(o, dict) and o.get('cle')]
+
+    def avec(cles):  # nombre de profils qui ont AU MOINS UN de ces objets (clé exacte, entre guillemets dans la liste JSON)
+        if not cles:
+            return 0
+        return un(db, 'SELECT COUNT(*) FROM profils WHERE ' + ' OR '.join(['instr(possedes, ?) > 0'] * len(cles)), *('"' + c + '"' for c in cles))
+    offerts = [o['cle'] for o in objets if o.get('gratuit')]
+    s['stats'] = {
+        'profils': un(db, 'SELECT COUNT(*) FROM profils'),
+        'passes': avec(offerts) if offerts else None,  # sans objet offert, on ne sait pas qui est passé à la saison
+        'objet_offert': next((o['nom'] for o in objets if o.get('gratuit')), None),
+        'collab_possesseurs': avec([o['cle'] for o in objets if not o.get('gratuit')]),
+        'collab_objets': [{'cle': o['cle'], 'nom': o.get('nom', o['cle']), 'gratuit': bool(o.get('gratuit')), 'joueurs': avec([o['cle']])} for o in objets],
+        'collabs_finies': [{'nom': f.get('nom'), 'rarete': f.get('rarete'), 'objets': len(f.get('objets', [])), 'possesseurs': avec(f.get('objets', []))}
+                           for f in complet.get('collabs_finies', []) if isinstance(f, dict)],
+    }
+    return s
 
 
 def reglages_esprits(db):
@@ -269,6 +328,16 @@ def api_jeu(req, db):
     # programme du jour : les mini-événements automatiques, et l'heure du serveur (l'horloge du joueur peut être fausse)
     e['programme'] = programme_du_jour(db, t)
     e['maintenant'] = t
+    # Noël Givré : interrupteur de l'admin + dates de l'event (js/noel.js, reglerNoelServeur) ; un ancien jeu ignore cette clé
+    if NOEL_BRANCHE:  # débranché (« c fini noël ») : la clé n'est plus envoyée, comme sur le serveur d'avant
+        e['noel'] = infos_noel(db, t)
+    # Nouvel An 2027 : interrupteur + dates (js/nouvel_an.js) ; crée les 2 cadeaux « pour tout le monde » le moment venu.
+    # Un ancien jeu ignore cette clé.
+    nouvel_an_preparer_cadeaux(db, t)
+    e['nouvel_an'] = nouvel_an_infos(db, t)
+    # Modes : nouveaux modes et nouvelles cartes ouverts à TOUT LE MONDE par l'admin (sinon réservés au staff) ;
+    # js/cadeaux.js etatServeurJeu().modes_ouverts ; liste vide par défaut ; un ancien jeu ignore cette clé
+    e['modes_ouverts'] = modes_ouverts(db)
     return 200, e
 
 
@@ -296,6 +365,28 @@ def livrer_en_attente(db, jid):
         AND NOT EXISTS (SELECT 1 FROM cadeaux_recus r WHERE r.cadeau_id=c.id AND r.joueur_id=?) ORDER BY c.id LIMIT 50""", (t, jid, jid)).fetchall()
     for l in lignes:
         db.execute('INSERT OR IGNORE INTO cadeaux_recus(cadeau_id, joueur_id, recu_le) VALUES (?,?,?)', (l['id'], jid, t))
+
+
+def exclusifs_recus_en_cadeau(db, joueur_id, cles):
+    """Accueil A (correctif du 29 déc. 2026) : les objets exclusifs (Passe Royal, tournois) de la liste « cles » que ce joueur
+    a reçus dans un cadeau OUVERT (livraison du passe ou d'un tournoi, cadeau du staff, code cadeau). Le jeu retire de son
+    casier les objets exclusifs que le serveur ne confirme pas : un cadeau du staff doit donc compter aussi."""
+    cles = set(cles or ())
+    objets = []
+    try:
+        lignes = db.execute("""SELECT c.objets FROM cadeaux_recus r JOIN cadeaux c ON c.id = r.cadeau_id
+            WHERE r.joueur_id=? AND r.ouvert_le IS NOT NULL""", (joueur_id,)).fetchall()
+    except sqlite3.Error:
+        return objets
+    for l in lignes:
+        try:
+            liste = json.loads(l['objets'] or '[]')
+        except (TypeError, ValueError):
+            continue
+        for o in liste if isinstance(liste, list) else []:
+            if isinstance(o, str) and o in cles and o not in objets:
+                objets.append(o)
+    return objets
 
 
 def api_boite(req, db):
@@ -694,6 +785,28 @@ def gagnes_aujourdhui(db, jid, t):
     return un(db, 'SELECT COALESCE(SUM(gagnes), 0) FROM eclats_parties WHERE joueur_id=? AND cree_le>?', jid, t - 86400)
 
 
+def fois(n, mult):
+    """n × multiplicateur, arrondi au plus proche (0,5 vers le haut) : 3 éclats × 1,5 = 5."""
+    return int(n * mult + 0.5)
+
+
+def plafonds_eclats(mult):
+    """Limites par partie et par jour : montées du même facteur pendant un bonus « éclats d'esprit » de l'admin."""
+    return fois(ECLATS_PAR_PARTIE, mult), fois(ECLATS_PAR_JOUR, mult)
+
+
+DUREE_GARDE_BONUS_ECLATS = 3600  # secondes : une partie garde son bonus d'éclats au plus 1 h après son début
+
+
+def fermer_bonus_eclats(db):
+    """L'admin vient d'arrêter (ou de remplacer) le bonus d'éclats : il s'arrête TOUT DE SUITE, aussi dans les parties en cours.
+    Chaque partie qui avait un bonus repart de ce qu'elle a déjà reçu, sans multiplicateur gardé : les éclats déjà comptés
+    restent, les suivants sont comptés au multiplicateur du moment (× 1 si plus de bonus)."""
+    db.execute("""UPDATE eclats_parties SET seg_gagnes=gagnes, bonus=NULL,
+        jeu_total=COALESCE(jeu_total, CAST(gagnes / COALESCE(bonus, 1) AS INTEGER)),
+        seg_total=COALESCE(jeu_total, CAST(gagnes / COALESCE(bonus, 1) AS INTEGER)) WHERE bonus IS NOT NULL""")
+
+
 # Esprit de départ : avant une partie, le joueur choisit un esprit de sa collection et part avec. S'il meurt avec, il le perd :
 # son jeu le dit ici (esprits_perdus), et il faut payer des éclats pour le récupérer (prix selon la rareté).
 PRIX_RECUPERATION = {'commun': 25, 'rare': 40, 'epique': 60, 'legendaire': 100}
@@ -793,9 +906,11 @@ def niveaux_esprits(db, jid):
 
 
 def infos_eclats(db, jid, t):
-    return {'solde': solde_eclats(db, jid), 'prix': {r: list(p) for r, p in PRIX_ECLATS.items()}, 'par_partie': ECLATS_PAR_PARTIE,
-            'par_jour': ECLATS_PAR_JOUR, 'aujourdhui': gagnes_aujourdhui(db, jid, t), 'niveaux': niveaux_esprits(db, jid),
-            'perdus': esprits_perdus(db, jid), 'prix_recuperation': PRIX_RECUPERATION}
+    mult = api.multiplicateur_bonus(db, 'eclats', t)
+    par_partie, par_jour = plafonds_eclats(mult)
+    return {'solde': solde_eclats(db, jid), 'prix': {r: list(p) for r, p in PRIX_ECLATS.items()}, 'par_partie': par_partie,
+            'par_jour': par_jour, 'aujourdhui': gagnes_aujourdhui(db, jid, t), 'niveaux': niveaux_esprits(db, jid),
+            'perdus': esprits_perdus(db, jid), 'prix_recuperation': PRIX_RECUPERATION, 'bonus': mult}
 
 
 def api_esprits_niveaux(req, db):
@@ -835,13 +950,35 @@ def api_eclats_gagner(req, db):
     db.execute('BEGIN IMMEDIATE')
     try:
         t = maintenant()
-        l = db.execute('SELECT gagnes FROM eclats_parties WHERE joueur_id=? AND partie_id=?', (jid, pid)).fetchone()
+        l = db.execute('SELECT gagnes, bonus, cree_le, jeu_total, seg_gagnes, seg_total FROM eclats_parties WHERE joueur_id=? AND partie_id=?',
+                       (jid, pid)).fetchone()
         deja = l['gagnes'] if l else 0
-        voulu = min(total, ECLATS_PAR_PARTIE)
-        credit = max(0, min(voulu - deja, ECLATS_PAR_JOUR - gagnes_aujourdhui(db, jid, t)))
+        # Bonus « éclats d'esprit » lancé par l'admin : lu ICI (jamais dans la demande du jeu) ; les limites montent du même facteur.
+        # Si le bonus finit TOUT SEUL pendant une partie, elle garde son multiplicateur jusqu'au bout, mais au plus 1 heure après
+        # son début (un vieil identifiant de partie réutilisé plus tard ne le garde pas). Si l'ADMIN l'arrête ou le remplace,
+        # fermer_bonus_eclats efface ce qui était gardé : ça s'arrête tout de suite.
+        avant = (l['bonus'] or 1) if l else 1  # multiplicateur du morceau de partie en cours
+        garde = avant if l and t - (l['cree_le'] or 0) < DUREE_GARDE_BONUS_ECLATS else 1
+        mult = max(api.multiplicateur_bonus(db, 'eclats', t), garde)
+        par_partie, par_jour = plafonds_eclats(mult)
+        # Le jeu envoie le TOTAL ramassé dans la partie (sans bonus). La partie est comptée par « morceaux » : quand le
+        # multiplicateur change (bonus lancé, arrêté ou fini), le nouveau ne s'applique qu'aux éclats ramassés APRÈS
+        # (ceux d'avant ne sont jamais multipliés une 2e fois). seg_gagnes / seg_total = reçus / ramassés au début du morceau.
+        jeu_deja = l['jeu_total'] if l and l['jeu_total'] is not None else int(deja / avant)
+        if l and mult == avant:
+            seg_gagnes, seg_total = l['seg_gagnes'] or 0, l['seg_total'] or 0
+        else:
+            seg_gagnes, seg_total = deja, jeu_deja
+        vise = seg_gagnes + fois(max(0, total - seg_total), mult)
+        voulu = min(vise, par_partie)
+        credit = max(0, min(voulu - deja, par_jour - gagnes_aujourdhui(db, jid, t)))
+        if credit or l:
+            db.execute("""INSERT INTO eclats_parties(joueur_id, partie_id, gagnes, cree_le, maj_le, bonus, jeu_total, seg_gagnes, seg_total)
+                VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(joueur_id, partie_id) DO UPDATE SET gagnes=gagnes+excluded.gagnes,
+                maj_le=excluded.maj_le, bonus=excluded.bonus, jeu_total=excluded.jeu_total, seg_gagnes=excluded.seg_gagnes,
+                seg_total=excluded.seg_total""",
+                       (jid, pid, credit, t, t, mult if mult > 1 else None, max(jeu_deja, total), seg_gagnes, seg_total))
         if credit:
-            db.execute("""INSERT INTO eclats_parties(joueur_id, partie_id, gagnes, cree_le, maj_le) VALUES (?,?,?,?,?)
-                ON CONFLICT(joueur_id, partie_id) DO UPDATE SET gagnes=gagnes+excluded.gagnes, maj_le=excluded.maj_le""", (jid, pid, credit, t, t))
             db.execute("""INSERT INTO eclats(joueur_id, solde, gagnes, maj_le) VALUES (?,?,?,?)
                 ON CONFLICT(joueur_id) DO UPDATE SET solde=solde+excluded.solde, gagnes=gagnes+excluded.gagnes, maj_le=excluded.maj_le""", (jid, credit, credit, t))
         db.execute('COMMIT')
@@ -849,7 +986,11 @@ def api_eclats_gagner(req, db):
         db.execute('ROLLBACK')
         raise
     api.joueur_vu(db, jid)
-    return 200, {'solde': solde_eclats(db, jid), 'credites': deja + credit, 'ajoutes': credit, 'plafond': deja + credit < min(total, 100000)}
+    plafond = deja + credit < vise  # une limite a coupé : le reste de la partie ne compte pas
+    # « credites » se compte comme le jeu compte (sans bonus) : sinon le jeu croirait avoir déjà tout envoyé
+    credites = max(0, min(total, seg_total + int((deja + credit - seg_gagnes) / mult)))
+    return 200, {'solde': solde_eclats(db, jid), 'credites': credites, 'ajoutes': credit, 'plafond': plafond,
+                 'bonus': mult, 'par_partie': par_partie, 'par_jour': par_jour}
 
 
 def api_eclats_depenser(req, db):
@@ -1139,24 +1280,55 @@ def infos_staff(db, jid):
     return {'role_nom': role, 'badge': badge_staff(ref_publique(db, jid))} if role else None
 
 
+CODE_PARTIE = r'[A-Z0-9]{4,8}'   # Modes : code d'une partie en ligne (4 lettres/chiffres, js/outils.js codeAleatoire)
+DUREE_BADGE_PARTIE = 12 * 3600   # Modes : un badge de partie vaut 12 h
+
+
+def badge_partie(ref, code, exp):
+    """Modes : preuve que le joueur de cette référence est du staff ET qu'il héberge LA partie de ce code (jusqu'à exp).
+    Le badge staff tout court (badge_staff) passe en clair dans le salon : quelqu'un pouvait le recopier et le montrer
+    dans SA partie. Celui-ci est lié au code de la partie : l'invité le fait vérifier avec le code qu'il a lui-même tapé."""
+    return api.hmac.new(api.secret(), f'partie:{ref}:{code}:{exp}'.encode(), 'sha256').hexdigest()[:32]
+
+
 def api_staff_verifier(req, db):
-    """L'hôte d'une partie vérifie que les joueurs qui portent la Tenue Staff sont vraiment du staff."""
+    """L'hôte d'une partie vérifie que les joueurs qui portent la Tenue Staff sont vraiment du staff.
+    Modes : une entrée { demande: 'partie', code } = l'hôte du staff demande le badge de SA partie (réponse « partie ») ;
+    une entrée { ref, badge, code, exp } = l'invité vérifie le badge de partie de l'hôte (avec le code qu'il a tapé)."""
     d = req.json()
     jid = api.joueur_obligatoire(req, d)
     if not limite(db, 'staff-verif:' + jid, 300, 3600):
         raise Erreur(429, 'Trop de demandes, réessaie plus tard.')
     liste = d.get('liste') if isinstance(d.get('liste'), list) else []
-    ok = []
+    ok, partie, t = [], None, api.maintenant()
     for e in liste[:32]:
-        if not isinstance(e, dict) or not isinstance(e.get('ref'), str) or not isinstance(e.get('badge'), str):
+        if not isinstance(e, dict):
+            continue
+        if e.get('demande') == 'partie':  # Modes : seulement pour soi-même, et seulement si on est vraiment du staff
+            code = e.get('code')
+            if partie is None and isinstance(code, str) and re.fullmatch(CODE_PARTIE, code) and staff_de(db, jid):
+                ref, exp = ref_publique(db, jid), t + DUREE_BADGE_PARTIE
+                partie = {'ref': ref, 'code': code, 'exp': exp, 'badge': badge_partie(ref, code, exp)}
+            continue
+        if not isinstance(e.get('ref'), str) or not isinstance(e.get('badge'), str):
             continue
         ref = e['ref'][:24]
-        if not re.fullmatch(r'[0-9a-f]{6,24}', ref) or not api.hmac.compare_digest(e['badge'][:64], badge_staff(ref)):
+        if not re.fullmatch(r'[0-9a-f]{6,24}', ref):
+            continue
+        if 'code' in e:  # Modes : badge de partie (lié au code, et pas encore périmé)
+            code, exp = e.get('code'), e.get('exp')
+            if not (isinstance(code, str) and re.fullmatch(CODE_PARTIE, code) and isinstance(exp, int) and not isinstance(exp, bool)
+                    and t <= exp <= t + DUREE_BADGE_PARTIE and api.hmac.compare_digest(e['badge'][:64], badge_partie(ref, code, exp))):
+                continue
+        elif not api.hmac.compare_digest(e['badge'][:64], badge_staff(ref)):
             continue
         l = db.execute('SELECT id FROM joueurs WHERE ref=?', (ref,)).fetchone()
         if l and staff_de(db, l['id']):
             ok.append(ref)
-    return 200, {'staff': ok}
+    rep = {'staff': ok}
+    if partie:
+        rep['partie'] = partie
+    return 200, rep
 
 
 # ================================================================ admin : journal, sauvegardes, état du serveur
@@ -1218,6 +1390,8 @@ def admin_sauvegarde_restaurer(req, db):
         src.close()
     db.executescript(api.SCHEMA)
     api.migrer(db)
+    tables_noel(db, forcer=True)  # Noël Givré : une sauvegarde d'avant l'event n'a pas la table du calendrier
+    nouvel_an_assurer_tables(db, forcer=True)  # Nouvel An 2027 : tables revérifiées, cadeaux déjà créés relus dans la base restaurée
     db.execute('INSERT INTO journal(admin_id, action, cree_le, categorie, details) VALUES (NULL,?,?,?,?)',
                (f'base restaurée depuis {nom} par {qui} (état d\'avant gardé : {avant})', maintenant(), 'sauvegardes', json.dumps({'par': qui})))
     return 200, {'ok': True, 'restauree': nom, 'sauvegarde_avant': avant}
@@ -1278,8 +1452,8 @@ def admin_tableau(req, db):
         j = time.strftime('%Y-%m-%d', time.gmtime(debut14 + i * 86400))
         serie.append({'jour': j, **{k: jours.get(j, {}).get(k, 0) for k in ('nouveaux', 'actifs', 'parties', 'cadeaux_ouverts')}})
     activite = []
-    for l in db.execute("SELECT cree_le, mode, nb_joueurs FROM parties GROUP BY partie_id ORDER BY cree_le DESC LIMIT 6"):
-        activite.append({'quand': l['cree_le'], 'texte': f"Partie {l['mode']} à {l['nb_joueurs']} joueurs"})
+    for l in db.execute("SELECT cree_le, mode, nb_joueurs, carte FROM parties GROUP BY partie_id ORDER BY cree_le DESC LIMIT 6"):
+        activite.append({'quand': l['cree_le'], 'texte': f"Partie {texte_mode(l['mode'], l['carte'])} à {l['nb_joueurs']} joueurs"})  # Modes : noms
     for l in db.execute('SELECT cree_le FROM joueurs ORDER BY cree_le DESC LIMIT 4'):
         activite.append({'quand': l['cree_le'], 'texte': 'Nouveau joueur'})
     for l in db.execute('SELECT r.ouvert_le, c.titre FROM cadeaux_recus r JOIN cadeaux c ON c.id=r.cadeau_id WHERE r.ouvert_le IS NOT NULL ORDER BY r.ouvert_le DESC LIMIT 4'):
@@ -1312,6 +1486,7 @@ def admin_tableau(req, db):
     }
     base['serie14'] = serie
     base['activite'] = activite[:15]
+    base['saison'] = stats_saison(db)
     return 200, base
 
 
@@ -1404,7 +1579,9 @@ def admin_joueur(req, db, code):
         'pseudos': [dict(l) for l in db.execute('SELECT pseudo, premier, dernier FROM pseudos_joueurs WHERE joueur_id=? ORDER BY dernier DESC LIMIT 20', (jid,))],
         'profil': profil, 'sanctions': sanctions, 'sanctions_actives': resume_sanctions(db, jid),
         'connexions': [dict(l) for l in db.execute('SELECT jour, premiere, derniere, nb FROM connexions_joueurs WHERE joueur_id=? ORDER BY jour DESC LIMIT 30', (jid,))],
-        'parties': [dict(l) for l in db.execute('SELECT cree_le, mode, nb_joueurs, place, kills, duree FROM parties WHERE joueur_id=? ORDER BY cree_le DESC LIMIT 20', (jid,))],
+        # Modes : + la carte, et le nom du mode (et de la carte si ce n'est pas l'île) pour la fiche
+        'parties': [{**dict(l), 'mode_nom': texte_mode(l['mode'], l['carte'])} for l in db.execute(
+            'SELECT cree_le, mode, nb_joueurs, place, kills, duree, carte FROM parties WHERE joueur_id=? ORDER BY cree_le DESC LIMIT 20', (jid,))],
         'cadeaux': [{'id': l['id'], 'titre': l['titre'], 'expediteur': l['expediteur'] or api.EXPEDITEUR_DEFAUT, 'origine': l['origine'],
                      'recu_le': l['recu_le'], 'ouvert_le': l['ouvert_le'], 'annule_le': l['annule_le']}
                     for l in db.execute("""SELECT c.id, c.titre, c.expediteur, c.origine, r.recu_le, r.ouvert_le, r.annule_le FROM cadeaux_recus r
@@ -1554,7 +1731,7 @@ def admin_cadeaux(req, db):
         conds.append('c.archive_le IS NOT NULL')
     elif etat != 'tous':
         conds.append('c.archive_le IS NULL')
-    if req.query.get('origine') in ('admin', 'cargaison', 'robot', 'export'):
+    if req.query.get('origine') in ('admin', 'cargaison', 'robot', 'export', 'noel', 'nouvel_an'):
         conds.append('c.origine=?'); params.append(req.query['origine'])
     if q:
         hexa = re.sub(r'[^0-9a-f]', '', q.lower())
@@ -1682,6 +1859,11 @@ def admin_cosmetiques(req, db):
         sel = [o for o in sel if o['modifie']]
     elif statut == 'ajouts':
         sel = [o for o in sel if o.get('ajout')]
+    elif statut == 'collab_saison':  # les objets de la collab de la saison en cours (js/saison.js)
+        rar = ((cat().get('saison') or {}).get('collab') or {}).get('rarete')
+        sel = [o for o in sel if rar and o['rarete'] == rar and not o['archive']]
+    elif statut == 'collab_finie':  # collabs des saisons passées : plus en vente, gardées par leurs possesseurs
+        sel = [o for o in sel if o['archive']]
     if q.get('q'):
         m = nettoyer(q['q'], 40).lower()
         sel = [o for o in sel if m in o['nom'].lower() or m in o['id'] or m in (o.get('ref') or '').lower()]
@@ -1711,7 +1893,8 @@ def admin_cosmetiques(req, db):
     return 200, {'total': total, 'trouves': len(sel), 'page': page, 'cosmetiques': sel[page * 60:(page + 1) * 60],
                  'controle': {'doublons': doublons, 'par_categorie': par_cat, 'manquants': sum(1 for o in tous if not o['livre']),
                               'ressources_libres': libres},
-                 'categories': cat().get('categories', []), 'raretes': cat().get('raretes', {}), 'collections': collections}
+                 'categories': cat().get('categories', []), 'raretes': cat().get('raretes', {}), 'collections': collections,
+                 'saison': saison_courte()}
 
 
 def admin_cosmetique_modifier(req, db):
@@ -1733,12 +1916,21 @@ def admin_cosmetique_modifier(req, db):
     if 'rarete' in d:
         if d['rarete'] and d['rarete'] not in cat().get('raretes', {}):
             raise Erreur(400, 'Rareté inconnue.')
+        # Passe : un objet du Passe Royal ou des tournois garde sa rareté (sinon le jeu pourrait le vendre), et aucun autre ne la prend
+        if d['rarete'] and d['rarete'] != o['rarete_origine'] and (o['rarete_origine'] in RARETES_EXCLUSIVES or d['rarete'] in RARETES_EXCLUSIVES):
+            raise Erreur(409, 'Rareté réservée : les objets du Passe Royal et des tournois gardent leur rareté, et aucun autre objet ne peut la prendre.')
         r['rarete'] = d['rarete'] if d['rarete'] and d['rarete'] != o['rarete_origine'] else None
     if 'prix' in d:
         r['prix'] = None if d['prix'] in (None, '') else entier(d['prix'], 0, 100000)
     if 'en_vente' in d:
         if d['en_vente'] and not o['livre']:
             raise Erreur(409, 'Ce cosmétique n\'a pas encore de modèle : il ne peut pas être mis en vente.')
+        if d['en_vente'] and o.get('archive'):
+            raise Erreur(409, 'Collab terminée : cet objet ne peut plus être mis en vente (ceux qui l\'ont le gardent, on peut encore l\'offrir en cadeau).')
+        if d['en_vente'] and o.get('exclusif') in RARETES_EXCLUSIVES:  # Passe
+            raise Erreur(409, 'Exclusif du Passe Royal ou des tournois : cet objet ne se vend jamais (il se gagne seulement en jouant).')
+        if d['en_vente'] and o.get('exclusif'):
+            raise Erreur(409, 'Exclusif du calendrier de Noël : cet objet ne se vend jamais (on peut encore l\'offrir en cadeau).')
         r['en_vente'] = None if d['en_vente'] is None else (1 if d['en_vente'] else 0)
     if 'collection' in d:
         r['collection'] = None if d['collection'] in (None, '') else entier(d['collection'], 1, 999)
@@ -1768,6 +1960,8 @@ def admin_cosmetique_ajouter(req, db):
     rarete = d.get('rarete')
     if rarete not in cat().get('raretes', {}):
         raise Erreur(400, 'Rareté inconnue.')
+    if rarete in RARETES_EXCLUSIVES:  # Passe : un article de boutique ne prend jamais la rareté du Passe Royal ou des tournois
+        raise Erreur(409, 'Rareté réservée au Passe Royal et aux tournois : choisis une autre rareté.')
     tous = tous_les_cosmetiques(db)
     utilises = {(o.get('fichier'), o.get('objet')) for o in tous if o.get('objet')}
     res = next((r for r in cat().get('ressources', []) if r['objet'] == d.get('objet') and r['fichier'] == d.get('fichier')), None)
@@ -1958,6 +2152,8 @@ TYPES_PROGRAMME = {
     'fete': {'nom': 'Butin de fête', 'icone': '🎉', 'texte': "Du butin rare partout sur l'île"},
     'mode': {'nom': 'Mode vedette', 'icone': '🎯', 'texte': 'XP × 2 dans le mode du moment'},
 }
+# Modes : seulement des modes ouverts à TOUS les joueurs. Jamais un mode réservé au staff (Rouges contre Bleus, voir
+# MODES_RESERVES plus bas) ni Bataille Flocon : le « mode vedette » serait proposé à des joueurs qui ne peuvent pas y jouer.
 MODES_VEDETTES = {'br': 'Battle Royale', 'solo': 'Solo', 'duo': 'Duo', 'trio': 'Trio', 'escouade': 'Escouade',
                   'eclair': 'Éclair', 'melee': 'Mêlée', 'tireurs': "Tireurs d'élite", 'lune': 'Lune'}
 RE_HEURE = re.compile(r'([01]\d|2[0-3]):([0-5]\d)')
@@ -2143,6 +2339,1051 @@ def admin_cargaisons(req, db):
     return 200, {'cargaisons': lignes}
 
 
+# ================================================================ Noël Givré (event du 20/12/2026 au 03/01/2027)
+# Plan : docs/PLAN-EVENT-NOEL.md § 6. Le SERVEUR décide de tout ce qui donne quelque chose : l'heure (la sienne, jamais celle
+# du joueur), les cases du calendrier de l'Avent (une seule fois par joueur et par case : c'est la clé primaire de la table qui
+# le garantit, même avec deux demandes en même temps), les récompenses (tirées ici) et les éclats (ajoutés ici). Le jeu
+# (js/noel.js, js/noel_catalogue.js) n'en garde qu'un APERÇU, pour l'affichage.
+# Tout est ici, dans gestion.py : deployer.sh n'envoie que api.py, gestion.py, robot.py et wsgi.py (+ cle_transition.py).
+# Compatibilité avec cle_transition.py (transition de clé de décembre 2026) : au chargement, il remplace api.joueur_obligatoire,
+# api.joueur_du_jeton et api.hacher_ip. Le joueur est donc TOUJOURS reconnu par api.joueur_obligatoire, cherché dans le module
+# api au moment de la demande (jamais une copie gardée au chargement) ; req.ip_hash ne sert qu'aux limites (jamais rangé) ;
+# aucune nouvelle signature avec la clé secrète. Les cases sont rangées par joueur_id : un joueur à qui la transition rend son
+# identifiant retrouve ses cases.
+# Interrupteur de l'admin : réglage « noel » de reglages_jeu = {"mode": "auto" | "on" | "off"} (absent ou inconnu = auto).
+#   auto = allumé du 20/12 00:00 au 03/01 23:59:59 (heure de Paris) ; on = tout allumé même hors des dates (pour essayer avant),
+#   SAUF le calendrier, qui suit toujours les vraies dates (jamais une case en avance) ; off = tout éteint, calendrier compris.
+# Attention aux messages d'erreur : jamais le mot « invalide » hors du 401 du jeton (js/retours.js, avecJeton, ferait oublier
+# son identité au joueur).
+def heure_paris(an, mois, jour, h=0, mi=0, s=0):
+    """Une date et une heure « sur la pendule de Paris » → secondes depuis 1970 (heure universelle)."""
+    t = calendar.timegm((an, mois, jour, h, mi, s))
+    return t - decalage_paris(t - 3600)
+
+
+NOEL_NOM = 'Noël Givré'
+# « c fini noël » (le propriétaire, 26/12/2026) : Noël Givré est DÉBRANCHÉ du serveur. Le code reste ici pour l'an prochain, mais
+# tant que NOEL_BRANCHE vaut False : l'interrupteur vaut toujours « Forcé éteint », GET /api/jeu ne parle plus de Noël, et
+# les routes /api/noel/* et /api/admin/noel n'existent pas (404) : personne ne peut ouvrir une case du calendrier, même
+# depuis la console, et le panel n'a plus de page « Noël Givré » (admin.js). Pour le rallumer : True ici ET dans admin.js.
+NOEL_BRANCHE = False
+NOEL_JOURS = (20, 21, 22, 23, 24, 25)
+NOEL_OUVERTURES = {j: heure_paris(2026, 12, j) for j in NOEL_JOURS}  # 20/12 00:00 = 1797721200 … 25/12 00:00 = 1798153200
+NOEL_DEBUT = NOEL_OUVERTURES[20]
+NOEL_JOUR_J = NOEL_OUVERTURES[25]                # la case du 25 (le gros cadeau) et la fin du compte à rebours du jeu
+NOEL_FIN = heure_paris(2027, 1, 3, 23, 59, 59)   # 03/01/2027 23:59:59 = 1799017199 : la dernière seconde compte encore
+MODES_NOEL = {'auto': 'Automatique', 'on': 'Forcé allumé', 'off': 'Forcé éteint'}
+# Les 10 cosmétiques (mêmes clés que js/noel_catalogue.js et que les lignes L(...) de js/boutique.js) : nom, prix en pièces.
+# Pas de prix = jamais vendu : les 2 exclusifs du calendrier, offerts par la case du 20 et par celle du 25.
+NOEL_OBJETS = {
+    'chapeau:bonnet_givre': ('Bonnet Givré', None),
+    'chapeau:couronne_de_houx': ('Couronne de Houx', 900),
+    'chapeau:bois_givres': ('Bois Givrés', 1200),
+    'dos:hotte_a_cadeaux': ('Hotte à Cadeaux', 1000),
+    'dos:sapin_voyageur': ('Sapin Voyageur', 1300),
+    'dos:ailes_de_givre': ('Ailes de Givre', 1400),
+    'pioche:sucre_d_orge': ("Pioche Sucre d'Orge", 800),
+    'pioche:pain_d_epices': ("Pioche Pain d'Épices", 900),
+    'deltaplane:paquet_volant': ('Paquet Volant', 1100),
+    'deltaplane:aurore_givree': ('Aurore Givrée', None),
+}
+NOEL_EXCLUSIFS = {20: 'chapeau:bonnet_givre', 25: 'deltaplane:aurore_givree'}
+NOEL_BOUTIQUE = tuple(c for c, (_, prix) in NOEL_OBJETS.items() if prix is not None)  # les 8 de la Boutique de Noël
+# § 6.5 : contenu des cases. « fixe » est toujours donné ; « tirage » = UN SEUL des choix (chances sur 100, total 100).
+# pieces / eclats : un nombre, ou (min, max, pas). « objet » : un objet de la Boutique de Noël que le joueur n'a pas encore ;
+# s'il les a tous, ou dans le doute (profil inconnu), les pièces de « secours » À LA PLACE de l'objet (le 24 : 1000 🪙 à la
+# place de l'objet, en plus des 500 🪙 de la case, comme l'aperçu de js/noel_catalogue.js).
+NOEL_CASES = {
+    20: {'fixe': {'objets': ('chapeau:bonnet_givre',), 'pieces': 200}, 'tirage': ()},
+    21: {'fixe': {}, 'tirage': ((60, {'pieces': (300, 500, 50)}), (40, {'eclats': (60, 100, 10)}))},
+    22: {'fixe': {}, 'tirage': ((50, {'pieces': (400, 600, 50)}), (30, {'eclats': (80, 120, 10)}), (20, {'objet': True, 'secours': 800}))},
+    23: {'fixe': {}, 'tirage': ((50, {'pieces': (400, 600, 50)}), (30, {'eclats': (80, 120, 10)}), (20, {'objet': True, 'secours': 800}))},
+    24: {'fixe': {'pieces': 500}, 'tirage': ((50, {'eclats': 150}), (50, {'objet': True, 'secours': 1000}))},
+    25: {'fixe': {'objets': ('deltaplane:aurore_givree',), 'eclats': 250, 'pieces': 1000}, 'tirage': ()},
+}
+EXPEDITEUR_NOEL = 'Calendrier de Noël'
+_tables_noel = set()   # bases où la table du calendrier est déjà vérifiée (une fois par processus)
+_verrou_noel = threading.Lock()
+
+
+COLONNES_NOEL = ('joueur_id', 'jour', 'recompense', 'cadeau_id', 'ouvert_le')
+SQL_TABLE_NOEL = """CREATE TABLE IF NOT EXISTS {nom} (
+            joueur_id TEXT NOT NULL, jour INTEGER NOT NULL, recompense TEXT NOT NULL, cadeau_id INTEGER,
+            ouvert_le INTEGER NOT NULL, PRIMARY KEY (joueur_id, jour))"""
+
+
+def tables_noel(db, forcer=False):
+    """La table du calendrier : créée à la première demande (CREATE TABLE IF NOT EXISTS, une fois par processus et par base).
+    La clé primaire (joueur_id, jour) = une seule case par jour et par joueur, garantie par la base elle-même.
+    AUCUNE empreinte d'adresse (ip_hash) dans cette table (plan § 6.2) : les limites par adresse passent par la table
+    « limites » (limite(db, 'noel:ip:' + …)), et cle_transition.py ne range ainsi pas cette table dans ses « tables ignorées ».
+    Une table faite par une version d'essai (avec ip_hash) est refaite sans cette colonne, en gardant toutes les cases."""
+    if api.BASE in _tables_noel and not forcer:
+        return
+    with _verrou_noel:
+        db.execute(SQL_TABLE_NOEL.format(nom='noel_calendrier'))
+        if 'ip_hash' in {r[1] for r in db.execute('PRAGMA table_info(noel_calendrier)')}:
+            _enlever_ip_noel(db)
+        db.execute('CREATE INDEX IF NOT EXISTS noel_calendrier_jour ON noel_calendrier(jour, ouvert_le)')
+        _tables_noel.add(api.BASE)
+
+
+def _enlever_ip_noel(db):
+    """Refait noel_calendrier sans la colonne ip_hash (copie des cases, tout ou rien : un SAVEPOINT marche aussi bien
+    hors transaction que dans une transaction déjà ouverte)."""
+    colonnes = ', '.join(COLONNES_NOEL)
+    db.execute('SAVEPOINT noel_sans_ip')
+    try:
+        db.execute('DROP TABLE IF EXISTS noel_calendrier_neuf')
+        db.execute(SQL_TABLE_NOEL.format(nom='noel_calendrier_neuf'))
+        db.execute(f'INSERT INTO noel_calendrier_neuf({colonnes}) SELECT {colonnes} FROM noel_calendrier')
+        db.execute('DROP TABLE noel_calendrier')  # (son index part avec elle ; il est recréé juste après)
+        db.execute('ALTER TABLE noel_calendrier_neuf RENAME TO noel_calendrier')
+        db.execute('RELEASE noel_sans_ip')
+    except BaseException:
+        db.execute('ROLLBACK TO noel_sans_ip')
+        db.execute('RELEASE noel_sans_ip')
+        raise
+
+
+def heure_noel():
+    """L'heure du SERVEUR (cherchée dans api au moment de l'appel)."""
+    return api.maintenant()
+
+
+def mode_noel(db):
+    if not NOEL_BRANCHE:  # Noël débranché : toujours éteint, quel que soit le réglage gardé dans la base
+        return 'off'
+    r = api.lire_reglage(db, 'noel')
+    m = r.get('mode') if isinstance(r, dict) else None
+    return m if m in MODES_NOEL else 'off'  # rien de réglé = éteint (l'admin choisit « Automatique » lui-même)
+
+
+def noel_actif(mode, t):
+    return mode == 'on' or (mode == 'auto' and NOEL_DEBUT <= t <= NOEL_FIN)
+
+
+def case_ouvrable_noel(jour, mode, t):
+    """Toujours sur les VRAIES dates (même quand l'admin force « on ») ; jamais quand il a tout éteint (« off »)."""
+    return mode != 'off' and jour in NOEL_OUVERTURES and NOEL_OUVERTURES[jour] <= t <= NOEL_FIN
+
+
+def case_du_jour_noel(mode, t):
+    """La dernière case qu'on peut ouvrir en ce moment (20 à 25), ou None."""
+    ouvrables = [j for j in NOEL_JOURS if case_ouvrable_noel(j, mode, t)]
+    return ouvrables[-1] if ouvrables else None
+
+
+def infos_noel(db, t):
+    """Pour GET /api/jeu (js/noel.js, reglerNoelServeur)."""
+    m = mode_noel(db)
+    return {'mode': m, 'actif': noel_actif(m, t), 'debut': NOEL_DEBUT, 'fin': NOEL_FIN, 'jour': case_du_jour_noel(m, t)}
+
+
+def _valeur_noel(v):
+    if isinstance(v, tuple):  # (min, max, pas) : tiré au hasard ici
+        mini, maxi, pas = v
+        return mini + pas * _hasard.randint(0, (maxi - mini) // pas)
+    return int(v or 0)
+
+
+def objets_noel_manquants(db, jid):
+    """Les objets de la Boutique de Noël que ce joueur n'a pas encore : ceux que son jeu déclare (profils.possedes) et ceux que le
+    calendrier lui a déjà donnés. Liste vide dans le doute (pas de profil, profil illisible) : jamais un objet qu'il a peut-être."""
+    l = db.execute('SELECT possedes FROM profils WHERE joueur_id=?', (jid,)).fetchone()
+    possedes = charger_json(l['possedes'], None) if l else None
+    if not isinstance(possedes, list):
+        return []
+    deja = {c for c in possedes if isinstance(c, str)}
+    for r in db.execute('SELECT recompense FROM noel_calendrier WHERE joueur_id=?', (jid,)):
+        deja.update(c for c in (charger_json(r['recompense'], {}).get('objets') or []) if isinstance(c, str))
+    return [c for c in NOEL_BOUTIQUE if c not in deja]
+
+
+def tirer_case_noel(db, jid, jour):
+    """Ce que contient la case pour ce joueur, tiré ICI (jamais par le jeu) : {pieces, eclats, objets, secours}."""
+    case = NOEL_CASES[jour]
+    parts = [case['fixe']]
+    if case['tirage']:
+        x = _hasard.randint(1, sum(chance for chance, _ in case['tirage']))
+        for chance, choix in case['tirage']:
+            x -= chance
+            if x <= 0:
+                parts.append(choix)
+                break
+    rec = {'pieces': 0, 'eclats': 0, 'objets': [], 'secours': False}
+    for p in parts:
+        rec['pieces'] += _valeur_noel(p.get('pieces'))
+        rec['eclats'] += _valeur_noel(p.get('eclats'))
+        rec['objets'] += list(p.get('objets') or ())
+        if p.get('objet'):
+            libres = objets_noel_manquants(db, jid)
+            if libres:
+                rec['objets'].append(_hasard.choice(libres))
+            else:
+                rec['pieces'] += p['secours']
+                rec['secours'] = True
+    return rec
+
+
+def texte_recompense_noel(rec, long=False):
+    """« Bonnet Givré + 200 🪙 » (panel) ou « Bonnet Givré et 200 pièces » (message du cadeau)."""
+    morceaux = [NOEL_OBJETS.get(c, (c,))[0] for c in (rec.get('objets') or []) if isinstance(c, str)]
+    if rec.get('eclats'):
+        morceaux.append(f"{rec['eclats']} éclats d'esprit" if long else f"{rec['eclats']} 💠")
+    if rec.get('pieces'):
+        morceaux.append(f"{rec['pieces']} pièces" if long else f"{rec['pieces']} 🪙")
+    if not morceaux:
+        return 'rien'
+    return (', '.join(morceaux[:-1]) + ' et ' + morceaux[-1] if len(morceaux) > 1 else morceaux[0]) if long else ' + '.join(morceaux)
+
+
+def resume_case_noel(jour):
+    """Le contenu possible d'une case, en clair (page Noël du panel)."""
+    def v(x, unite):
+        return f'{x[0]} à {x[1]} {unite}' if isinstance(x, tuple) else f'{x} {unite}'
+
+    def partie(p):
+        m = [NOEL_OBJETS.get(c, (c,))[0] for c in p.get('objets') or ()]
+        if p.get('eclats'):
+            m.append(v(p['eclats'], '💠'))
+        if p.get('pieces'):
+            m.append(v(p['pieces'], '🪙'))
+        if p.get('objet'):
+            m.append(f"un objet de la Boutique de Noël pas encore à lui (sinon {p['secours']} 🪙)")
+        return ' + '.join(m)
+    case = NOEL_CASES[jour]
+    tirage = ' · '.join(f'{chance} % : {partie(choix)}' for chance, choix in case['tirage'])
+    fixe = partie(case['fixe'])
+    return fixe + (f' + ({tirage})' if fixe and tirage else tirage)
+
+
+def maximums_noel():
+    """Le plus qu'un joueur peut recevoir sur les 6 cases (pièces de secours comprises)."""
+    haut = lambda v: v[1] if isinstance(v, tuple) else int(v or 0)
+    pieces = eclats = 0
+    for c in NOEL_CASES.values():
+        pieces += haut(c['fixe'].get('pieces'))
+        eclats += haut(c['fixe'].get('eclats'))
+        if c['tirage']:
+            pieces += max(haut(ch.get('pieces')) + (ch.get('secours') or 0) for _, ch in c['tirage'])
+            eclats += max(haut(ch.get('eclats')) for _, ch in c['tirage'])
+    return {'pieces': pieces, 'eclats': eclats}
+
+
+def ligne_case_noel(db, jid, jour):
+    return db.execute('SELECT * FROM noel_calendrier WHERE joueur_id=? AND jour=?', (jid, jour)).fetchone()
+
+
+def contenu_case_noel(db, jid, l):
+    """Une case déjà ouverte : TOUJOURS le même cadeau (format de la boîte : js/cadeaux.js, appliquerCadeau). Les éclats, eux,
+    sont déjà sur le compte du joueur (ajoutés par le serveur à l'ouverture)."""
+    rec = charger_json(l['recompense'], {})
+    c = db.execute('SELECT c.*, r.recu_le, r.ouvert_le FROM cadeaux c JOIN cadeaux_recus r ON r.cadeau_id=c.id AND r.joueur_id=? WHERE c.id=?',
+                   (jid, l['cadeau_id'])).fetchone() if l['cadeau_id'] else None
+    return {'jour': l['jour'], 'ouverte_le': l['ouvert_le'], 'cadeau': entree_boite(c) if c else None,
+            'eclats': entier(rec.get('eclats'), 0, 100000), 'secours': bool(rec.get('secours'))}
+
+
+def api_noel_calendrier(req, db):
+    """Les 6 cases du joueur (fermée / ouvrable / ouverte avec sa récompense) et l'heure du serveur. Rien n'est donné ici."""
+    d = req.json()
+    jid = api.joueur_obligatoire(req, d)
+    if not limite(db, 'noelcal:' + jid, 300, 3600):
+        raise Erreur(429, 'Trop de demandes, réessaie plus tard.')
+    tables_noel(db)
+    t = heure_noel()
+    m = mode_noel(db)
+    ouvertes = {l['jour']: l for l in db.execute('SELECT * FROM noel_calendrier WHERE joueur_id=?', (jid,))}
+    cases = []
+    for j in NOEL_JOURS:
+        case = {'jour': j, 'ouvrable_le': NOEL_OUVERTURES[j], 'gros': j == 25, 'etat': 'fermee'}
+        if j in ouvertes:
+            case.update(contenu_case_noel(db, jid, ouvertes[j]), etat='ouverte')
+        elif case_ouvrable_noel(j, m, t):
+            case['etat'] = 'ouvrable'
+        cases.append(case)
+    api.joueur_vu(db, jid)
+    return 200, {'cases': cases, 'maintenant': t, 'mode': m, 'actif': noel_actif(m, t), 'arrete': m == 'off', 'ferme': t > NOEL_FIN,
+                 'debut': NOEL_DEBUT, 'fin': NOEL_FIN, 'jour': case_du_jour_noel(m, t), 'solde_eclats': solde_eclats(db, jid),
+                 'prive': bool(api.sanction_active(db, jid, ('cadeaux', 'suspension')))}
+
+
+def api_noel_ouvrir(req, db):
+    """Ouvrir UNE case. Contrôles dans l'ordre du plan (§ 6.4) ; la récompense est tirée et donnée ici, une seule fois."""
+    d = req.json()
+    jid = api.joueur_obligatoire(req, d)                                     # 1. jeton valide (au moment de la demande)
+    jour = entier(d.get('jour'), 0, 31)
+    if jour not in NOEL_CASES:                                                # 2. une vraie case
+        raise Erreur(400, "Cette case n'existe pas : le calendrier va du 20 au 25 décembre.")
+    if not limite(db, 'noel:' + jid, 30, 3600) or not limite(db, 'noel:ip:' + req.ip_hash, 150, 3600):  # 3. limites
+        raise Erreur(429, 'Trop de demandes, réessaie plus tard.')
+    if api.sanction_active(db, jid, ('cadeaux', 'suspension')):              # 4. joueur sanctionné
+        raise Erreur(403, 'Ton compte ne peut pas recevoir de cadeaux pour le moment.')
+    t = heure_noel()                                                          # 5. heure du SERVEUR + interrupteur
+    if mode_noel(db) == 'off':
+        raise Erreur(403, "L'événement de Noël est arrêté.")
+    if t > NOEL_FIN:
+        raise Erreur(410, "Le calendrier est fermé. Rendez-vous l'hiver prochain !")
+    if t < NOEL_OUVERTURES[jour]:
+        raise Erreur(409, f'Patience ! Cette case s\'ouvre le {jour} décembre.')
+    tables_noel(db)
+    db.execute('BEGIN IMMEDIATE')                                             # 6. une seule fois (verrou d'écriture)
+    try:
+        l = ligne_case_noel(db, jid, jour)
+        if not l:  # (déjà ouverte : double clic, réponse perdue → le MÊME cadeau plus bas, rien de plus)
+            rec = tirer_case_noel(db, jid, jour)                              # 7. tirée par le serveur
+            texte = texte_recompense_noel(rec, long=True)
+            message = f'Joyeux Noël ! Ton gros cadeau : {texte}.' if jour == 25 else f'Case du {jour} décembre : {texte}.'
+            if rec['eclats']:
+                message += ' Tes éclats sont déjà dans ta réserve.'
+            cur = db.execute("""INSERT INTO cadeaux(titre, message, pieces, objets, cible, joueur_id, actif, cree_le, expediteur, origine)
+                VALUES (?,?,?,?, 'joueur', ?, 1, ?, ?, 'noel')""", (f'Calendrier de Noël : {jour} décembre', message[:200], rec['pieces'],
+                                                                     json.dumps(rec['objets']), jid, t, EXPEDITEUR_NOEL))
+            cid = cur.lastrowid
+            # déjà ouvert, comme un code cadeau : il va dans l'historique de la boîte (le jeu le rattrape si la réponse se perd)
+            db.execute('INSERT INTO cadeaux_recus(cadeau_id, joueur_id, recu_le, ouvert_le) VALUES (?,?,?,?)', (cid, jid, t, t))
+            if rec['eclats']:  # même requête que api_eclats_gagner (le plafond du jour, lui, ne compte que les parties)
+                db.execute("""INSERT INTO eclats(joueur_id, solde, gagnes, maj_le) VALUES (?,?,?,?)
+                    ON CONFLICT(joueur_id) DO UPDATE SET solde=solde+excluded.solde, gagnes=gagnes+excluded.gagnes, maj_le=excluded.maj_le""",
+                           (jid, rec['eclats'], rec['eclats'], t))
+            nouvelle = {'jour': jour, 'recompense': json.dumps(rec), 'cadeau_id': cid, 'ouvert_le': t}
+            db.execute('INSERT INTO noel_calendrier(joueur_id, jour, recompense, cadeau_id, ouvert_le) VALUES (?,?,?,?,?)',
+                       (jid, jour, nouvelle['recompense'], cid, t))  # (pas d'adresse : voir tables_noel)
+            archiver_si_fini(db, cid)                                         # 8. pas dans la liste des cadeaux du panel
+        db.execute('COMMIT')
+    except sqlite3.IntegrityError:
+        # deux demandes en même temps : la base n'en garde qu'une (clé primaire) → on annule tout et on renvoie la case déjà ouverte
+        db.execute('ROLLBACK')
+        l = ligne_case_noel(db, jid, jour)
+        if not l:
+            raise
+    except BaseException:
+        db.execute('ROLLBACK')
+        raise
+    if l:
+        return 200, {**contenu_case_noel(db, jid, l), 'solde_eclats': solde_eclats(db, jid), 'deja': True}
+    api.joueur_vu(db, jid)
+    return 201, {**contenu_case_noel(db, jid, nouvelle), 'solde_eclats': solde_eclats(db, jid), 'deja': False}  # 9.
+
+
+def admin_noel(req, db):
+    """Page « Noël Givré » du panel : l'interrupteur, les dates, les statistiques du calendrier et les 10 cosmétiques."""
+    session_admin(req, db, permission='evenements.voir')
+    tables_noel(db)
+    t = heure_noel()
+    m = mode_noel(db)
+    cases = {j: {'jour': j, 'ouvrable_le': NOEL_OUVERTURES[j], 'ouvrable': case_ouvrable_noel(j, m, t), 'contenu': resume_case_noel(j),
+                 'ouvertes': 0, 'pieces': 0, 'eclats': 0, 'objets': {}, 'secours': 0} for j in NOEL_JOURS}
+    for l in db.execute('SELECT jour, recompense FROM noel_calendrier'):
+        c = cases.get(l['jour'])
+        if not c:
+            continue
+        rec = charger_json(l['recompense'], {})
+        c['ouvertes'] += 1
+        c['pieces'] += entier(rec.get('pieces'), 0, 10 ** 6)
+        c['eclats'] += entier(rec.get('eclats'), 0, 10 ** 6)
+        c['secours'] += bool(rec.get('secours'))
+        for o in rec.get('objets') or []:
+            if isinstance(o, str):
+                c['objets'][o] = c['objets'].get(o, 0) + 1
+    dernieres = db.execute('SELECT joueur_id, jour, recompense, ouvert_le FROM noel_calendrier ORDER BY ouvert_le DESC, rowid DESC LIMIT 30').fetchall()
+    noms = qui_lot(db, [l['joueur_id'] for l in dernieres])
+    au_catalogue = {o['cle'] for o in cat().get('objets', [])}
+    objets = []
+    for cle, (nom, prix) in NOEL_OBJETS.items():
+        categorie, id_ = cle.split(':')
+        objets.append({'cle': cle, 'cat': categorie, 'id': id_, 'nom': nom, 'prix': prix,
+                       'offert_le': next((j for j, c in NOEL_EXCLUSIFS.items() if c == cle), None),
+                       'dans_catalogue': cle in au_catalogue, 'donnes': sum(c['objets'].get(cle, 0) for c in cases.values()),
+                       'joueurs': un(db, 'SELECT COUNT(*) FROM profils WHERE instr(possedes, ?) > 0', '"' + cle + '"')})
+    liste = list(cases.values())
+    return 200, {
+        'nom': NOEL_NOM, 'mode': m, 'modes': MODES_NOEL, 'actif': noel_actif(m, t), 'fini': t > NOEL_FIN, 'maintenant': t,
+        'debut': NOEL_DEBUT, 'fin': NOEL_FIN, 'jour_j': NOEL_JOUR_J, 'jour': case_du_jour_noel(m, t), 'cases': liste,
+        'joueurs': un(db, 'SELECT COUNT(DISTINCT joueur_id) FROM noel_calendrier'),
+        'total': {'ouvertes': sum(c['ouvertes'] for c in liste), 'pieces': sum(c['pieces'] for c in liste),
+                  'eclats': sum(c['eclats'] for c in liste), 'objets': sum(sum(c['objets'].values()) for c in liste),
+                  'secours': sum(c['secours'] for c in liste)},
+        'dernieres': [{'qui': noms.get(l['joueur_id']), 'code': code_court(l['joueur_id']), 'jour': l['jour'], 'ouvert_le': l['ouvert_le'],
+                       'recompense': texte_recompense_noel(charger_json(l['recompense'], {}))} for l in dernieres],
+        'objets': objets, 'catalogue_ok': all(o['dans_catalogue'] for o in objets), 'rarete_ok': 'noel' in cat().get('raretes', {}),
+        'maximums': maximums_noel(),
+    }
+
+
+def admin_noel_modifier(req, db):
+    """L'interrupteur à 3 positions (auto / on / off), avec confirmation, écrit au journal d'audit."""
+    s = session_admin(req, db, ecriture=True, permission='evenements.modifier')
+    d = req.json()
+    mode = d.get('mode')
+    if mode not in MODES_NOEL:
+        raise Erreur(400, 'Choisis Automatique, Forcé allumé ou Forcé éteint.')
+    exiger_confirmation(d)
+    avant = mode_noel(db)
+    t = heure_noel()
+    if mode != avant:
+        api.ecrire_reglage(db, 'noel', {'mode': mode})
+        journaliser(db, s, f'Noël Givré : interrupteur « {MODES_NOEL[avant]} » → « {MODES_NOEL[mode]} »', 'evenements', 'noel',
+                    {'avant': avant, 'apres': mode}, req=req)
+    return 200, {'ok': True, 'mode': mode, 'actif': noel_actif(mode, t), 'inchange': mode == avant}
+
+
+# ================================================================ Modes : nouveaux modes et nouvelles cartes réservés au staff
+# Plan docs/PLAN-MODES-ET-CARTES.md. Décision du propriétaire : 🆚 Rouges contre Bleus et les nouvelles cartes des modes qui
+# existaient déjà ne sont proposés QU'AUX joueurs dont le compte est lié au staff (api_boite → « staff », infos_staff).
+# Les autres joueurs gardent exactement le jeu d'avant. Un hôte du staff peut inviter n'importe qui : l'invité vérifie le
+# badge de l'hôte (api_staff_verifier). Ici, l'admin peut OUVRIR chacun à tout le monde, plus tard, quand il est prêt.
+#
+# Contrat avec le jeu (lot L1) : GET /api/jeu renvoie « modes_ouverts » = la liste des clés ouvertes à tous (vide par
+# défaut = staff seulement). Dans le jeu, un mode ou une carte réservés sont disponibles si etatBoite().staff OU si leur
+# clé est dans cette liste. Clés : le nom du mode (« rouges_bleus ») ; « carte:<id> » pour la nouvelle carte d'un mode
+# qui existait déjà. Réglage « modes_ouverts » de reglages_jeu = cette liste. Rien de Noël ici (Bataille Flocon et le
+# Hameau des Sapins-Givrés sont gardés pour l'an prochain).
+# Permission « modes.voir » pour regarder, « modes.modifier » pour changer (super admin et admin), vérifiée à chaque
+# requête ; ouvrir à tout le monde demande le mot CONFIRMER ; chaque changement est écrit au journal (catégorie « modes »).
+MODES_RESERVES = {
+    'rouges_bleus': {'icone': '🆚', 'nom': 'Rouges contre Bleus', 'genre': 'mode', 'mode': 'rouges_bleus', 'carte': 'canyon',
+                     'texte': 'Nouveau mode : 2 équipes, réapparition dans sa base, 40 éliminations ou 8 minutes.'},
+    'carte:tourbillon': {'icone': '🔁', 'nom': 'Mêlée : Arène Tourbillon', 'genre': 'carte', 'mode': 'melee', 'carte': 'tourbillon',
+                         'texte': "Nouvelle carte de la Mêlée : une arène ronde à 3 étages avec une tour au milieu (avant : un coin de l'île)."},
+    'carte:camp': {'icone': '🎯', 'nom': "Entraînement : Camp d'Entraînement", 'genre': 'carte', 'mode': 'entrainement', 'carte': 'camp',
+                   'texte': "Nouvelle carte de l'Entraînement : stand de tir, atelier de construction, champignons, tour du planeur."},
+    'carte:gorges': {'icone': '🔭', 'nom': "Tireurs d'élite : Gorges des Échos", 'genre': 'carte', 'mode': 'tireurs', 'carte': 'gorges',
+                     'texte': "Nouvelle carte des Tireurs d'élite : une longue vallée entre deux falaises, des ponts suspendus, des perchoirs."},
+    'carte:lune': {'icone': '🌙', 'nom': 'Lune : Cratère Lunaire', 'genre': 'carte', 'mode': 'lune', 'carte': 'lune',
+                   'texte': 'Nouvelle carte du mode Lune : des cratères, une station lunaire, une fusée, un ciel étoilé.'},
+}
+
+
+def texte_mode(mode, carte=None):
+    """« Rouges contre Bleus (Canyon Coupé) », « Battle Royale » : pour le tableau de bord et la fiche d'un joueur."""
+    nom = api.NOMS_MODES.get(mode, mode or '?')
+    return f"{nom} ({api.NOMS_CARTES.get(carte, carte)})" if carte and carte != 'ile' else nom
+
+
+def modes_ouverts(db):
+    """Les clés ouvertes à tout le monde, dans l'ordre de MODES_RESERVES. Absent, abîmé ou inconnu : rien (staff seulement)."""
+    r = api.lire_reglage(db, 'modes_ouverts')
+    liste = {k for k in r if isinstance(k, str)} if isinstance(r, list) else set()
+    return [k for k in MODES_RESERVES if k in liste]
+
+
+def admin_modes(req, db):
+    """Page « Nouveaux modes » du panel : chaque mode ou carte réservé, son état et combien de parties on y a joué."""
+    session_admin(req, db, permission='modes.voir')
+    t = maintenant()
+    ouverts = modes_ouverts(db)
+    liste = []
+    for cle, m in MODES_RESERVES.items():
+        # parties envoyées par le jeu : par le mode pour un nouveau mode, par la carte (si le jeu la dit) pour une nouvelle carte
+        cond, params = ('mode=?', [m['mode']]) if m['genre'] == 'mode' else ('mode=? AND carte=?', [m['mode'], m['carte']])
+        stats = db.execute(f'SELECT COUNT(DISTINCT partie_id), COUNT(DISTINCT joueur_id) FROM parties WHERE {cond} AND cree_le>?', params + [t - 7 * 86400]).fetchone()
+        liste.append({'cle': cle, **m, 'nom_mode': api.NOMS_MODES.get(m['mode'], m['mode']), 'nom_carte': api.NOMS_CARTES.get(m['carte'], m['carte']),
+                      'ouvert': cle in ouverts, 'parties_7j': stats[0], 'joueurs_7j': stats[1],
+                      'parties_total': un(db, f'SELECT COUNT(DISTINCT partie_id) FROM parties WHERE {cond}', *params)})
+    return 200, {'modes': liste, 'ouverts': ouverts, 'maintenant': t}
+
+
+def admin_modes_modifier(req, db):
+    """L'interrupteur d'UNE clé : {cle, ouvert: true (tout le monde) | false (staff seulement)}. Ouvrir demande CONFIRMER."""
+    s = session_admin(req, db, ecriture=True, permission='modes.modifier')
+    d = req.json()
+    cle = d.get('cle')
+    if not isinstance(cle, str) or cle not in MODES_RESERVES:
+        raise Erreur(400, 'Mode ou carte inconnu.')
+    ouvert = d.get('ouvert')
+    if not isinstance(ouvert, bool):
+        raise Erreur(400, 'Choisis « Staff seulement » ou « Tout le monde ».')
+    if ouvert:
+        exiger_confirmation(d)
+    m = MODES_RESERVES[cle]
+    db.execute('BEGIN IMMEDIATE')  # deux admins qui cliquent en même temps : aucun changement perdu
+    try:
+        avant = modes_ouverts(db)
+        apres = [k for k in MODES_RESERVES if (k == cle and ouvert) or (k != cle and k in avant)]
+        if apres != avant:
+            api.ecrire_reglage(db, 'modes_ouverts', apres)
+            journaliser(db, s, f"Nouveaux modes : {m['icone']} {m['nom']} → « {'Tout le monde' if ouvert else 'Staff seulement'} »", 'modes', cle,
+                        {'cle': cle, 'avant': 'tout le monde' if cle in avant else 'staff seulement',
+                         'apres': 'tout le monde' if ouvert else 'staff seulement', 'ouverts': apres}, req=req)
+        db.execute('COMMIT')
+    except BaseException:
+        db.execute('ROLLBACK')
+        raise
+    return 200, {'ok': True, 'cle': cle, 'ouvert': ouvert, 'inchange': apres == avant, 'ouverts': apres}
+
+
+# ================================================================ Nouvel An 2027 (recopié de serveur/nouvel_an.py)
+# ==== DÉBUT SECTION NOUVEL AN ====
+# ================================================================ Nouvel An 2027 · La Nuit des Étincelles (30/12/2026 → 03/01/2027)
+# Plan : docs/PLAN-EVENT-NOUVEL-AN.md. Le SERVEUR décide de tout ce qui donne quelque chose, avec SON heure (jamais celle du
+# joueur) : les 2 cadeaux « pour tout le monde », les 5 bonnes résolutions (comptées à partir de la table « parties ») et les
+# éclats (ajoutés ici). Le jeu (js/nouvel_an.js, js/nouvel_an_catalogue.js) n'en garde qu'un APERÇU, pour l'affichage.
+# Compatibilité avec cle_transition.py : le joueur est reconnu par api.joueur_obligatoire, cherché dans api au moment de la
+# demande ; aucune table de cette section n'a de colonne ip_hash ; req.ip_hash n'est jamais rangé.
+# Interrupteur du panel : réglage « nouvel_an » de reglages_jeu = {"mode": "auto" | "on" | "off"} (absent ou inconnu = auto).
+#   auto = allumé du 30/12 00:00 au 03/01 23:59:59 (heure de Paris) ; on = allumé même hors des dates (décor, boutique,
+#   bandeau), MAIS le grand feu, les cadeaux et les résolutions suivent toujours les vraies dates ; off = tout éteint
+#   (plus de nouveau cadeau créé, plus de résolution récupérable ; les cadeaux déjà créés se gèrent dans la page Cadeaux).
+NA_NOM = 'Nouvel An 2027'
+NA_SOUS_TITRE = 'La Nuit des Étincelles'
+NA_DEBUT = 1798585200          # mer. 30/12/2026 00:00:00 (Paris)
+NA_MINUIT = 1798758000         # ven. 01/01/2027 00:00:00 : le grand feu
+NA_FIN = 1799017199            # dim. 03/01/2027 23:59:59 : la dernière seconde compte encore
+NA_FIN_CADEAUX = 1799621999    # dim. 10/01/2027 23:59:59 : cadeaux dans la boîte et résolutions récupérables jusque-là
+NA_DUREE_COMPTE = 10           # compte à rebours des 10 dernières secondes
+NA_DUREE_SPECTACLE = 100       # le grand feu dure 100 s
+NOUVEL_AN_MODES = {'auto': '🕛 Automatique', 'on': '✅ Allumé', 'off': '⛔ Éteint'}
+NOUVEL_AN_PHASES = ('eteint', 'avant', 'compte', 'spectacle', 'apres', 'fini')
+NA_EXPEDITEUR = "L'équipe NATX ROYALE"
+NA_ORIGINE = 'nouvel_an'       # origine des cadeaux de l'event (page Cadeaux du panel)
+# Les 9 cosmétiques (mêmes clés que js/nouvel_an_catalogue.js et que les lignes L(...) de js/boutique.js) : nom, prix en pièces.
+# Pas de prix = jamais vendu : offert à tout le monde par un des 2 cadeaux.
+NOUVEL_AN_OBJETS = {
+    'chapeau:cone_de_minuit': ('Cône de Minuit', None),
+    'chapeau:minuit_pile': ('Minuit Pile', 1100),
+    'dos:canon_a_confettis': ('Canon à Confettis', 1000),
+    'dos:ballons_2027': ('Ballons 2027', 1200),
+    'pioche:mirliton_geant': ('Mirliton Géant', 800),
+    'pioche:cierge_etincelant': ('Cierge Étincelant', 900),
+    'deltaplane:bouquet_final': ('Bouquet Final', 1300),
+    'deltaplane:voile_de_minuit': ('Voile de Minuit', 1400),
+    'trainee:pluie_d_etincelles': ("Pluie d'Étincelles", None),
+}
+# Les 2 cadeaux « pour tout le monde » (§ 6.1) : nom = la CLÉ UNIQUE de nouvel_an_cadeaux (jamais 2 cadeaux du même nom).
+NA_CADEAUX = (
+    {'nom': 'bienvenue', 'titre': '🎉 Prêt pour minuit !', 'court': 'Prêt pour minuit !', 'dispo_le': NA_DEBUT, 'pieces': 200,
+     'objets': ('chapeau:cone_de_minuit',),
+     'message': "Le Nouvel An arrive sur l'île ! Voici ton Cône de Minuit pour fêter 2027 avec nous."},
+    {'nom': 'minuit', 'titre': '🎆 Bonne année 2027 !', 'court': 'Bonne année 2027 !', 'dispo_le': NA_MINUIT, 'pieces': 2027,
+     'objets': ('trainee:pluie_d_etincelles',),
+     'message': "Bonne année de la part de toute l'équipe ! Une pluie d'étincelles pour commencer l'année en beauté."},
+)
+# Les 5 bonnes résolutions (§ 6.2), UN SEUL tableau (copié pour l'affichage dans RESOLUTIONS_APERCU de js/nouvel_an_catalogue.js).
+# Au plus : 1 700 🪙 + 210 💠 par joueur.
+NA_RESOLUTIONS = (
+    {'id': 'jouer', 'titre': 'Jouer plus souvent', 'texte': 'Termine 5 parties.', 'but': 5, 'unite': 'parties', 'pieces': 300, 'eclats': 0},
+    {'id': 'podium', 'titre': 'Monter sur le podium', 'texte': "Finis 3 fois dans le top 3 (parties d'au moins 4 joueurs, avec au moins un pote).",
+     'but': 3, 'unite': 'podiums', 'pieces': 0, 'eclats': 60},
+    {'id': 'courage', 'titre': 'Être plus courageux', 'texte': 'Fais 15 éliminations (10 au plus par partie).', 'but': 15,
+     'unite': 'éliminations', 'pieces': 400, 'eclats': 0},
+    {'id': 'endurance', 'titre': 'Tenir bon', 'texte': 'Survis 30 minutes en tout (20 min au plus par partie).', 'but': 1800,
+     'unite': 'secondes', 'pieces': 0, 'eclats': 50},
+    {'id': 'toutes', 'titre': 'Tenir toutes ses résolutions', 'texte': 'Récupère les 4 autres résolutions.', 'but': 4,
+     'unite': 'résolutions', 'pieces': 1000, 'eclats': 100},
+)
+NA_IDS_RESOLUTIONS = tuple(r['id'] for r in NA_RESOLUTIONS)
+NA_QUATRE = ('jouer', 'podium', 'courage', 'endurance')   # celles que « toutes » demande
+# Comptage (§ 6.3, mêmes filtres que le Passe Royal) : 60 s au moins, pas l'entraînement, pas deux parties en même temps,
+# 20 parties gardées au plus par jour de Paris ; éliminations plafonnées à 10 et temps de survie à 20 min par partie.
+NA_DUREE_MIN = 60
+NA_PARTIES_MAX_JOUR = 20
+NA_KILLS_MAX = 10
+NA_SURVIE_MAX = 1200
+# Anti-triche du podium (et donc de « toutes ») : la place et le nombre de joueurs sont envoyés par le jeu, donc un script
+# pourrait inventer des podiums. Un podium ne compte que si au moins 2 JOUEURS DIFFÉRENTS ont envoyé la MÊME partie
+# (même partie_id, choisi par l'hôte et partagé avec ses invités : POST /api/parties). Une partie seul contre des bots
+# compte toujours pour les 3 autres résolutions, mais pas pour le podium.
+NA_PODIUM_JOUEURS_MIN = 2
+NA_LIMITE_ETAT = (120, 3600)       # POST /api/nouvel_an/etat : 120 par heure et par joueur
+NA_LIMITE_RECLAMER = (30, 3600)    # POST /api/nouvel_an/reclamer : 30 par heure et par joueur
+NOUVEL_AN_SCHEMA = """
+CREATE TABLE IF NOT EXISTS nouvel_an_cadeaux (
+  nom TEXT PRIMARY KEY,
+  cadeau_id INTEGER NOT NULL,
+  cree_le INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS nouvel_an_resolutions (
+  joueur_id TEXT NOT NULL,
+  resolution TEXT NOT NULL,
+  reclame_le INTEGER NOT NULL,
+  cadeau_id INTEGER,
+  pieces INTEGER NOT NULL DEFAULT 0,
+  eclats INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (joueur_id, resolution));
+CREATE INDEX IF NOT EXISTS nouvel_an_resolutions_date ON nouvel_an_resolutions(reclame_le)
+"""
+# (pas de commentaire SQL dans NOUVEL_AN_SCHEMA : il est découpé au « ; ». L'index de lecture rapide des parties d'un joueur,
+# nouvel_an_index_parties, n'est posé que si celui du Passe Royal (passe_index_parties, le même) n'existe pas déjà.)
+_na_tables_pour = set()        # bases où les tables sont déjà vérifiées (une fois par processus)
+_na_cadeaux_vus = set()        # (base, nom) des cadeaux déjà créés : GET /api/jeu ne relit plus la base pour eux
+_na_verrou = threading.Lock()
+
+
+def nouvel_an_maintenant():
+    """L'heure du SERVEUR, cherchée dans api au moment de l'appel (les tests et le lanceur de test la remplacent)."""
+    return api.maintenant()
+
+
+def _na_temps_precis():
+    """L'heure du serveur à la milliseconde. Suit api.maintenant() quand elle est remplacée (tests, horloge décalée) :
+    on garde son nombre de secondes et on y ajoute les millièmes de la vraie horloge."""
+    for _ in range(3):
+        avant = time.time()
+        m = nouvel_an_maintenant()
+        apres = time.time()
+        if int(avant) == int(apres):  # pas à cheval sur deux secondes : m a été lue pendant la même seconde
+            break
+    return round(avant + (m - int(avant)), 3)
+
+
+def _na_decalage_paris(t):
+    """Secondes à ajouter à l'heure universelle pour avoir l'heure de Paris (été : dernier dimanche de mars → d'octobre)."""
+    an = time.gmtime(t).tm_year
+
+    def dernier_dimanche(mois):
+        d = calendar.timegm((an, mois, 31, 1, 0, 0))
+        return d - ((time.gmtime(d).tm_wday + 1) % 7) * 86400
+    return 7200 if dernier_dimanche(3) <= t < dernier_dimanche(10) else 3600
+
+
+def _na_heure_paris(an, mois, jour, h=0, mi=0, s=0):
+    """Une date « sur la pendule de Paris » → secondes depuis 1970 (même formule que heure_paris de gestion.py)."""
+    t = calendar.timegm((an, mois, jour, h, mi, s))
+    return t - _na_decalage_paris(t - 3600)
+
+
+def _na_jour_paris(t):
+    return time.strftime('%Y-%m-%d', time.gmtime(t + _na_decalage_paris(t)))
+
+
+def nouvel_an_init(db):
+    """Crée les tables (idempotent). Une instruction à la fois : marche aussi DANS une transaction déjà ouverte
+    (executescript ferait un COMMIT caché de la transaction de l'appelant)."""
+    for instruction in (i.strip() for i in NOUVEL_AN_SCHEMA.split(';')):
+        if instruction:
+            db.execute(instruction)
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='passe_index_parties'").fetchone():
+        db.execute('CREATE INDEX IF NOT EXISTS nouvel_an_index_parties ON parties(joueur_id, cree_le)')
+
+
+def nouvel_an_assurer_tables(db, forcer=False):
+    """Les tables de l'event : créées à la première demande (une fois par processus et par base). forcer=True après la
+    restauration d'une sauvegarde : tables revérifiées et cadeaux « déjà créés » oubliés (relus dans la base)."""
+    if api.BASE in _na_tables_pour and not forcer:
+        return
+    with _na_verrou:
+        nouvel_an_init(db)
+        _na_tables_pour.add(api.BASE)
+        if forcer:
+            for cle in [k for k in _na_cadeaux_vus if k[0] == api.BASE]:
+                _na_cadeaux_vus.discard(cle)
+
+
+def nouvel_an_mode(db):
+    r = api.lire_reglage(db, 'nouvel_an')
+    m = r.get('mode') if isinstance(r, dict) else None
+    return m if m in NOUVEL_AN_MODES else 'auto'
+
+
+def _na_actif(mode, t):
+    return mode == 'on' or (mode == 'auto' and NA_DEBUT <= t <= NA_FIN)
+
+
+def _na_phase(mode, t):
+    """eteint | avant | compte | spectacle | apres | fini (mêmes noms que js/nouvel_an.js). Les moments du feu suivent
+    toujours les VRAIES dates (minuit = NA_MINUIT), même quand l'interrupteur est sur « on »."""
+    if mode == 'off':
+        return 'eteint'
+    if not _na_actif(mode, t):
+        return 'fini' if t > NA_FIN else 'eteint'
+    if t < NA_MINUIT - NA_DUREE_COMPTE:
+        return 'avant'
+    if t < NA_MINUIT:
+        return 'compte'
+    if t < NA_MINUIT + NA_DUREE_SPECTACLE:
+        return 'spectacle'
+    return 'apres'
+
+
+def nouvel_an_actif(db, t):
+    return _na_actif(nouvel_an_mode(db), t)
+
+
+def nouvel_an_phase(db, t):
+    return _na_phase(nouvel_an_mode(db), t)
+
+
+def nouvel_an_infos(db, t):
+    """Pour GET /api/jeu (js/nouvel_an.js, reglerNouvelAnServeur). Un ancien jeu ignore cette clé."""
+    m = nouvel_an_mode(db)
+    return {'mode': m, 'actif': _na_actif(m, t), 'phase': _na_phase(m, t), 'debut': NA_DEBUT, 'minuit': NA_MINUIT, 'fin': NA_FIN}
+
+
+def _na_resolution(rid):
+    return next((r for r in NA_RESOLUTIONS if r['id'] == rid), None) if isinstance(rid, str) else None
+
+
+def _na_objets_catalogue():
+    """Les clés que le catalogue du SERVEUR connaît (catalogue.json, refait depuis js/boutique.js par deployer.sh)."""
+    c = api.catalogue()
+    return {o.get('cle') for o in c.get('objets', []) if isinstance(o, dict)}
+
+
+def _na_solde_eclats(db, jid):
+    l = db.execute('SELECT solde FROM eclats WHERE joueur_id=?', (jid,)).fetchone()
+    return l['solde'] if l else 0
+
+
+def _na_ajouter_eclats(db, jid, n, t):
+    """Même requête que le calendrier de Noël et le Passe Royal (le plafond du jour, lui, ne compte que les parties)."""
+    db.execute("""INSERT INTO eclats(joueur_id, solde, gagnes, maj_le) VALUES (?,?,?,?)
+        ON CONFLICT(joueur_id) DO UPDATE SET solde=solde+excluded.solde, gagnes=gagnes+excluded.gagnes, maj_le=excluded.maj_le""",
+               (jid, n, n, t))
+
+
+# ---------------------------------------------------------------- les 2 cadeaux « pour tout le monde »
+def _na_creer_cadeau(db, c, t):
+    """Crée UN cadeau « pour tout le monde » s'il n'existe pas encore → (son id, True s'il vient d'être créé). Une seule fois,
+    même avec plusieurs demandes en même temps : BEGIN IMMEDIATE (sauf si l'appelant est déjà dans une transaction),
+    relecture, puis la clé unique (nom) de nouvel_an_cadeaux."""
+    a_moi = not db.in_transaction
+    cree = False
+    if a_moi:
+        db.execute('BEGIN IMMEDIATE')
+    try:
+        l = db.execute('SELECT cadeau_id FROM nouvel_an_cadeaux WHERE nom=?', (c['nom'],)).fetchone()
+        if l:
+            cid = l['cadeau_id']
+        else:
+            cree = True
+            cid = db.execute("""INSERT INTO cadeaux(titre, message, pieces, objets, cible, actif, expire_le, cree_le, expediteur, origine)
+                VALUES (?,?,?,?, 'tous', 1, ?, ?, ?, ?)""", (c['titre'], c['message'][:200], c['pieces'], json.dumps(list(c['objets'])),
+                                                              NA_FIN_CADEAUX, t, NA_EXPEDITEUR, NA_ORIGINE)).lastrowid
+            db.execute('INSERT INTO nouvel_an_cadeaux(nom, cadeau_id, cree_le) VALUES (?,?,?)', (c['nom'], cid, t))
+            api.journaliser(db, None, f"Nouvel An 2027 : cadeau « {c['court']} » créé pour tout le monde (#{cid})", 'cadeaux',
+                            f'cadeau:{cid}', {'nom': c['nom'], 'pieces': c['pieces'], 'objets': list(c['objets']), 'expire_le': NA_FIN_CADEAUX})
+        if a_moi:
+            db.execute('COMMIT')
+    except sqlite3.IntegrityError:
+        if not a_moi:
+            raise
+        db.execute('ROLLBACK')  # (deux serveurs en même temps : la base n'en garde qu'un)
+        l = db.execute('SELECT cadeau_id FROM nouvel_an_cadeaux WHERE nom=?', (c['nom'],)).fetchone()
+        if not l:
+            raise
+        cid, cree = l['cadeau_id'], False
+    except BaseException:
+        if a_moi and db.in_transaction:
+            db.execute('ROLLBACK')
+        raise
+    return cid, cree
+
+
+def nouvel_an_preparer_cadeaux(db, t):
+    """Crée les 2 cadeaux « pour tout le monde » le moment venu (appelée par GET /api/jeu et POST /api/nouvel_an/etat).
+    Rien si l'interrupteur est sur « off », avant le début ou après la fin des cadeaux, ni si le catalogue du serveur ne
+    connaît pas encore l'objet (le panel le signale : catalogue_ok). Ensuite, la boîte existante (livrer_en_attente) livre
+    chaque cadeau UNE fois à chaque joueur. Renvoie les noms des cadeaux créés par CET appel."""
+    if t < NA_DEBUT or t >= NA_FIN_CADEAUX:
+        return []
+    dus = [c for c in NA_CADEAUX if t >= c['dispo_le'] and (api.BASE, c['nom']) not in _na_cadeaux_vus]
+    if not dus or nouvel_an_mode(db) == 'off':  # (déjà créés : aucune lecture de la base)
+        return []
+    connus = None
+    crees = []
+    try:
+        nouvel_an_assurer_tables(db)
+        for c in dus:
+            if db.execute('SELECT 1 FROM nouvel_an_cadeaux WHERE nom=?', (c['nom'],)).fetchone():
+                _na_cadeaux_vus.add((api.BASE, c['nom']))
+                continue
+            connus = _na_objets_catalogue() if connus is None else connus
+            if not all(o in connus for o in c['objets']):
+                continue  # un ancien jeu perdrait l'objet : on attend que le catalogue du serveur le connaisse
+            if _na_creer_cadeau(db, c, t)[1]:
+                crees.append(c['nom'])
+            _na_cadeaux_vus.add((api.BASE, c['nom']))
+    except sqlite3.OperationalError as e:
+        # base occupée trop longtemps (« database is locked ») : GET /api/jeu répond quand même (tout le jeu en dépend) ;
+        # rien n'est à moitié écrit (la transaction est annulée) et la prochaine demande réessaie.
+        print(f'Nouvel An 2027 : cadeaux pas encore créés ({e}), nouvel essai à la prochaine demande', flush=True)
+    return crees
+
+
+def _na_etat_cadeaux(db, jid, t, prive):
+    """Les 2 cadeaux vus par CE joueur : pas_encore | dans_la_boite | ouvert | fini | bloque."""
+    crees = {l['nom']: l['cadeau_id'] for l in db.execute('SELECT nom, cadeau_id FROM nouvel_an_cadeaux')}
+    sortie = []
+    for c in NA_CADEAUX:
+        cid = crees.get(c['nom'])
+        l = db.execute("""SELECT c.actif, c.expire_le, r.ouvert_le, r.annule_le FROM cadeaux c
+            LEFT JOIN cadeaux_recus r ON r.cadeau_id=c.id AND r.joueur_id=? WHERE c.id=?""", (jid, cid)).fetchone() if cid else None
+        if l and l['ouvert_le']:
+            etat = 'ouvert'
+        elif prive:
+            etat = 'bloque'
+        elif t < c['dispo_le'] or (not cid and t < NA_FIN_CADEAUX):
+            etat = 'pas_encore'
+        elif t >= NA_FIN_CADEAUX or not l or not l['actif'] or l['annule_le'] or (l['expire_le'] and l['expire_le'] <= t):
+            etat = 'fini'
+        else:
+            etat = 'dans_la_boite'
+        sortie.append({'nom': c['nom'], 'titre': c['titre'], 'dispo_le': c['dispo_le'], 'etat': etat})
+    return sortie
+
+
+# ---------------------------------------------------------------- les 5 bonnes résolutions
+def _na_refus(p, precedente, du_jour):
+    """None si la partie compte, sinon la raison (mêmes règles, dans le même ordre, que xp_de_partie du Passe Royal)."""
+    duree = p['duree'] or 0
+    if p['mode'] == 'entrainement':
+        return 'entraînement'
+    if duree < NA_DUREE_MIN:
+        return 'partie trop courte'
+    if precedente is not None and p['cree_le'] - precedente < 0.8 * min(duree, 1800):
+        return "en même temps qu'une autre partie"
+    if du_jour >= NA_PARTIES_MAX_JOUR:
+        return f'plus de {NA_PARTIES_MAX_JOUR} parties ce jour-là'
+    return None
+
+
+def nouvel_an_progres(db, jid):
+    """Les résolutions de ce joueur, comptées À CHAQUE FOIS à partir de la table « parties » (rien n'est stocké pour le
+    comptage) : parties enregistrées par le serveur entre NA_DEBUT et NA_FIN, triées par date.
+    « joueurs » = combien de joueurs DIFFÉRENTS ont envoyé cette même partie (clé primaire (partie_id, joueur_id) : un
+    joueur ne peut l'envoyer qu'une fois) ; lu par la clé primaire, donc rapide.
+    → (fait, reclamees, comptees, refusees) : fait = {id: valeur}, reclamees = {id: ligne de nouvel_an_resolutions}."""
+    nouvel_an_assurer_tables(db)
+    parties = db.execute("""SELECT p.partie_id, p.cree_le, p.mode, p.nb_joueurs, p.place, p.kills, p.duree,
+        (SELECT COUNT(DISTINCT q.joueur_id) FROM parties q WHERE q.partie_id=p.partie_id) AS joueurs FROM parties p
+        WHERE p.joueur_id=? AND p.cree_le>=? AND p.cree_le<=? ORDER BY p.cree_le, p.partie_id""", (jid, NA_DEBUT, NA_FIN)).fetchall()
+    fait = {'jouer': 0, 'podium': 0, 'courage': 0, 'endurance': 0}
+    precedente, jours, comptees, refusees = None, {}, 0, 0
+    for p in parties:
+        jour = _na_jour_paris(p['cree_le'])
+        if _na_refus(p, precedente, jours.get(jour, 0)):
+            refusees += 1
+            continue
+        precedente = p['cree_le']
+        jours[jour] = jours.get(jour, 0) + 1
+        comptees += 1
+        fait['jouer'] += 1
+        if 1 <= (p['place'] or 0) <= 3 and (p['nb_joueurs'] or 0) >= 4 and (p['joueurs'] or 0) >= NA_PODIUM_JOUEURS_MIN:
+            fait['podium'] += 1
+        fait['courage'] += min(max(p['kills'] or 0, 0), NA_KILLS_MAX)
+        fait['endurance'] += min(max(p['duree'] or 0, 0), NA_SURVIE_MAX)
+    reclamees = {l['resolution']: dict(l) for l in db.execute('SELECT * FROM nouvel_an_resolutions WHERE joueur_id=?', (jid,))}
+    fait['toutes'] = sum(1 for r in NA_QUATRE if r in reclamees)
+    return fait, reclamees, comptees, refusees
+
+
+def _na_ouvert_aux_reclamations(mode, t):
+    return mode != 'off' and NA_DEBUT <= t <= NA_FIN_CADEAUX
+
+
+def _na_liste_resolutions(fait, reclamees, recuperable):
+    """etat : en_cours | tenue (récupérable) | recuperee. « fait » est plafonné au but (pour la barre de progression)."""
+    sortie = []
+    for r in NA_RESOLUTIONS:
+        rec = reclamees.get(r['id'])
+        f = fait.get(r['id'], 0)
+        etat = 'recuperee' if rec else 'tenue' if f >= r['but'] else 'en_cours'
+        sortie.append({'id': r['id'], 'titre': r['titre'], 'texte': r['texte'], 'but': r['but'], 'fait': min(f, r['but']), 'unite': r['unite'],
+                       'pieces': r['pieces'], 'eclats': r['eclats'], 'etat': etat, 'recuperable': etat == 'tenue' and recuperable,
+                       'recuperee_le': rec['reclame_le'] if rec else None})
+    return sortie
+
+
+def _na_texte_progres(r, fait):
+    if r['id'] == 'endurance':
+        return f"{min(fait, r['but']) // 60} / {r['but'] // 60} min"
+    return f"{min(fait, r['but'])} / {r['but']}"
+
+
+def _na_texte_recompense(pieces, eclats, long=False):
+    morceaux = []
+    if pieces:
+        morceaux.append(f'{pieces} pièces' if long else f'{pieces} 🪙')
+    if eclats:
+        morceaux.append(f"{eclats} éclats d'esprit" if long else f'{eclats} 💠')
+    return (' et ' if long else ' + ').join(morceaux) or 'rien'
+
+
+# ---------------------------------------------------------------- routes du jeu
+def api_nouvel_an_heure(req, db):
+    """L'heure du SERVEUR à la milliseconde (le jeu fait 3 mesures et garde la plus rapide). Ne lit pas la base, n'ouvre
+    aucune transaction (beaucoup de joueurs la demandent vers 23:55) : db n'est pas utilisée."""
+    return 200, {'t': _na_temps_precis(), 'minuit': NA_MINUIT}
+
+
+def api_nouvel_an_etat(req, db):
+    """Tout l'event pour CE joueur : phase, les 2 cadeaux, les 5 résolutions (comptées ici). Rien n'est donné ici, sauf
+    la création des 2 cadeaux « pour tout le monde » quand leur heure est arrivée."""
+    d = req.json()
+    jid = api.joueur_obligatoire(req, d)                                              # jeton (au moment de la requête)
+    if not api.limite(db, 'nouvel_an:etat:' + jid, *NA_LIMITE_ETAT):
+        raise api.Erreur(429, 'Trop de demandes, réessaie plus tard.')
+    nouvel_an_assurer_tables(db)
+    t = nouvel_an_maintenant()
+    nouvel_an_preparer_cadeaux(db, t)
+    m = nouvel_an_mode(db)
+    prive = bool(api.sanction_active(db, jid, ('cadeaux', 'suspension')))
+    fait, reclamees, comptees, refusees = nouvel_an_progres(db, jid)
+    ouvert = _na_ouvert_aux_reclamations(m, t)
+    api.joueur_vu(db, jid)
+    return 200, {'actif': _na_actif(m, t), 'mode': m, 'phase': _na_phase(m, t), 'maintenant': t,
+                 'debut': NA_DEBUT, 'minuit': NA_MINUIT, 'fin': NA_FIN, 'fin_cadeaux': NA_FIN_CADEAUX, 'prive': prive,
+                 'reclamable': ouvert and not prive,
+                 'cadeaux': _na_etat_cadeaux(db, jid, t, prive),
+                 'resolutions': _na_liste_resolutions(fait, reclamees, ouvert and not prive),
+                 'parties_comptees': comptees, 'parties_refusees': refusees}
+
+
+def api_nouvel_an_reclamer(req, db):
+    """Récupérer UNE résolution tenue (§ 6.4). Contrôles dans l'ordre du plan, puis la récompense est donnée ici, une seule
+    fois : pièces dans un cadeau de la boîte (pas encore ouvert : le joueur l'ouvre), éclats ajoutés par le serveur."""
+    d = req.json()
+    jid = api.joueur_obligatoire(req, d)                                              # jeton (au moment de la requête)
+    if not api.limite(db, 'nouvel_an:reclamer:' + jid, *NA_LIMITE_RECLAMER):
+        raise api.Erreur(429, 'Trop de demandes, réessaie plus tard.')
+    res = _na_resolution(d.get('resolution'))
+    if not res:                                                                       # 1. résolution connue
+        raise api.Erreur(400, 'Résolution inconnue.')
+    rid = res['id']
+    nouvel_an_assurer_tables(db)
+    t = nouvel_an_maintenant()
+    nouvelle = deja = None
+    db.execute('BEGIN IMMEDIATE')                                                     # une seule fois (verrou d'écriture)
+    try:
+        if nouvel_an_mode(db) == 'off':                                               # 2. interrupteur
+            raise api.Erreur(409, "Le Nouvel An est éteint pour l'instant.")
+        if t < NA_DEBUT:                                                              # 3. dates (les VRAIES, même sur « on »)
+            raise api.Erreur(409, "Le Nouvel An n'a pas encore commencé.")
+        if t > NA_FIN_CADEAUX:
+            raise api.Erreur(410, 'Trop tard : les résolutions de 2027 sont fermées.')
+        if api.sanction_active(db, jid, ('cadeaux', 'suspension')):                  # 4. sanction
+            raise api.Erreur(403, "Tes récompenses sont bloquées pour l'instant.")
+        deja = db.execute('SELECT * FROM nouvel_an_resolutions WHERE joueur_id=? AND resolution=?', (jid, rid)).fetchone()
+        if not deja:                                                                  # 5. déjà récupérée : rien de plus
+            fait, _, _, _ = nouvel_an_progres(db, jid)                                # 6. compte refait DANS la transaction
+            if fait[rid] < res['but']:
+                raise api.Erreur(409, f'Pas encore tenue : {_na_texte_progres(res, fait[rid])}.')
+            cid = None                                                                # 7. la récompense
+            if res['pieces']:
+                message = f"Bravo, tu as tenu ta résolution « {res['titre']} » ! Voici {res['pieces']} pièces."
+                if res['eclats']:
+                    message += f" Tes {res['eclats']} éclats d'esprit sont déjà dans ta réserve."
+                cid = db.execute("""INSERT INTO cadeaux(titre, message, pieces, objets, cible, joueur_id, actif, cree_le, expediteur, origine)
+                    VALUES (?,?,?, '[]', 'joueur', ?, 1, ?, ?, ?)""", (f"🎯 Résolution tenue : {res['titre']}", message[:200], res['pieces'],
+                                                                      jid, t, NA_EXPEDITEUR, NA_ORIGINE)).lastrowid
+                # dans la boîte tout de suite, PAS encore ouvert : le joueur l'ouvre lui-même (POST /api/boite/ouvrir)
+                db.execute('INSERT INTO cadeaux_recus(cadeau_id, joueur_id, recu_le) VALUES (?,?,?)', (cid, jid, t))
+            if res['eclats']:
+                _na_ajouter_eclats(db, jid, res['eclats'], t)
+            db.execute('INSERT INTO nouvel_an_resolutions(joueur_id, resolution, reclame_le, cadeau_id, pieces, eclats) VALUES (?,?,?,?,?,?)',
+                       (jid, rid, t, cid, res['pieces'], res['eclats']))              # la CLÉ UNIQUE (joueur_id, resolution)
+            nouvelle = {'cadeau_id': cid, 'pieces': res['pieces'], 'eclats': res['eclats'], 'reclame_le': t}
+        db.execute('COMMIT')
+    except sqlite3.IntegrityError:
+        # deux demandes en même temps : la base n'en garde qu'une (clé primaire) → tout est annulé, on renvoie la 1re
+        db.execute('ROLLBACK')
+        nouvelle = None
+        deja = db.execute('SELECT * FROM nouvel_an_resolutions WHERE joueur_id=? AND resolution=?', (jid, rid)).fetchone()
+        if not deja:
+            raise
+    except BaseException:
+        if db.in_transaction:
+            db.execute('ROLLBACK')
+        raise
+    l = nouvelle or deja
+    fait, reclamees, _, _ = nouvel_an_progres(db, jid)
+    api.joueur_vu(db, jid)
+    return 200, {'ok': True, 'deja': nouvelle is None, 'resolution': rid, 'cadeau_id': l['cadeau_id'], 'pieces': l['pieces'],
+                 'eclats': l['eclats'], 'solde_eclats': _na_solde_eclats(db, jid),
+                 'resolutions': _na_liste_resolutions(fait, reclamees, True)}
+
+
+# ---------------------------------------------------------------- panel admin (page « 🎆 Nouvel An 2027 »)
+def _na_qui_lot(db, jids):
+    """Même format que les autres pages du panel : qui_lot de gestion.py, cherchée au moment de l'appel."""
+    import gestion as _na_g
+    return _na_g.qui_lot(db, jids)
+
+
+def admin_nouvel_an(req, db):
+    """L'interrupteur, les dates, les 2 cadeaux, les 5 résolutions, les dernières récupérées et les 9 cosmétiques."""
+    api.session_admin(req, db, permission='evenements.voir')
+    nouvel_an_assurer_tables(db)
+    t = nouvel_an_maintenant()
+    m = nouvel_an_mode(db)
+    crees = {l['nom']: l for l in db.execute('SELECT * FROM nouvel_an_cadeaux')}
+    cadeaux = []
+    for c in NA_CADEAUX:
+        l = crees.get(c['nom'])
+        e = {'nom': c['nom'], 'titre': c['titre'], 'dispo_le': c['dispo_le'], 'contenu': _na_texte_recompense(c['pieces'], 0) + ' + '
+             + ', '.join(NOUVEL_AN_OBJETS[o][0] for o in c['objets']), 'cadeau_id': None, 'cree_le': None, 'actif': None, 'recus': 0, 'ouverts': 0}
+        if l:
+            r = db.execute("""SELECT c.actif, (SELECT COUNT(*) FROM cadeaux_recus r WHERE r.cadeau_id=c.id AND r.annule_le IS NULL) AS recus,
+                (SELECT COUNT(*) FROM cadeaux_recus r WHERE r.cadeau_id=c.id AND r.ouvert_le IS NOT NULL) AS ouverts FROM cadeaux c WHERE c.id=?""",
+                           (l['cadeau_id'],)).fetchone()
+            e.update(cadeau_id=l['cadeau_id'], cree_le=l['cree_le'], actif=bool(r['actif']) if r else False,
+                     recus=r['recus'] if r else 0, ouverts=r['ouverts'] if r else 0)
+        cadeaux.append(e)
+    par_res = {l['resolution']: l['n'] for l in db.execute('SELECT resolution, COUNT(*) AS n FROM nouvel_an_resolutions GROUP BY resolution')}
+    resolutions = [{'id': r['id'], 'titre': r['titre'], 'texte': r['texte'], 'but': r['but'], 'unite': r['unite'], 'pieces': r['pieces'],
+                    'eclats': r['eclats'], 'recuperees': par_res.get(r['id'], 0)} for r in NA_RESOLUTIONS]
+    tot = db.execute('SELECT COALESCE(SUM(pieces), 0), COALESCE(SUM(eclats), 0), COUNT(DISTINCT joueur_id) FROM nouvel_an_resolutions').fetchone()
+    dernieres = db.execute('SELECT * FROM nouvel_an_resolutions ORDER BY reclame_le DESC, rowid DESC LIMIT 30').fetchall()
+    noms = _na_qui_lot(db, [l['joueur_id'] for l in dernieres])
+    titres = {r['id']: r['titre'] for r in NA_RESOLUTIONS}
+    connus = _na_objets_catalogue()
+    offerts = {o: c['court'] for c in NA_CADEAUX for o in c['objets']}
+    objets = []
+    for cle, (nom, prix) in NOUVEL_AN_OBJETS.items():
+        categorie, id_ = cle.split(':')
+        objets.append({'cle': cle, 'cat': categorie, 'id': id_, 'nom': nom, 'prix': prix,
+                       'offert': f'cadeau « {offerts[cle]} »' if cle in offerts else None, 'dans_catalogue': cle in connus})
+    return 200, {
+        'nom': NA_NOM, 'sous_titre': NA_SOUS_TITRE, 'mode': m, 'modes': NOUVEL_AN_MODES, 'actif': _na_actif(m, t), 'phase': _na_phase(m, t),
+        'debut': NA_DEBUT, 'minuit': NA_MINUIT, 'fin': NA_FIN, 'fin_cadeaux': NA_FIN_CADEAUX, 'maintenant': t,
+        'cadeaux': cadeaux, 'resolutions': resolutions,
+        'total': {'pieces': tot[0], 'eclats': tot[1], 'joueurs': tot[2],
+                  'parties_event': db.execute('SELECT COUNT(*) FROM parties WHERE cree_le>=? AND cree_le<=?', (NA_DEBUT, NA_FIN)).fetchone()[0]},
+        'maximums': {'pieces': sum(r['pieces'] for r in NA_RESOLUTIONS), 'eclats': sum(r['eclats'] for r in NA_RESOLUTIONS),
+                     'cadeaux_pieces': sum(c['pieces'] for c in NA_CADEAUX)},
+        'dernieres': [{'quand': l['reclame_le'], 'qui': noms.get(l['joueur_id']), 'code': api.code_court(l['joueur_id']),
+                       'resolution': titres.get(l['resolution'], l['resolution']), 'recompense': _na_texte_recompense(l['pieces'], l['eclats'])}
+                      for l in dernieres],
+        'objets': objets, 'catalogue_ok': all(o['dans_catalogue'] for o in objets),
+        'rarete_ok': 'nouvel_an' in (api.catalogue().get('raretes') or {}),
+    }
+
+
+def admin_nouvel_an_modifier(req, db):
+    """L'interrupteur à 3 positions (auto / on / off) : evenements.modifier, jeton anti-CSRF, mot CONFIRMER, journal d'audit."""
+    s = api.session_admin(req, db, ecriture=True, permission='evenements.modifier')
+    d = req.json()
+    mode = d.get('mode')
+    if not isinstance(mode, str) or mode not in NOUVEL_AN_MODES:
+        raise api.Erreur(400, 'Choisis Automatique, Allumé ou Éteint.')
+    api.exiger_confirmation(d)
+    t = nouvel_an_maintenant()
+    db.execute('BEGIN IMMEDIATE')  # deux admins qui cliquent en même temps : un seul changement écrit au journal
+    try:
+        avant = nouvel_an_mode(db)
+        if mode != avant:
+            api.ecrire_reglage(db, 'nouvel_an', {'mode': mode})
+            api.journaliser(db, s, f'Nouvel An 2027 : interrupteur « {NOUVEL_AN_MODES[avant]} » → « {NOUVEL_AN_MODES[mode]} »',
+                            'evenements', 'nouvel_an', {'avant': avant, 'apres': mode}, req=req)
+        db.execute('COMMIT')
+    except BaseException:
+        if db.in_transaction:
+            db.execute('ROLLBACK')
+        raise
+    return 200, {'ok': True, 'mode': mode, 'actif': _na_actif(mode, t), 'phase': _na_phase(mode, t), 'inchange': mode == avant}
+
+
+NOUVEL_AN_ROUTES = [
+    ('GET', r'/api/nouvel_an/heure', api_nouvel_an_heure, True),          # Nouvel An 2027 : heure précise du serveur
+    ('POST', r'/api/nouvel_an/etat', api_nouvel_an_etat, True),           # cadeaux + résolutions du joueur
+    ('POST', r'/api/nouvel_an/reclamer', api_nouvel_an_reclamer, True),   # récupérer une résolution tenue
+    ('GET', r'/api/admin/nouvel_an', admin_nouvel_an, False),             # page « 🎆 Nouvel An 2027 » du panel
+    ('POST', r'/api/admin/nouvel_an', admin_nouvel_an_modifier, False),   # interrupteur auto / on / off
+]
+# ==== FIN SECTION NOUVEL AN ====
+
+
 # ================================================================ routes (passent avant celles d'api.py)
 ROUTES = [
     ('GET', r'/api/jeu', api_jeu, True),
@@ -2215,4 +3456,14 @@ ROUTES = [
     ('POST', r'/api/admin/evenements/(\d+)', admin_evenement_modifier, False),
     ('DELETE', r'/api/admin/evenements/(\d+)', admin_evenement_supprimer, False),
     ('GET', r'/api/admin/cargaisons', admin_cargaisons, False),
+    ('GET', r'/api/admin/modes', admin_modes, False),          # Modes : nouveaux modes et cartes réservés au staff
+    ('POST', r'/api/admin/modes', admin_modes_modifier, False),
 ]
+if NOEL_BRANCHE:  # Noël Givré, débranché le 26/12/2026 (« c fini noël ») : ces 4 routes n'existent pas tant que c'est False
+    ROUTES += [
+        ('POST', r'/api/noel/calendrier', api_noel_calendrier, True),   # calendrier de l'Avent
+        ('POST', r'/api/noel/ouvrir', api_noel_ouvrir, True),
+        ('GET', r'/api/admin/noel', admin_noel, False),                 # interrupteur + statistiques du calendrier
+        ('POST', r'/api/admin/noel', admin_noel_modifier, False),
+    ]
+ROUTES += NOUVEL_AN_ROUTES  # Nouvel An 2027 : /api/nouvel_an/heure, /etat, /reclamer, /api/admin/nouvel_an

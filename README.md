@@ -4,6 +4,26 @@ Une bataille royale cartoon à jouer entre potes, directement dans le navigateur
 
 **Jouer : https://natxmans.github.io/natx-royale/**
 
+## 🚀 La grosse mise à jour (fin décembre 2026)
+
+- **Un nouvel accueil** : ton personnage en grand au milieu d'un lobby, les places de tes potes autour de lui
+  (« + Inviter »), le mode de jeu et le gros bouton **JOUER** à droite, les actus, tes défis et ton niveau à gauche.
+  Deux nouveaux onglets : **Passe** et **Tournois**. Nouveautés et Idées sont rangées dans « ⋯ Plus ».
+- **Les gemmes 💎** : une nouvelle monnaie, qui se gagne **seulement en jouant** : les gemmes du jour (de 1 à 10, une
+  fois par jour), les tournois et le Passe Royal. Elles ne s'achètent jamais avec de l'argent. C'est le serveur qui
+  compte les gemmes de chaque joueur.
+- **Le Passe Royal de la saison 2 « Le Grand Réveil »** (à partir de début janvier 2027 : la date est dans l'onglet
+  Passe) : 50 paliers à monter avec l'XP de tes parties, une voie gratuite et une voie Premium qui se débloque avec des
+  gemmes. 14 cosmétiques **exclusifs**, jamais en vente : chapeaux, sacs, pioches, deltaplane, traînées, 2 emotes avec
+  des accessoires, et la tenue **Gardien du Grand Réveil** au palier 50. Après le palier 50, des paliers bonus.
+- **Les tournois automatiques** : des duels en Mêlée 1 contre 1 sur l'île, avec un tableau à élimination directe, des
+  gemmes à gagner et un palmarès. On s'inscrit dans l'onglet Tournois (1 h avant), puis on clique « Je suis là ! » dans le
+  dernier quart d'heure. Il faut un compte d'au moins 2 jours et 3 parties jouées. Les tournois s'affichent dans
+  l'onglet dès que l'équipe du jeu les ouvre.
+- **Nouveaux modes et nouvelles cartes, en test** : ils sont essayés par l'équipe du jeu et ne sont pas encore ouverts
+  à tout le monde.
+- **Tenues corrigées** : les tenues en image s'affichent maintenant dans le bon sens (certains dessins étaient à l'envers).
+
 ## 🎆 Nouvel An 2027 : la Nuit des Étincelles
 
 Du 30 décembre 2026 au 3 janvier 2027 (heure de Paris) :
@@ -79,16 +99,16 @@ Du 30 décembre 2026 au 3 janvier 2027 (heure de Paris) :
   et les accepter avant sa première partie), un bouton pour signaler un joueur et un robot modérateur qui passe une
   fois par jour.
 
-La liste complète des nouveautés est dans le jeu, onglet 📰 Nouveautés.
+La liste complète des nouveautés est dans le jeu : menu « ⋯ Plus », 📰 Nouveautés.
 
 ## Dossiers
 
 | Dossier | Contenu |
 |---|---|
-| `index.html`, `style.css`, `js/` | le jeu (three.js + PeerJS, aucun outil de construction) |
+| `index.html`, `style.css`, `accueil.css`, `passe.css`, `tournois.css`, `nouvel_an.css`, `js/` | le jeu (three.js + PeerJS, aucun outil de construction) |
 | `modeles/` | modèles 3D (`.glb`) ; `integration.json` dit lesquels sont activés et comment les placer |
 | `sons/` | les bruitages du jeu (`.mp3`) et leurs crédits |
-| `serveur/` | serveur des avis, votes, cadeaux, modération et espace admin (Python + SQLite), hébergé à part — voir `serveur/LISEZMOI.md` |
+| `serveur/` | serveur des avis, votes, cadeaux, gemmes, Passe Royal, tournois, modération et espace admin (Python + SQLite), hébergé à part — voir `serveur/LISEZMOI.md` |
 | `outils/` | `versionner.py` : à lancer avant chaque mise à jour, pour que tous les fichiers du jeu aient le même numéro de version ; `veille_a_etudier.py` : remonte les avis passés « À étudier » dans l'espace admin |
 | `docs/` | étude « Battle Royale à 100 joueurs » et rapports de mise à jour |
 

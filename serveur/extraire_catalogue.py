@@ -25,6 +25,7 @@ def extraire(js):
     categories = [{'id': m[0], 'nom': texte(m[1]), 'icone': texte(m[3])}
                   for m in re.findall(r"\{\s*id:\s*'(\w+)',\s*nom:\s*" + CH + r",\s*un:\s*" + CH + r",\s*icone:\s*" + CH + r"\s*\}", js)]
     raretes.pop('staff', None)  # Tenue Staff : réservée aux comptes liés au staff, jamais offrable ni vendable
+    finies = collab_finie(js)
     objets, vus = [], set()
     motif = r"L\(\s*'(\w+)'\s*,\s*'(\w+)'\s*,\s*" + CH + r"\s*,\s*'(\w+)'\s*,\s*" + CH + r"\s*(?:,\s*(true|false))?\s*\)"
     for id_, cat, nom, rarete, desc, gratuit in re.findall(motif, js):
@@ -33,14 +34,60 @@ def extraire(js):
             continue
         vus.add(cle)
         objets.append({'cle': cle, 'cat': cat, 'id': id_, 'nom': texte(nom), 'rarete': rarete, 'desc': texte(desc), 'gratuit': gratuit == 'true'})
+        if cle in finies:  # collab d'une saison passée : plus en vente, ses possesseurs la gardent (on peut encore l'offrir)
+            objets[-1]['archive'] = True
     # les 250 nouveaux : tous listés (pour l'admin), mais vendables seulement si leur livraison est activée
     tous_250, collections, ressources = cosmetiques_250({o['cle'] for o in objets})
     objets += [{'cle': o['cle'], 'cat': o['cat'], 'id': o['id'], 'nom': o['nom'], 'rarete': o['rarete'], 'desc': o['desc'],
                 'gratuit': False, 'nouveau250': True} for o in tous_250 if o['livre']]
     # les livraisons quotidiennes (js/livraisons_jour.js) dont le modèle est bien dans son .glb
     objets += livraisons_jour({o['cle'] for o in objets})
-    return {'source': 'js/boutique.js + js/catalogue250.js + modeles/integration.json + js/livraisons_jour.js', 'categories': categories, 'raretes': raretes,
-            'objets': objets, 'tous_250': tous_250, 'collections': collections, 'ressources': ressources, 'esprits': esprits()}
+    return {'source': 'js/boutique.js + js/catalogue250.js + modeles/integration.json + js/livraisons_jour.js + js/saison.js', 'categories': categories,
+            'raretes': raretes, 'objets': objets, 'tous_250': tous_250, 'collections': collections, 'ressources': ressources, 'esprits': esprits(),
+            'saison': saison(objets, raretes)}
+
+
+def collab_finie(js):
+    """Clés « categorie:id » de la collab terminée (const COLLAB_FINIE = new Set([...]) dans js/boutique.js)."""
+    m = re.search(r"const COLLAB_FINIE\s*=\s*new Set\(\[(.*?)\]\)", js, re.S)
+    return set(re.findall(r"'(\w+:\w+)'", m.group(1))) if m else set()
+
+
+def saison(objets, raretes):
+    """La saison en cours (js/saison.js) : numéro, titre et collab, pour l'habillage et les statistiques du panel admin.
+    + les collabs terminées (objets archivés), regroupées par rareté. None si le fichier manque ou a changé de forme."""
+    chemin = os.path.join(ICI, '..', 'js', 'saison.js')
+    if not os.path.isfile(chemin):
+        return None
+    js = open(chemin, encoding='utf-8').read()
+    num = re.search(r"export const SAISON\s*=\s*(\d+)", js)
+    nom = re.search(r"export const NOM_SAISON\s*=\s*" + CH, js)
+    titre = re.search(r"export const TITRE_SAISON\s*=\s*" + CH, js)
+    bloc = re.search(r"export const COLLAB_ACTIVE\s*=\s*\{(.*?)\n\};", js, re.S)
+    if not (num and nom and titre):
+        return None
+    collab = None
+    if bloc:
+        b = bloc.group(1)
+        champ = lambda c: (lambda m: texte(m.group(1)) if m else None)(re.search(r"\b" + c + r":\s*" + CH, b))
+        couleurs = re.search(r"couleurs:\s*\{(.*?)\}", b, re.S)
+        logo = re.search(r"logo:\s*\[(.*?)\]", b, re.S)
+        liste = re.search(r"objets:\s*\[(.*?)\]", b, re.S)
+        par_cle = {o['cle']: o for o in objets}
+        collab = {'rarete': champ('rarete'), 'nom': champ('nom'), 'lieu': champ('lieu'),
+                  'logo': [texte(x) for x in re.findall(CH, logo.group(1))] if logo else [],
+                  'couleurs': dict(re.findall(r"(\w+):\s*'(#[0-9a-fA-F]{3,8})'", couleurs.group(1))) if couleurs else {},
+                  'objets': [{'cle': c, 'nom': par_cle[c]['nom'], 'gratuit': par_cle[c]['gratuit']}
+                             for c in (re.findall(r"'(\w+:\w+)'", liste.group(1)) if liste else []) if c in par_cle]}
+        if collab['rarete'] not in raretes:
+            collab = None
+    finies = {}
+    for o in objets:
+        if o.get('archive'):
+            f = finies.setdefault(o['rarete'], {'rarete': o['rarete'], 'nom': raretes.get(o['rarete'], {}).get('nom', o['rarete']), 'objets': []})
+            f['objets'].append(o['cle'])
+    return {'numero': int(num.group(1)), 'nom': texte(nom.group(1)), 'titre': texte(titre.group(1)), 'collab': collab,
+            'collabs_finies': list(finies.values())}
 
 
 def objets_glb(chemin):

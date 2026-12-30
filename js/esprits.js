@@ -566,15 +566,15 @@ let disponibles = null; // null = tous (pas de réglage reçu du serveur)
 export function reglerEspritsDisponibles(liste) { disponibles = Array.isArray(liste) && liste.length ? liste.filter(t => ESPRITS[t]) : null; }
 // Un esprit au hasard parmi ceux que l'admin a laissés allumés (pour un autel qui se recharge)
 export const espritAuHasard = (r = Math.random) => { const choix = disponibles && disponibles.length ? disponibles : TYPES_ESPRITS; return choix[Math.floor(r() * choix.length)]; };
-export function placerSanctuaires(monde, r, n, centre = null) {
+export function placerSanctuaires(monde, r, n, centre = null, rayon = DEMI) { // Modes : rayon = rayon de jeu d'une carte de mode (DEMI sur l'île)
   const liste = [];
   const types = [];
   const choix = disponibles && disponibles.length ? disponibles : TYPES_ESPRITS;
   while (types.length < n) types.push(...choix.slice().sort(() => r() - 0.5));
-  const ecart = centre ? 12 : DEMI * 0.3;
+  const ecart = centre ? 12 : rayon * 0.3; // Modes : rayon (= DEMI sur l'île)
   for (let essai = 0; liste.length < n && essai < n * 80; essai++) {
     const a = r() * Math.PI * 2;
-    const d = centre ? 14 + r() * 34 : Math.sqrt(r()) * DEMI * 0.8;
+    const d = centre ? 14 + r() * 34 : Math.sqrt(r()) * rayon * 0.8; // Modes : rayon (= DEMI sur l'île)
     const x = (centre ? centre.x : 0) + Math.cos(a) * d, z = (centre ? centre.z : 0) + Math.sin(a) * d;
     const h = monde.hauteurTerrain(x, z);
     if (h < 2) continue;

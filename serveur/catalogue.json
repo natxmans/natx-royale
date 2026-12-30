@@ -1,5 +1,5 @@
 {
- "source": "js/boutique.js + js/catalogue250.js + modeles/integration.json + js/livraisons_jour.js",
+ "source": "js/boutique.js + js/catalogue250.js + modeles/integration.json + js/livraisons_jour.js + js/saison.js",
  "categories": [
   {
    "id": "tenue",
@@ -72,6 +72,21 @@
    "nom": "Collab LinkCode",
    "couleur": "#7c4dff",
    "prix": 1200
+  },
+  "nouvel_an": {
+   "nom": "Nouvel An",
+   "couleur": "#ffe066",
+   "prix": 1000
+  },
+  "passe": {
+   "nom": "Passe Royal",
+   "couleur": "#ff6f3c",
+   "prix": null
+  },
+  "tournoi": {
+   "nom": "Tournoi",
+   "couleur": "#ffcc00",
+   "prix": null
   }
  },
  "objets": [
@@ -244,7 +259,8 @@
    "nom": "Tee-shirt 2K27",
    "rarete": "collab",
    "desc": "Cadeau de la collab : le tee-shirt du festival gaming 2K27.",
-   "gratuit": false
+   "gratuit": false,
+   "archive": true
   },
   {
    "cle": "tenue:sweat2k27",
@@ -253,7 +269,8 @@
    "nom": "Sweat Néon 2K27",
    "rarete": "collab",
    "desc": "Sweat à capuche qui brille aux couleurs du festival.",
-   "gratuit": false
+   "gratuit": false,
+   "archive": true
   },
   {
    "cle": "chapeau:casque2k27",
@@ -262,7 +279,8 @@
    "nom": "Casque Gamer 2K27",
    "rarete": "collab",
    "desc": "Casque avec micro et néons cyan et rose.",
-   "gratuit": false
+   "gratuit": false,
+   "archive": true
   },
   {
    "cle": "dos:manette",
@@ -271,7 +289,8 @@
    "nom": "Manette Géante",
    "rarete": "collab",
    "desc": "Une manette géante dans le dos.",
-   "gratuit": false
+   "gratuit": false,
+   "archive": true
   },
   {
    "cle": "pioche:clavier",
@@ -280,7 +299,8 @@
    "nom": "Clavier-Pioche",
    "rarete": "collab",
    "desc": "Un clavier lumineux… pour taper très fort.",
-   "gratuit": false
+   "gratuit": false,
+   "archive": true
   },
   {
    "cle": "deltaplane:ecran2k27",
@@ -289,7 +309,8 @@
    "nom": "Écran Volant 2K27",
    "rarete": "collab",
    "desc": "Descends sur un écran géant du festival.",
-   "gratuit": false
+   "gratuit": false,
+   "archive": true
   },
   {
    "cle": "trainee:neon2k27",
@@ -298,7 +319,8 @@
    "nom": "Néons 2K27",
    "rarete": "collab",
    "desc": "Une traînée cyan, rose et violette.",
-   "gratuit": false
+   "gratuit": false,
+   "archive": true
   },
   {
    "cle": "emote:dj",
@@ -307,7 +329,8 @@
    "nom": "DJ 2K27",
    "rarete": "collab",
    "desc": "Mets le feu aux platines.",
-   "gratuit": false
+   "gratuit": false,
+   "archive": true
   },
   {
    "cle": "chapeau:antenne_de_bip",
@@ -1018,6 +1041,232 @@
    "nom": "Néon 2K27",
    "rarete": "collab",
    "desc": "Les couleurs du festival sur tes armes.",
+   "gratuit": false,
+   "archive": true
+  },
+  {
+   "cle": "chapeau:cone_de_minuit",
+   "cat": "chapeau",
+   "id": "cone_de_minuit",
+   "nom": "Cône de Minuit",
+   "rarete": "nouvel_an",
+   "desc": "Le chapeau officiel du compte à rebours, avec son pompon doré qui brille.",
+   "gratuit": false
+  },
+  {
+   "cle": "chapeau:minuit_pile",
+   "cat": "chapeau",
+   "id": "minuit_pile",
+   "nom": "Minuit Pile",
+   "rarete": "nouvel_an",
+   "desc": "Ses aiguilles sont bloquées sur minuit : pour toi, c'est la fête toute l'année.",
+   "gratuit": false
+  },
+  {
+   "cle": "dos:canon_a_confettis",
+   "cat": "dos",
+   "id": "canon_a_confettis",
+   "nom": "Canon à Confettis",
+   "rarete": "nouvel_an",
+   "desc": "Il ne tire que des confettis. Beaucoup de confettis.",
+   "gratuit": false
+  },
+  {
+   "cle": "dos:ballons_2027",
+   "cat": "dos",
+   "id": "ballons_2027",
+   "nom": "Ballons 2027",
+   "rarete": "nouvel_an",
+   "desc": "Quatre ballons pour ne jamais oublier l'année. Ils flottent même sous la pluie.",
+   "gratuit": false
+  },
+  {
+   "cle": "pioche:mirliton_geant",
+   "cat": "pioche",
+   "id": "mirliton_geant",
+   "nom": "Mirliton Géant",
+   "rarete": "nouvel_an",
+   "desc": "Le plus gros mirliton de l'île. Il casse les murs au lieu de faire pouet.",
+   "gratuit": false
+  },
+  {
+   "cle": "pioche:cierge_etincelant",
+   "cat": "pioche",
+   "id": "cierge_etincelant",
+   "nom": "Cierge Étincelant",
+   "rarete": "nouvel_an",
+   "desc": "Une pioche qui crépite comme un cierge magique. Elle ne brûle pas, promis.",
+   "gratuit": false
+  },
+  {
+   "cle": "deltaplane:bouquet_final",
+   "cat": "deltaplane",
+   "id": "bouquet_final",
+   "nom": "Bouquet Final",
+   "rarete": "nouvel_an",
+   "desc": "Une voile couverte de feux d'artifice, pour finir la chute en beauté.",
+   "gratuit": false
+  },
+  {
+   "cle": "deltaplane:voile_de_minuit",
+   "cat": "deltaplane",
+   "id": "voile_de_minuit",
+   "nom": "Voile de Minuit",
+   "rarete": "nouvel_an",
+   "desc": "Un grand cadran dans le ciel : il est toujours l'heure de faire la fête.",
+   "gratuit": false
+  },
+  {
+   "cle": "trainee:pluie_d_etincelles",
+   "cat": "trainee",
+   "id": "pluie_d_etincelles",
+   "nom": "Pluie d'Étincelles",
+   "rarete": "nouvel_an",
+   "desc": "Le cadeau de minuit : une pluie d'étincelles dorées derrière toi.",
+   "gratuit": false
+  },
+  {
+   "cle": "chapeau:couronne_de_maree",
+   "cat": "chapeau",
+   "id": "couronne_de_maree",
+   "nom": "Couronne de Marée",
+   "rarete": "passe",
+   "desc": "Des vagues figées et une perle d'aurore. Passe Royal, palier 1.",
+   "gratuit": false
+  },
+  {
+   "cle": "chapeau:bonnet_de_nuit_etoile",
+   "cat": "chapeau",
+   "id": "bonnet_de_nuit_etoile",
+   "nom": "Bonnet de Nuit Étoilé",
+   "rarete": "passe",
+   "desc": "Encore cinq minutes… Passe Royal, palier 3.",
+   "gratuit": false
+  },
+  {
+   "cle": "dos:bip_ensommeille",
+   "cat": "dos",
+   "id": "bip_ensommeille",
+   "nom": "Bip Ensommeillé",
+   "rarete": "passe",
+   "desc": "Bip fait la sieste sur ton dos. Passe Royal, palier 8.",
+   "gratuit": false
+  },
+  {
+   "cle": "emote:grand_etirement",
+   "cat": "emote",
+   "id": "grand_etirement",
+   "nom": "Grand Étirement",
+   "rarete": "passe",
+   "desc": "Un bâillement, un étirement, et le soleil se lève. Passe Royal, palier 12.",
+   "gratuit": false
+  },
+  {
+   "cle": "pioche:trident_de_corail",
+   "cat": "pioche",
+   "id": "trident_de_corail",
+   "nom": "Trident de Corail",
+   "rarete": "passe",
+   "desc": "Trois branches de corail sur du bois flotté. Passe Royal, palier 15.",
+   "gratuit": false
+  },
+  {
+   "cle": "dos:lanterne_a_esprit",
+   "cat": "dos",
+   "id": "lanterne_a_esprit",
+   "nom": "Lanterne à Esprit",
+   "rarete": "passe",
+   "desc": "Un petit esprit se réveille dans la lanterne. Passe Royal, palier 22.",
+   "gratuit": false
+  },
+  {
+   "cle": "dos:coquille_eveillee",
+   "cat": "dos",
+   "id": "coquille_eveillee",
+   "nom": "Coquille Éveillée",
+   "rarete": "passe",
+   "desc": "Elle ouvre un œil… Passe Royal, palier 25.",
+   "gratuit": false
+  },
+  {
+   "cle": "trainee:ecume_d_aurore",
+   "cat": "trainee",
+   "id": "ecume_d_aurore",
+   "nom": "Écume d'Aurore",
+   "rarete": "passe",
+   "desc": "Bulles et étoiles couleur lever de soleil. Passe Royal, palier 30.",
+   "gratuit": false
+  },
+  {
+   "cle": "pioche:reveil_matin",
+   "cat": "pioche",
+   "id": "reveil_matin",
+   "nom": "Réveil-Matin",
+   "rarete": "passe",
+   "desc": "Il sonne à chaque coup. Passe Royal, palier 32.",
+   "gratuit": false
+  },
+  {
+   "cle": "chapeau:masque_esprit_ancien",
+   "cat": "chapeau",
+   "id": "masque_esprit_ancien",
+   "nom": "Masque de l'Esprit Ancien",
+   "rarete": "passe",
+   "desc": "Des runes qui brillent dans la pierre. Passe Royal, palier 35.",
+   "gratuit": false
+  },
+  {
+   "cle": "deltaplane:raie_des_profondeurs",
+   "cat": "deltaplane",
+   "id": "raie_des_profondeurs",
+   "nom": "Raie des Profondeurs",
+   "rarete": "passe",
+   "desc": "Une raie manta qui plane au-dessus de l'île. Passe Royal, palier 40.",
+   "gratuit": false
+  },
+  {
+   "cle": "trainee:bulles_de_lagon",
+   "cat": "trainee",
+   "id": "bulles_de_lagon",
+   "nom": "Bulles de Lagon",
+   "rarete": "passe",
+   "desc": "Des bulles qui remontent vers le ciel. Passe Royal, palier 42.",
+   "gratuit": false
+  },
+  {
+   "cle": "emote:reveil_de_l_ile",
+   "cat": "emote",
+   "id": "reveil_de_l_ile",
+   "nom": "Réveil de l'Île",
+   "rarete": "passe",
+   "desc": "Fais sortir une île de la mer. Passe Royal, palier 45.",
+   "gratuit": false
+  },
+  {
+   "cle": "tenue:gardien_du_grand_reveil",
+   "cat": "tenue",
+   "id": "gardien_du_grand_reveil",
+   "nom": "Gardien du Grand Réveil",
+   "rarete": "passe",
+   "desc": "La tenue finale du Passe Royal (palier 50).",
+   "gratuit": false
+  },
+  {
+   "cle": "dos:etendard_des_vainqueurs",
+   "cat": "dos",
+   "id": "etendard_des_vainqueurs",
+   "nom": "Étendard des Vainqueurs",
+   "rarete": "tournoi",
+   "desc": "Pour ta première victoire en tournoi.",
+   "gratuit": false
+  },
+  {
+   "cle": "pioche:sceptre_des_duels",
+   "cat": "pioche",
+   "id": "sceptre_des_duels",
+   "nom": "Sceptre des Duels",
+   "rarete": "tournoi",
+   "desc": "Pour 3 tournois gagnés.",
    "gratuit": false
   },
   {
@@ -4719,6 +4968,106 @@
    "desc": "Un bout de nuit brodé d'étoiles, cousu au fil d'or par une aiguille géante.",
    "gratuit": false,
    "jour": "2026-12-07"
+  },
+  {
+   "cle": "chapeau:pion_coiffe",
+   "cat": "chapeau",
+   "id": "pion_coiffe",
+   "nom": "Pion Coiffé",
+   "rarete": "commun",
+   "desc": "Un gros pion rouge sur la tête. À toi de jouer !",
+   "gratuit": false,
+   "jour": "2026-12-19"
+  },
+  {
+   "cle": "chapeau:de_porte_bonheur",
+   "cat": "chapeau",
+   "id": "de_porte_bonheur",
+   "nom": "Dé Porte-Bonheur",
+   "rarete": "rare",
+   "desc": "Un dé géant posé sur son coussin. Il fait toujours un bon score.",
+   "gratuit": false,
+   "jour": "2026-12-19"
+  },
+  {
+   "cle": "chapeau:tour_d_echecs",
+   "cat": "chapeau",
+   "id": "tour_d_echecs",
+   "nom": "Tour d'Échecs",
+   "rarete": "epique",
+   "desc": "Une tour en ivoire avec ses créneaux et son petit drapeau. Échec et mat !",
+   "gratuit": false,
+   "jour": "2026-12-19"
+  },
+  {
+   "cle": "dos:domino_geant",
+   "cat": "dos",
+   "id": "domino_geant",
+   "nom": "Domino Géant",
+   "rarete": "commun",
+   "desc": "Un domino six-trois sur le dos. Ne tombe pas, sinon tout le monde tombe.",
+   "gratuit": false,
+   "jour": "2026-12-19"
+  },
+  {
+   "cle": "dos:boite_de_jeux",
+   "cat": "dos",
+   "id": "boite_de_jeux",
+   "nom": "Boîte de Jeux",
+   "rarete": "rare",
+   "desc": "La boîte du dimanche après-midi, avec les pions et le dé qui dépassent.",
+   "gratuit": false,
+   "jour": "2026-12-19"
+  },
+  {
+   "cle": "dos:sablier_de_partie",
+   "cat": "dos",
+   "id": "sablier_de_partie",
+   "nom": "Sablier de Partie",
+   "rarete": "epique",
+   "desc": "Le sable coule... Dépêche-toi, c'est bientôt la fin du tour !",
+   "gratuit": false,
+   "jour": "2026-12-19"
+  },
+  {
+   "cle": "pioche:marteau_domino",
+   "cat": "pioche",
+   "id": "marteau_domino",
+   "nom": "Marteau Domino",
+   "rarete": "commun",
+   "desc": "Un domino planté au bout d'un manche. Ça tape double.",
+   "gratuit": false,
+   "jour": "2026-12-19"
+  },
+  {
+   "cle": "pioche:sceptre_du_roi",
+   "cat": "pioche",
+   "id": "sceptre_du_roi",
+   "nom": "Sceptre du Roi",
+   "rarete": "rare",
+   "desc": "Le roi des échecs au bout d'un bâton. Il avance d'une case à la fois.",
+   "gratuit": false,
+   "jour": "2026-12-19"
+  },
+  {
+   "cle": "deltaplane:damier_volant",
+   "cat": "deltaplane",
+   "id": "damier_volant",
+   "nom": "Damier Volant",
+   "rarete": "rare",
+   "desc": "Un plateau de dames qui plane, avec ses pions encore dessus.",
+   "gratuit": false,
+   "jour": "2026-12-19"
+  },
+  {
+   "cle": "deltaplane:eventail_de_cartes",
+   "cat": "deltaplane",
+   "id": "eventail_de_cartes",
+   "nom": "Éventail de Cartes",
+   "rarete": "legendaire",
+   "desc": "Cinq cartes géantes en éventail aux symboles qui brillent. Belle main !",
+   "gratuit": false,
+   "jour": "2026-12-19"
   }
  ],
  "tous_250": [
@@ -10018,5 +10367,71 @@
    "descPouvoir": "Un trait très rapide et très long (70 m) : jusqu’à 40 dégâts",
    "recharge": 18
   }
+ },
+ "saison": {
+  "numero": 2,
+  "nom": "Saison 2",
+  "titre": "Le Grand Réveil",
+  "collab": {
+   "rarete": "linkcode",
+   "nom": "LinkCode",
+   "lieu": "Labo de Bip",
+   "logo": [
+    "NATX",
+    "×",
+    "LINKCODE"
+   ],
+   "couleurs": {
+    "fond": "#120a2a",
+    "bord": "#7c4dff",
+    "croix": "#5ef3ff",
+    "nom": "#b79bff",
+    "lueur": "#5ef3ff"
+   },
+   "objets": [
+    {
+     "cle": "chapeau:antenne_de_bip",
+     "nom": "Antenne de Bip",
+     "gratuit": true
+    },
+    {
+     "cle": "chapeau:casquette_code",
+     "nom": "Casquette </>",
+     "gratuit": false
+    },
+    {
+     "cle": "dos:mini_bip",
+     "nom": "Mini-Bip",
+     "gratuit": false
+    },
+    {
+     "cle": "pioche:loupe_a_bugs",
+     "nom": "Loupe à bugs",
+     "gratuit": false
+    },
+    {
+     "cle": "deltaplane:ecran_de_bip",
+     "nom": "Écran de Bip",
+     "gratuit": false
+    }
+   ]
+  },
+  "collabs_finies": [
+   {
+    "rarete": "collab",
+    "nom": "Collab 2K27",
+    "objets": [
+     "tenue:tee2k27",
+     "tenue:sweat2k27",
+     "chapeau:casque2k27",
+     "dos:manette",
+     "pioche:clavier",
+     "deltaplane:ecran2k27",
+     "trainee:neon2k27",
+     "emote:dj",
+     "arme:natx2k27"
+    ]
+   }
+  ]
  }
 }

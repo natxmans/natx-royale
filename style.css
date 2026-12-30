@@ -153,6 +153,7 @@ button.petit.vert:hover, button.petit.jaune:hover { filter: brightness(1.08); }
 .liste .pastille { width: 14px; height: 14px; border-radius: 5px; }
 .liste .tag { margin-left: auto; font-size: 12px; opacity: .8; }
 #optionsHote label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; font-weight: 800; }
+#optionsHote select { min-width: 0; max-width: 100%; text-overflow: ellipsis; } /* téléphone debout : la liste des modes ne dépasse plus */
 #optionsHote input[type=range] { width: 210px; }
 
 /* ---------- HUD ---------- */
@@ -1124,3 +1125,13 @@ button.rouge { background: linear-gradient(#ff5d7a, #d3264a); color: #fff; }
 .cine-titre button.gros { width: auto; min-width: 260px; padding-left: 28px; padding-right: 28px; }
 /* pendant la cinématique : aucun message ni aucune fenêtre par-dessus (ils reviennent à la fin) */
 body.cinematique #toasts, body.cinematique .notif-cadeau, body.cinematique #fenetreCadeau, body.cinematique #fenetreAvertissement, body.cinematique #fenetreLiaison { visibility: hidden; }
+/* Modes : modes et cartes réservés au staff (docs/PLAN-MODES-ET-CARTES.md § 4.14) */
+.ligne-depart { display: flex; gap: 6px; align-items: stretch; }
+.ligne-depart .esprit-depart { flex: 1 1 auto; min-width: 0; }
+.ligne-depart .choix-carte { flex: 0 1 auto; max-width: 52%; min-width: 0; text-align: left; font-size: 13px; padding: 5px 10px; margin: 2px 0 8px; border: 2px solid rgba(110, 190, 255, .45); background: rgba(80, 160, 255, .12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.choix-modes.onze { grid-template-columns: repeat(6, 1fr); }
+.choix-modes button.reserve { border-color: rgba(110, 190, 255, .5); }
+.choix-modes button.reserve.choisi { border-color: var(--jaune); }
+@media (max-height: 720px) { .ligne-depart .choix-carte { margin: 2px 0 4px; padding: 5px 8px; font-size: 12px; } }
+/* Modes : quand le bouton de carte est là (staff), les deux boutons restent sur UNE ligne de même hauteur (sinon le texte de l'esprit passe à la ligne et l'accueil déborde en 844 × 390) */
+.ligne-depart:has(> .choix-carte:not(.cache)) > button { margin: 2px 0 6px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

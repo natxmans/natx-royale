@@ -1,0 +1,240 @@
+/* Passe Royal et gemmes 💎 (js/passe.js). Chargée par js/passe.js au démarrage, avec le même ?v= que le fichier JS :
+   aucune ligne à ajouter dans index.html pour cette feuille. Couleur du passe : corail d'aurore #ff6f3c (plan § 2.3).
+   La page tient sur un écran sans défilement (1280 × 720 et 844 × 390) : seule la piste des paliers défile de côté. */
+:root { --passe: #ff6f3c; --passe-clair: #ffb26b; --ecume: #4fe3d0; --ecume-claire: #bff7ee; --abysse: #0b3d5c; }
+
+/* ---------- Accueil A : les gemmes de l'en-tête sont dessinées par accueil.css (porte-monnaie) ----------
+   (les anciennes règles « .entete:has(#gemmesEntete) » et « gemmes cachées sur téléphone » étaient pour l'ancien en-tête :
+   retirées le 28 déc. 2026 au branchement dans l'accueil A) */
+
+/* ---------- Accueil A : le pli « Passe Royal » #passeAccueil (base : .pli, .tete-pli, .palier-passe dans accueil.css) ---------- */
+#menu.lobby #passeAccueil .voie-premium { font: 900 9.5px var(--police-texte, 'Nunito'); letter-spacing: .4px; text-transform: uppercase; color: #3b2300;
+  background: linear-gradient(#ffe066, #ffb81f); padding: 1px 6px; border-radius: 6px; }
+#menu.lobby #passeAccueil .voie-premium.cache { display: none; }
+#menu.lobby #passeAccueil .texte-passe { margin: 0 0 8px; font-size: 12.5px; line-height: 1.3; }
+#menu.lobby #passeAccueil .actions-passe { display: flex; gap: 6px; }
+#menu.lobby #passeAccueil .actions-passe .petit { position: relative; flex: 1 1 0; min-width: 0; margin: 0; padding: 8px 6px; font-size: 13px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
+#menu.lobby #passeAccueil .actions-passe .petit.cache { display: none; }
+#menu.lobby #passeAccueil .gemmes-jour { border: 2px solid var(--ecume); color: var(--ecume-claire); }
+#menu.lobby #passeAccueil .gemmes-jour img { width: 18px; height: 18px; flex: none; }
+#menu.lobby #passeAccueil .gemmes-jour .texte-jour { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#menu.lobby #passeAccueil .gemmes-jour:disabled { opacity: .7; cursor: default; }
+#menu.lobby #passeAccueil .gemmes-jour .pastille-new { top: -8px; right: -6px; }
+#menu.lobby #passeAccueil .pastille-pli { top: -7px; left: -6px; right: auto; z-index: 2; }
+#menu.lobby #passeAccueil.a-faire { border-color: rgba(255, 178, 107, .6); }
+@media (max-height: 520px), (max-width: 900px) {
+  #menu.lobby #passeAccueil .actions-passe .petit { font-size: 12px; padding: 7px 4px; }
+}
+
+.passe-solde .ic { color: var(--ecume); }
+
+/* ---------- Casier : les objets exclusifs disent où les gagner (au lieu de « Pas en vente ») ---------- */
+.carte .prix.exclusif { color: #ffd2a8; }
+.carte.r-tournoi .prix.exclusif { color: #ffe27a; }
+
+/* ---------- La page ---------- */
+#pagePasse { flex-direction: column; align-items: stretch; overflow: hidden; gap: 0; padding: clamp(6px, 1.6vh, 16px) clamp(8px, 1.6vw, 22px); }
+.passe { --carte: 120px; --num: 22px; --ecart: 6px; position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: clamp(6px, 1.2vh, 10px); }
+
+/* titre, fin de la saison, solde, gemmes du jour */
+.passe-tete { flex: none; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 6px 8px 6px 16px; border-radius: 18px;
+  background: linear-gradient(90deg, rgba(255, 111, 60, .32), rgba(11, 61, 92, .6) 45%, rgba(11, 20, 48, .7)); border: 2px solid rgba(255, 178, 107, .4);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .3); }
+.passe-titre { margin: 0; font-size: 30px; color: var(--jaune); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.passe-couronne { display: inline-block; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .4)); }
+.passe-titre .ic { color: var(--jaune); }
+.passe-saison { font-family: 'Nunito', system-ui; font-weight: 900; font-size: 15px; letter-spacing: 0; color: #ffe1c4; text-shadow: none; }
+.passe-fin { flex: none; font-weight: 800; font-size: 14px; color: var(--doux); white-space: nowrap; }
+.passe-solde { margin-left: auto; flex: none; font-family: 'Lilita One', system-ui; font-size: 22px; white-space: nowrap; color: var(--ecume-claire); padding: 3px 14px; border-radius: 30px;
+  background: rgba(7, 32, 51, .85); border: 2px solid var(--ecume); box-shadow: 0 0 14px rgba(79, 227, 208, .3); }
+.passe-solde b { font-weight: 400; }
+.passe .gros.passe-btn-jour { width: auto; flex: none; font-size: 18px; padding: 8px 16px; white-space: nowrap; margin: 0; }
+.passe .gros.passe-btn-jour.gris { font-size: 14px; }
+.passe-btn-jour.pulse { animation: passe-appel 1.6s ease-in-out infinite; }
+
+/* progression du palier */
+.passe-progres { flex: none; display: flex; align-items: center; gap: 14px; min-height: 34px; padding: 0 6px; }
+.passe-palier { font-family: 'Lilita One', system-ui; font-size: 22px; white-space: nowrap; }
+.passe-palier b { font-weight: 400; font-size: 26px; color: var(--passe-clair); }
+.passe-barre { position: relative; flex: 1 1 0; min-width: 80px; height: 22px; overflow: hidden; border-radius: 12px; background: rgba(255, 255, 255, .1); border: 2px solid rgba(255, 255, 255, .16); }
+.passe-barre i { position: absolute; inset: 0 auto 0 0; border-radius: 10px; background: linear-gradient(90deg, var(--passe), var(--jaune)); box-shadow: 0 0 12px rgba(255, 111, 60, .6); transition: width .6s; }
+.passe-barre span { position: relative; display: block; text-align: center; font-weight: 900; font-size: 13px; line-height: 18px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.passe-jour { flex: none; font-size: 13px; font-weight: 800; color: var(--doux); white-space: nowrap; }
+
+/* aperçu (à gauche) + piste des paliers (à droite) */
+.passe-corps { flex: 1 1 0; min-height: 0; display: flex; gap: 14px; }
+.passe-apercu.boite { width: min(340px, 28vw); flex: none; display: flex; flex-direction: column; gap: 4px; padding: 12px; border-color: rgba(255, 111, 60, .5); }
+.passe-scene { flex: 1 1 0; min-height: 0; min-width: 0; border-radius: 18px; background: radial-gradient(ellipse at 50% 72%, rgba(255, 111, 60, .28), transparent 65%); }
+.passe-apercu-img { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; border-radius: 18px; padding: 8px;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 178, 107, .35), rgba(11, 61, 92, .35) 55%, transparent 75%); }
+.passe-apercu-infos { flex: none; min-width: 0; }
+.passe-badge { --rarete: #ff6f3c; background: var(--rarete); }
+.passe-nom { margin: 5px 0 0; font-size: 24px; color: #fff; line-height: 1.05; }
+.passe-sous-titre { margin: 2px 0 0; font-size: 12px; font-weight: 900; color: var(--passe-clair); }
+.passe-desc { margin: 3px 0 0; font-size: 13px; color: var(--doux); }
+.passe-etat-carte { margin: 3px 0 0; min-height: 1.2em; font-weight: 900; font-size: 14px; color: var(--doux); }
+.passe-etat-carte[data-etat="dispo"], .passe-etat-carte[data-etat="recu"] { color: #7dff9a; }
+.passe-etat-carte[data-etat="cadenas"] { color: var(--jaune); }
+.passe-etat-carte[data-etat="attente"] { color: var(--passe-clair); }
+.passe .passe-fermer-apercu { display: none; }
+
+/* images des récompenses : vignette du modèle, sinon une grosse icône */
+.passe-img { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 0; }
+.passe-img img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .45)); }
+.passe-ico { font-size: calc(var(--carte) * .4); line-height: 1; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, .4)); }
+.passe-img.grande .passe-ico { font-size: clamp(56px, 14vh, 110px); }
+.passe-img.grande img { max-width: 92%; max-height: 92%; }
+
+/* la piste */
+.passe-piste-boite.boite { position: relative; flex: 1 1 0; min-width: 0; width: auto; display: flex; align-items: stretch; gap: 6px; padding: 10px 8px; }
+.passe-voies { flex: none; width: 22px; display: grid; grid-template-rows: var(--num) var(--carte) var(--carte); gap: var(--ecart); align-content: center; }
+.passe-voies span { writing-mode: vertical-rl; transform: rotate(180deg); display: flex; align-items: center; justify-content: center; border-radius: 8px; font-weight: 900; font-size: 11px; letter-spacing: 1px; white-space: nowrap; overflow: hidden; }
+.passe-voies .v-gratuit { background: rgba(79, 209, 255, .16); color: #9fe0ff; }
+.passe-voies .v-premium { background: rgba(255, 210, 63, .2); color: var(--jaune); }
+.passe-fleche { flex: none; width: 30px; border-radius: 12px; background: rgba(255, 255, 255, .08); font-size: 15px; color: #fff; }
+.passe-fleche:hover { background: rgba(255, 255, 255, .18); }
+.passe-piste { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scrollbar-width: thin; padding: 2px 4px; outline: none; }
+.passe-col { flex: none; width: var(--carte); display: grid; grid-template-rows: var(--num) var(--carte) var(--carte); gap: var(--ecart); scroll-snap-align: start; }
+.passe-num { font-family: 'Lilita One', system-ui; font-size: calc(var(--num) - 5px); line-height: var(--num); text-align: center; color: var(--doux); border-radius: 8px; background: rgba(255, 255, 255, .05); }
+.passe-col.atteint .passe-num { color: #fff; background: rgba(255, 111, 60, .4); }
+.passe-col.actuel .passe-num { color: #1d1300; background: linear-gradient(#ffe066, #ffb81f); box-shadow: 0 0 12px rgba(255, 190, 40, .55); }
+.passe-carte { position: relative; width: var(--carte); height: var(--carte); padding: 4px 4px 0; display: flex; flex-direction: column; overflow: hidden; text-align: center; cursor: pointer; border-radius: 14px;
+  background: radial-gradient(circle at 50% 35%, rgba(79, 209, 255, .3), rgba(11, 30, 70, .85) 72%); border: 2px solid rgba(143, 194, 255, .4); box-shadow: 0 4px 10px rgba(0, 0, 0, .35); transition: transform .12s, box-shadow .12s; }
+.passe-carte.premium { background: radial-gradient(circle at 50% 35%, rgba(255, 210, 63, .38), rgba(58, 38, 8, .9) 74%); border-color: rgba(255, 210, 63, .55); }
+.passe-carte.objet { background: radial-gradient(circle at 50% 35%, rgba(255, 178, 107, .55), rgba(255, 111, 60, .35) 45%, rgba(11, 61, 92, .9) 80%); border-color: var(--passe); box-shadow: 0 0 14px rgba(255, 111, 60, .45); }
+.passe-carte .passe-img { flex: 1 1 0; }
+.passe-carte-txt { flex: none; margin: 0 -4px; padding: 2px 3px 4px; font-weight: 900; font-size: clamp(11px, calc(var(--carte) * .105), 13px); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(0, 0, 0, .4); }
+.passe-carte:hover { transform: translateY(-3px); box-shadow: 0 10px 18px rgba(0, 0, 0, .45); }
+.passe-carte.choisie { outline: 3px solid #fff; outline-offset: 1px; }
+.passe-carte.vide { visibility: hidden; }
+.passe-carte.e-loin .passe-img { opacity: .8; }
+.passe-carte.e-cadenas .passe-img { filter: grayscale(.75) brightness(.6); }
+.passe-carte.e-recu { opacity: .72; }
+.passe-carte.e-recu .passe-img { filter: saturate(.55); }
+.passe-carte.e-dispo { border-color: #7dff9a; animation: passe-lueur 1.6s ease-in-out infinite; }
+.passe-carte.e-attente { border-style: dashed; }
+.passe-coche, .passe-dispo { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, .4); }
+.passe-coche { background: #22a043; }
+.passe-dispo { background: #ff3d6e; animation: pulse 1.2s infinite; }
+.passe-cadenas { position: absolute; top: 3px; right: 5px; font-size: 16px; filter: drop-shadow(0 2px 2px #000); }
+.passe-piste-vide { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; font-weight: 800; color: var(--doux); }
+
+/* boutons du bas */
+.passe-actions { flex: none; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.passe .passe-actions .gros { width: auto; flex: none; margin: 0; font-size: 20px; padding: 10px 18px; white-space: nowrap; }
+.passe .gros.passe-btn-premium.or { background: linear-gradient(#ffe066, #ffb81f); color: #3b2300; text-shadow: none; opacity: 1; box-shadow: 0 0 18px rgba(255, 190, 40, .45), 0 6px 0 rgba(0, 0, 0, .35); }
+.passe-btn-recup.clignote { animation: passe-appel 1s ease-in-out 6; }
+.passe-msg { flex: 1 1 0; min-width: 0; margin: 0; font-weight: 800; font-size: 14px; color: #9fe0ff; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.passe-msg[data-type="erreur"] { color: #ff8a8a; }
+.passe-msg[data-type="ok"] { color: #7dff9a; }
+
+/* voile (chargement, pas de serveur), roulette des gemmes du jour, animation du Premium */
+.passe-voile { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; border-radius: 18px; background: rgba(4, 8, 22, .55); }
+.passe-voile .boite { text-align: center; }
+.passe-voile .boite p { color: var(--doux); font-weight: 800; }
+.passe-roulette { position: absolute; left: 50%; top: 45%; z-index: 6; transform: translate(-50%, -50%); min-width: 250px; padding: 16px 30px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; pointer-events: none;
+  border-radius: 26px; background: radial-gradient(circle at 50% 28%, #16607f, #072033 75%); border: 3px solid var(--ecume); box-shadow: 0 0 40px rgba(79, 227, 208, .55), var(--ombre);
+  animation: passe-pop .35s cubic-bezier(.2, 1.6, .4, 1); }
+.passe-roulette-titre { font-family: 'Lilita One', system-ui; font-size: 18px; color: var(--ecume-claire); }
+.passe-roulette-ligne { display: flex; align-items: center; gap: 10px; }
+.passe-roulette-n { min-width: 1.15em; font-family: 'Lilita One', system-ui; font-weight: 400; font-size: 84px; line-height: 1; color: #fff; text-shadow: 0 5px 0 var(--abysse), 0 0 26px rgba(79, 227, 208, .85); }
+.passe-roulette-gemme { font-size: 54px; }
+.passe-roulette-gemme .ic { color: var(--ecume); }
+.passe-roulette.fini .passe-roulette-n { color: var(--jaune); animation: passe-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+.passe-roulette-plus { font-family: 'Lilita One', system-ui; font-size: 26px; color: #7dff9a; }
+.passe-dore { position: absolute; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; pointer-events: none; border-radius: 18px;
+  background: radial-gradient(circle, rgba(255, 210, 63, .6), rgba(255, 111, 60, .28) 50%, transparent 75%); animation: passe-dore 1.6s ease-out forwards; }
+.passe-dore b { font-family: 'Lilita One', system-ui; font-weight: 400; font-size: 54px; color: #ffe066; text-shadow: 0 5px 0 #b86f00, 0 0 30px rgba(255, 190, 40, .9); animation: passe-pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+
+/* fenêtres (confirmation du Premium, récompenses récupérées) */
+.passe-fenetre { z-index: 45; }
+.passe-popup.boite { width: min(480px, 94vw); max-height: calc(100dvh - 20px); overflow-y: auto; text-align: center; border-color: var(--jaune); box-shadow: 0 0 30px rgba(255, 190, 40, .3), var(--ombre); }
+.passe-popup h2 { font-size: 26px; }
+.passe-popup-corps p { margin: 6px 0; font-weight: 700; }
+.passe-popup-prix { font-size: 20px; }
+.passe-popup-prix b { font-family: 'Lilita One', system-ui; font-weight: 400; font-size: 32px; color: var(--ecume-claire); }
+.passe-popup-boutons { display: flex; gap: 10px; margin-top: 14px; }
+.passe-popup-boutons .gros { flex: 1 1 0; margin: 0; }
+
+/* écran de fin de partie : « 👑 +150 XP de passe » */
+.fin-xp-passe { margin: 6px auto 10px; max-width: 540px; padding: 6px 14px; border-radius: 14px; text-align: center; font-weight: 900; color: #ffe1c4;
+  background: rgba(255, 111, 60, .16); border: 2px solid rgba(255, 111, 60, .55); }
+.fin-xp-passe b { color: var(--jaune); }
+
+/* focus visible au clavier */
+.passe button:focus-visible, .passe-piste:focus-visible, .passe-fenetre button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+@keyframes passe-appel { 0%, 100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.05); filter: brightness(1.2); } }
+@keyframes passe-lueur { 0%, 100% { box-shadow: 0 0 8px rgba(125, 255, 154, .4); } 50% { box-shadow: 0 0 20px rgba(125, 255, 154, .85); } }
+@keyframes passe-pop { from { transform: translate(-50%, -50%) scale(.6); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+.passe-roulette.fini .passe-roulette-n, .passe-dore b { animation-name: passe-pop-simple; }
+@keyframes passe-pop-simple { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes passe-dore { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- Petits écrans (téléphone couché 844 × 390, tablette) ---------- */
+@media (max-width: 820px), (max-height: 520px) {
+  #pagePasse { padding: 5px 8px 6px; overflow: hidden; }
+  .passe { gap: 5px; }
+  .passe-tete { gap: 8px; padding: 3px 5px 3px 10px; border-radius: 12px; }
+  .passe-titre { font-size: 19px; }
+  .passe-saison { font-size: 12px; }
+  .mot-saison { display: none; }
+  .passe-fin { font-size: 11px; }
+  .passe-solde { font-size: 16px; padding: 1px 10px; }
+  .passe .gros.passe-btn-jour, .passe .gros.passe-btn-jour.gris { font-size: 13px; padding: 5px 10px; box-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
+  .passe-progres { min-height: 22px; gap: 8px; padding: 0 2px; }
+  .passe-palier { font-size: 15px; }
+  .passe-palier b { font-size: 17px; }
+  .passe-barre { height: 16px; border-width: 1px; }
+  .passe-barre span { font-size: 11px; line-height: 14px; }
+  .passe-jour { font-size: 11px; flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.15; } /* (30 déc.) plus coupé à droite */
+  .passe-corps { gap: 0; }
+  .passe-piste-boite.boite { padding: 5px 4px; border-radius: 14px; gap: 4px; }
+  .passe-voies { width: 16px; }
+  .passe-voies span { font-size: 11px; letter-spacing: 0; border-radius: 6px; }
+  .passe-fleche { width: 24px; border-radius: 9px; font-size: 13px; }
+  .passe-piste { gap: 6px; }
+  .passe-carte { border-radius: 10px; padding: 3px 3px 0; }
+  .passe-carte-txt { margin: 0 -3px; padding: 1px 2px 3px; }
+  /* (30 déc.) les noms longs se lisent en entier : 2 lignes au besoin, un peu plus petits (plus de « … » sur téléphone) */
+  .passe-carte-txt { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    font-size: clamp(9.5px, calc(var(--carte) * .1), 11.5px); line-height: 1.08; overflow-wrap: break-word; }
+  .passe-coche, .passe-dispo { width: 17px; height: 17px; font-size: 10px; top: 3px; right: 3px; }
+  .passe-cadenas { font-size: 12px; }
+  .passe-actions { gap: 8px; }
+  .passe .passe-actions .gros { font-size: 15px; padding: 7px 12px; box-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
+  .passe-msg { font-size: 12px; }
+  .passe-roulette { min-width: 200px; padding: 10px 22px; }
+  .passe-roulette-n { font-size: 60px; }
+  .passe-roulette-gemme { font-size: 40px; }
+  .passe-dore b { font-size: 32px; }
+  .passe-popup h2 { font-size: 20px; margin-bottom: 6px; }
+  .passe-popup-corps p { margin: 3px 0; font-size: 13px; }
+  .passe-popup-prix b { font-size: 24px; }
+  .passe-popup-boutons { margin-top: 8px; }
+  /* l'aperçu n'est pas affiché en permanence : un toucher sur une carte l'ouvre par-dessus */
+  .passe-apercu.boite { display: none; }
+  .passe-apercu.boite.ouvert { display: grid; position: fixed; z-index: 46; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(600px, 94vw); height: min(330px, 90vh);
+    grid-template-columns: 46% 1fr; grid-template-rows: 1fr auto; gap: 6px 12px; padding: 10px; box-shadow: 0 0 0 100vmax rgba(4, 8, 22, .78), var(--ombre);
+    background: linear-gradient(160deg, #1a2550, #0d1533); backdrop-filter: none; }
+  .passe-apercu.ouvert .passe-scene, .passe-apercu.ouvert .passe-apercu-img { grid-column: 1; grid-row: 1 / 3; }
+  .passe-apercu.ouvert .passe-apercu-infos { grid-column: 2; grid-row: 1; align-self: center; }
+  .passe-apercu.ouvert .passe-nom { font-size: 20px; }
+  .passe .passe-apercu.ouvert .passe-fermer-apercu { display: block; grid-column: 2; grid-row: 2; margin: 0; justify-self: start; }
+  .fin-xp-passe { margin: 4px auto 6px; padding: 4px 10px; font-size: 13px; }
+}
+/* téléphone tenu debout : le titre passe sur deux lignes, le reste pareil */
+@media (max-width: 640px) and (orientation: portrait) {
+  .passe-tete { flex-wrap: wrap; }
+  .passe-solde { margin-left: 0; }
+  .passe-apercu.boite.ouvert { grid-template-columns: 1fr; grid-template-rows: 45% auto auto; height: min(520px, 86vh); }
+  .passe-apercu.ouvert .passe-scene, .passe-apercu.ouvert .passe-apercu-img { grid-row: 1; }
+  .passe-apercu.ouvert .passe-apercu-infos { grid-column: 1; grid-row: 2; }
+  .passe .passe-apercu.ouvert .passe-fermer-apercu { grid-column: 1; grid-row: 3; }
+  .passe-actions { flex-wrap: wrap; }
+}
+/* moins d'animations demandé par l'appareil */
+@media (prefers-reduced-motion: reduce) {
+  .passe *, .passe-fenetre *, .fin-xp-passe { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,81 @@
+{
+ "_aide": "Cosmétiques EXCLUSIFS des tournois automatiques (docs/PLAN-TOURNOIS.md § 3.4), faits par sources/construire_passe_royal.py. Même format que passe_royal_v001.json. Jamais en vente : rareté « tournoi » (couleur #ffcc00).",
+ "fichier": "tournois_v001.glb",
+ "id": "tournois",
+ "rarete": "tournoi",
+ "couleurs": {
+  "or": "#ffcc00",
+  "nuit": "#1b1f4a",
+  "abysse": "#0b3d5c",
+  "ecume": "#4fe3d0",
+  "cristal": "#9ef7ff"
+ },
+ "objets": [
+  {
+   "objet": "dos_etendard_des_vainqueurs",
+   "categorie": "dos",
+   "id": "etendard_des_vainqueurs",
+   "cle": "dos:etendard_des_vainqueurs",
+   "nom": "Étendard des Vainqueurs",
+   "rarete": "tournoi",
+   "obtention": "tournoi:1",
+   "triangles": 1408,
+   "budget": 1500,
+   "pivot": "milieu du dos, sur la surface du dos ; l'objet part vers +Z (three.js)",
+   "taille": [
+    0.43,
+    1.058,
+    0.413
+   ],
+   "min": [
+    -0.259,
+    -0.299,
+    -0.3
+   ],
+   "max": [
+    0.171,
+    0.759,
+    0.114
+   ],
+   "materiaux": [
+    "cosm_couleurs",
+    "lumiere_embleme",
+    "lumiere_vague"
+   ]
+  },
+  {
+   "objet": "pioche_sceptre_des_duels",
+   "categorie": "pioche",
+   "id": "sceptre_des_duels",
+   "cle": "pioche:sceptre_des_duels",
+   "nom": "Sceptre des Duels",
+   "rarete": "tournoi",
+   "obtention": "tournoi:3",
+   "triangles": 1024,
+   "budget": 1500,
+   "pivot": "la poignée ; manche vers -Z (three.js), tête au bout",
+   "taille": [
+    0.135,
+    0.654,
+    1.14
+   ],
+   "min": [
+    -0.062,
+    -0.327,
+    -0.91
+   ],
+   "max": [
+    0.073,
+    0.327,
+    0.23
+   ],
+   "materiaux": [
+    "cosm_couleurs",
+    "lumiere_cristal"
+   ]
+  }
+ ],
+ "trainees": [],
+ "emotes": [],
+ "tenues": []
+}

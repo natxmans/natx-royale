@@ -4013,6 +4013,17 @@
   "fichier": "ensemble_staff_v001.glb",
   "fiche": "ensemble_staff_v001.json"
  },
+ "_passe_royal_aide": "27 déc. 2026 : cosmétiques EXCLUSIFS du Passe Royal (saison 2 « Le Grand Réveil », docs/PLAN-PASSE-ROYAL.md § 2.3) et des tournois (docs/PLAN-TOURNOIS.md § 3.4). Fiches passe_royal_v001.json et tournois_v001.json (listes objets, emotes, trainees, tenues), lues par js/modeles.js ; chargés à la demande, JAMAIS mis en vente (raretés « passe » et « tournoi » de js/boutique.js). actif:false = le jeu ne charge pas ces modèles (les objets gardent leur forme de base).",
+ "passe_royal": {
+  "actif": true,
+  "fichier": "passe_royal_v001.glb",
+  "fiche": "passe_royal_v001.json"
+ },
+ "tournois_cosmetiques": {
+  "actif": true,
+  "fichier": "tournois_v001.glb",
+  "fiche": "tournois_v001.json"
+ },
  "_esprits_v002": "21 nov. 2026 : esprits_v002.glb (mêmes nœuds et animations que v001 + attente2, deplacer, content, surpris, yeux_joie). v001 gardé dans modeles/ pour revenir en arrière.",
  "_esprits_v003": "21 nov. 2026 : esprits_v003.glb branché (v002 + <id>_obtention 2,5 s jouée quand un joueur reçoit un esprit, + <id>_eclat caché au repos). v002 gardé dans modeles/ pour revenir en arrière.",
  "_esprits_plus": "21 nov. 2026 : les 10 esprits ajoutés (feu, glace, foudre, eau, nature, ombre, chance, temps, vent, etoile) viennent d'esprits_plus_v001.glb. Leurs pouvoirs sont dans js/esprits.js, js/hote.js et js/jeu.js. Sans ce fichier, le jeu les montre avec une forme de secours faite en code.",

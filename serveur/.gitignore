@@ -3,3 +3,9 @@ donnees/
 __pycache__/
 # Copie des images du panel, refaite par copier_visuels.py à chaque mise en ligne (originaux : modeles/admin/)
 admin/visuels/
+# Fichiers locaux à ne jamais envoyer sur GitHub : réglages du serveur (*.env), outil de transition
+# (jamais mis en ligne) et ancienne section Nouvel An (déjà recopiée dans gestion.py)
+*.env
+reglages-alwaysdata.env
+cle_transition.py
+nouvel_an.py

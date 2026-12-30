@@ -1,0 +1,582 @@
+{
+ "_aide": "Cosmétiques EXCLUSIFS du Passe Royal (saison 2 « Le Grand Réveil », docs/PLAN-PASSE-ROYAL.md § 2.3), faits par sources/construire_passe_royal.py (objets, traînées), sources/construire_passe_emotes.py (emotes) et sources/construire_tenue_gardien.py (tenue finale), rangés ici par sources/fusionner_passe_3d.py. Même format que ensemble_staff_v001.json, avec des LISTES (objets, trainees, emotes, tenues). Coordonnées three.js. Jamais en vente : rareté « passe » (couleur #ff6f3c). Les 2 traînées utilisent l'atlas des 250 (aucune image en plus). emotes[] : même format que emotes_250_v002.json ; le clip est dans « fichier » (passe_royal_emotes_v001.glb, mêmes 10 nœuds) ; « accessoires » = nœuds prop_… à la racine de ce fichier, dans le repère du personnage (pieds à l'origine), animés par le clip (position, rotation, ÉCHELLE ; échelle 0,001 = caché) : le jeu doit les cloner (modeleGlb) dans le groupe du personnage pendant l'emote et appliquer aussi leurs pistes « scale ». tenues[] : format des tenues HD (tenues_hd_v001.json : image 512 + _256, relief, lueur, cases, taille 512) ; pièces tenue_gardien_du_grand_reveil__<ancre> dans « fichier », origine au pivot de l'ancre.",
+ "fichier": "passe_royal_v001.glb",
+ "id": "passe_royal",
+ "rarete": "passe",
+ "couleurs": {
+  "abysse": "#0b3d5c",
+  "lagon": "#127a8a",
+  "ecume": "#4fe3d0",
+  "ecume_claire": "#bff7ee",
+  "aurore": "#ff6f3c",
+  "aurore_claire": "#ffb26b",
+  "sable": "#f4d58d",
+  "pierre": "#6b5b4e",
+  "lueur_esprit": "#9ef7ff",
+  "nuit": "#1b1f4a",
+  "etoile": "#fff3b0"
+ },
+ "objets": [
+  {
+   "objet": "chapeau_couronne_de_maree",
+   "categorie": "chapeau",
+   "id": "couronne_de_maree",
+   "cle": "chapeau:couronne_de_maree",
+   "nom": "Couronne de Marée",
+   "rarete": "passe",
+   "obtention": "premium:1",
+   "triangles": 1472,
+   "budget": 1500,
+   "pivot": "centre de la tête (1,86 m)",
+   "taille": [
+    0.307,
+    0.156,
+    0.358
+   ],
+   "min": [
+    -0.153,
+    0.05,
+    -0.202
+   ],
+   "max": [
+    0.154,
+    0.206,
+    0.156
+   ],
+   "materiaux": [
+    "cosm_couleurs",
+    "lumiere_perle"
+   ]
+  },
+  {
+   "objet": "chapeau_bonnet_de_nuit_etoile",
+   "categorie": "chapeau",
+   "id": "bonnet_de_nuit_etoile",
+   "cle": "chapeau:bonnet_de_nuit_etoile",
+   "nom": "Bonnet de Nuit Étoilé",
+   "rarete": "passe",
+   "obtention": "gratuit:3",
+   "triangles": 924,
+   "budget": 1500,
+   "pivot": "centre de la tête (1,86 m)",
+   "taille": [
+    0.418,
+    0.318,
+    0.32
+   ],
+   "min": [
+    -0.154,
+    0.022,
+    -0.15
+   ],
+   "max": [
+    0.264,
+    0.34,
+    0.17
+   ],
+   "materiaux": [
+    "cosm_couleurs",
+    "lumiere_etoiles"
+   ]
+  },
+  {
+   "objet": "chapeau_masque_esprit_ancien",
+   "categorie": "chapeau",
+   "id": "masque_esprit_ancien",
+   "cle": "chapeau:masque_esprit_ancien",
+   "nom": "Masque de l'Esprit Ancien",
+   "rarete": "passe",
+   "obtention": "premium:35",
+   "triangles": 1326,
+   "budget": 1500,
+   "pivot": "centre de la tête (1,86 m)",
+   "taille": [
+    0.395,
+    0.259,
+    0.188
+   ],
+   "min": [
+    -0.2,
+    -0.008,
+    -0.19
+   ],
+   "max": [
+    0.196,
+    0.251,
+    -0.003
+   ],
+   "materiaux": [
+    "cosm_couleurs",
+    "lumiere_runes"
+   ]
+  },
+  {
+   "objet": "dos_bip_ensommeille",
+   "categorie": "dos",
+   "id": "bip_ensommeille",
+   "cle": "dos:bip_ensommeille",
+   "nom": "Bip Ensommeillé",
+   "rarete": "passe",
+   "obtention": "premium:8",
+   "triangles": 1380,
+   "budget": 1500,
+   "pivot": "milieu du dos, sur la surface du dos ; l'objet part vers +Z (three.js)",
+   "taille": [
+    0.519,
+    0.719,
+    0.349
+   ],
+   "min": [
+    -0.286,
+    -0.212,
+    -0.134
+   ],
+   "max": [
+    0.233,
+    0.507,
+    0.215
+   ],
+   "materiaux": [
+    "cosm_couleurs",
+    "lumiere_ecran",
+    "lumiere_z"
+   ]
+  },
+  {
+   "objet": "dos_lanterne_a_esprit",
+   "categorie": "dos",
+   "id": "lanterne_a_esprit",
+   "cle": "dos:lanterne_a_esprit",
+   "nom": "Lanterne à Esprit",
+   "rarete": "passe",
+   "obtention": "gratuit:22",
+   "triangles": 1442,
+   "budget": 1500,
+   "pivot": "milieu du dos, sur la surface du dos ; l'objet part vers +Z (three.js)",
+   "taille": [
+    0.316,
+    0.635,
+    0.544
+   ],
+   "min": [
+    -0.158,
+    -0.319,
+    -0.299
+   ],
+   "max": [
+    0.158,
+    0.316,
+    0.245
+   ],
+   "materiaux": [
+    "cosm_couleurs",
+    "verre_cosm",
+    "lumiere_esprit"
+   ]
+  },
+  {
+   "objet": "dos_coquille_eveillee",
+   "categorie": "dos",
+   "id": "coquille_eveillee",
+   "cle": "dos:coquille_eveillee",
+   "nom": "Coquille Éveillée",
+   "rarete": "passe",
+   "obtention": "premium:25",
+   "triangles": 1452,
+   "budget": 1500,
+   "pivot": "milieu du dos, sur la surface du dos ; l'objet part vers +Z (three.js)",
+   "taille": [
+    0.574,
+    0.55,
+    0.552
+   ],
+   "min": [
+    -0.287,
+    -0.234,
+    -0.299
+   ],
+   "max": [
+    0.287,
+    0.316,
+    0.253
+   ],
+   "materiaux": [
+    "cosm_couleurs",
+    "lumiere_ecume",
+    "lumiere_yeux"
+   ]
+  },
+  {
+   "objet": "pioche_trident_de_corail",
+   "categorie": "pioche",
+   "id": "trident_de_corail",
+   "cle": "pioche:trident_de_corail",
+   "nom": "Trident de Corail",
+   "rarete": "passe",
+   "obtention": "premium:15",
+   "triangles": 1426,
+   "budget": 1500,
+   "pivot": "la poignée ; manche vers -Z (three.js), tête au bout",
+   "taille": [
+    0.087,
+    0.366,
+    1.184
+   ],
+   "min": [
+    -0.042,
+    -0.183,
+    -0.991
+   ],
+   "max": [
+    0.045,
+    0.183,
+    0.194
+   ],
+   "materiaux": [
+    "cosm_couleurs",
+    "lumiere_perle"
+   ]
+  },
+  {
+   "objet": "pioche_reveil_matin",
+   "categorie": "pioche",
+   "id": "reveil_matin",
+   "cle": "pioche:reveil_matin",
+   "nom": "Réveil-Matin",
+   "rarete": "passe",
+   "obtention": "gratuit:32",
+   "triangles": 1484,
+   "budget": 1500,
+   "pivot": "la poignée ; manche vers -Z (three.js), tête au bout",
+   "taille": [
+    0.132,
+    0.335,
+    1.129
+   ],
+   "min": [
+    -0.066,
+    -0.168,
+    -0.961
+   ],
+   "max": [
+    0.066,
+    0.168,
+    0.168
+   ],
+   "materiaux": [
+    "cosm_couleurs",
+    "verre_cosm"
+   ]
+  },
+  {
+   "objet": "deltaplane_raie_des_profondeurs",
+   "categorie": "deltaplane",
+   "id": "raie_des_profondeurs",
+   "cle": "deltaplane:raie_des_profondeurs",
+   "nom": "Raie des Profondeurs",
+   "rarete": "passe",
+   "obtention": "premium:40",
+   "triangles": 2158,
+   "budget": 2500,
+   "pivot": "aux pieds ; barre à 2,3 m de haut et 0,45 m devant",
+   "taille": [
+    3.99,
+    1.109,
+    3.442
+   ],
+   "min": [
+    -1.995,
+    2.27,
+    -1.161
+   ],
+   "max": [
+    1.995,
+    3.379,
+    2.281
+   ],
+   "materiaux": [
+    "cosm_couleurs",
+    "lumiere_taches"
+   ]
+  }
+ ],
+ "trainees": [
+  {
+   "slug": "ecume_d_aurore",
+   "nom": "Écume d'Aurore",
+   "rarete": "passe",
+   "atlas": "trainees_250_v001.png",
+   "case": 2,
+   "cases": [
+    2,
+    8,
+    16
+   ],
+   "formes": [
+    "etoile4",
+    "bulle",
+    "goutte"
+   ],
+   "teinter": true,
+   "couleurs": [
+    "#4fe3d0",
+    "#ff6f3c",
+    "#ffb26b",
+    "#bff7ee"
+   ],
+   "taille": 0.3,
+   "tailleFin": 0.8,
+   "vie": 1.3,
+   "gravite": -0.2,
+   "frein": 1.0,
+   "alpha": 0.85,
+   "additif": true,
+   "vitesse": 0.5,
+   "dispersion": 0.35,
+   "cadence": 0.04,
+   "nombre": 2
+  },
+  {
+   "slug": "bulles_de_lagon",
+   "nom": "Bulles de Lagon",
+   "rarete": "passe",
+   "atlas": "trainees_250_v001.png",
+   "case": 8,
+   "cases": [
+    8,
+    9
+   ],
+   "formes": [
+    "bulle",
+    "point_doux"
+   ],
+   "teinter": true,
+   "couleurs": [
+    "#4fe3d0",
+    "#bff7ee",
+    "#9ef7ff"
+   ],
+   "taille": 0.25,
+   "tailleFin": 0.55,
+   "vie": 1.6,
+   "gravite": -0.6,
+   "frein": 0.9,
+   "alpha": 0.75,
+   "additif": false,
+   "vitesse": 0.3,
+   "dispersion": 0.4,
+   "cadence": 0.06,
+   "nombre": 1
+  }
+ ],
+ "emotes": [
+  {
+   "slug": "grand_etirement",
+   "nom": "Grand Étirement",
+   "rarete": "passe",
+   "obtention": "gratuit:12",
+   "clip": "emote_grand_etirement",
+   "fichier": "passe_royal_emotes_v001.glb",
+   "duree": 3.0,
+   "boucle": false,
+   "effets": [
+    {
+     "t": 0.95,
+     "type": "soleil",
+     "ancre": "tete"
+    },
+    {
+     "t": 1.3,
+     "type": "eclat",
+     "ancre": "coude_D"
+    },
+    {
+     "t": 2.42,
+     "type": "etoiles",
+     "ancre": "tete"
+    }
+   ],
+   "accessoires": [
+    {
+     "objet": "prop_soleil_matin",
+     "triangles": 188,
+     "materiaux": [
+      "lumiere_soleil",
+      "lumiere_soleil_rayons"
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "reveil_de_l_ile",
+   "nom": "Réveil de l'Île",
+   "rarete": "passe",
+   "obtention": "premium:45",
+   "clip": "emote_reveil_de_l_ile",
+   "fichier": "passe_royal_emotes_v001.glb",
+   "duree": 4.0,
+   "boucle": false,
+   "effets": [
+    {
+     "t": 1.0,
+     "type": "bulles",
+     "ancre": "coude_D"
+    },
+    {
+     "t": 1.06,
+     "type": "bulles",
+     "ancre": "coude_G"
+    },
+    {
+     "t": 1.55,
+     "type": "eclat",
+     "ancre": "coude_D"
+    },
+    {
+     "t": 1.6,
+     "type": "eclat",
+     "ancre": "coude_G"
+    },
+    {
+     "t": 2.86,
+     "type": "etoiles",
+     "ancre": "tete"
+    }
+   ],
+   "accessoires": [
+    {
+     "objet": "prop_anneau_eau",
+     "triangles": 192,
+     "materiaux": [
+      "lumiere_eau"
+     ]
+    },
+    {
+     "objet": "prop_ile_miniature",
+     "triangles": 824,
+     "materiaux": [
+      "cosm_couleurs",
+      "cosm_couleurs_palmes"
+     ]
+    }
+   ]
+  }
+ ],
+ "tenues": [
+  {
+   "slug": "gardien_du_grand_reveil",
+   "nom": "Gardien du Grand Réveil",
+   "rarete": "passe",
+   "obtention": "premium:50",
+   "origine": "passe",
+   "famille": "passe",
+   "image": "tenues_hd/gardien_du_grand_reveil.png",
+   "image_256": "tenues_hd/gardien_du_grand_reveil_256.png",
+   "image_relief": "tenues_hd/gardien_du_grand_reveil_relief.png",
+   "image_lueur": "tenues_hd/gardien_du_grand_reveil_lueur.png",
+   "image_lueur_256": "tenues_hd/gardien_du_grand_reveil_lueur_256.png",
+   "cases": {
+    "torse": [
+     0,
+     0,
+     512,
+     192
+    ],
+    "bras": [
+     0,
+     192,
+     256,
+     96
+    ],
+    "avantbras": [
+     256,
+     192,
+     256,
+     96
+    ],
+    "bas": [
+     0,
+     288,
+     256,
+     128
+    ],
+    "tibias": [
+     256,
+     288,
+     256,
+     128
+    ]
+   },
+   "taille": 512,
+   "couleur_principale": "#0b3d5c",
+   "pieds": "#1b1f4a",
+   "semelle": "#8a6a4a",
+   "ceinture": "#4a3424",
+   "mains": "#0e2f47",
+   "avantbras": "image",
+   "tibias": "image",
+   "cache": [],
+   "yeux": null,
+   "effets": [
+    {
+     "type": "aura",
+     "couleur": "#9ef7ff",
+     "ancre": "torse"
+    }
+   ],
+   "pieces": [
+    {
+     "objet": "tenue_gardien_du_grand_reveil__epaule_G",
+     "ancre": "epaule_G",
+     "triangles": 212
+    },
+    {
+     "objet": "tenue_gardien_du_grand_reveil__epaule_D",
+     "ancre": "epaule_D",
+     "triangles": 212
+    },
+    {
+     "objet": "tenue_gardien_du_grand_reveil__torse",
+     "ancre": "torse",
+     "triangles": 292
+    },
+    {
+     "objet": "tenue_gardien_du_grand_reveil__bassin",
+     "ancre": "bassin",
+     "triangles": 222
+    },
+    {
+     "objet": "tenue_gardien_du_grand_reveil__coude_G",
+     "ancre": "coude_G",
+     "triangles": 136
+    },
+    {
+     "objet": "tenue_gardien_du_grand_reveil__coude_D",
+     "ancre": "coude_D",
+     "triangles": 136
+    },
+    {
+     "objet": "tenue_gardien_du_grand_reveil__genou_G",
+     "ancre": "genou_G",
+     "triangles": 96
+    },
+    {
+     "objet": "tenue_gardien_du_grand_reveil__genou_D",
+     "ancre": "genou_D",
+     "triangles": 96
+    }
+   ],
+   "triangles": 1402,
+   "fichier": "tenue_gardien_du_grand_reveil_v001.glb"
+  }
+ ],
+ "obtention_trainees": {
+  "trainee:ecume_d_aurore": "premium:30",
+  "trainee:bulles_de_lagon": "gratuit:42"
+ },
+ "cheveux": {
+  "chapeau:bonnet_de_nuit_etoile": "couvre tout le crâne : à ajouter à CHAPEAUX_CACHE_CHEVEUX (js/personnage.js), comme bonnet_givre",
+  "chapeau:couronne_de_maree": "cheveux visibles (couronne ouverte)",
+  "chapeau:masque_esprit_ancien": "cheveux visibles (masque sur le front)"
+ }
+}
