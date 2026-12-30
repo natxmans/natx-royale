@@ -25,7 +25,7 @@ const TRACES = {
   epees: '<path d="M4 3h3l9 9M20 3h-3l-9 9"/><path d="M14 14l4 4M10 14l-4 4M16.5 19.5l3-3M7.5 19.5l-3-3"/>',
 };
 const ICONE_MODE = { br: 'i:couronne', solo: 'i:joueur', duo: 'i:joueurs', trio: 'trident', escouade: 'i:bouclier', eclair: 'eclair',
-  melee: 'boucle', tireurs: 'lunette', lune: 'lune', entrainement: 'i:cible', rouges_bleus: 'epees' };
+  melee: 'boucle', tireurs: 'lunette', lune: 'lune', entrainement: 'i:cible', rouges_bleus: 'epees', reveillon: 'i:horloge' };
 // le dessin seul (svg) ; un mode inconnu garde son émoji
 export function svgMode(id) {
   const n = ICONE_MODE[id];

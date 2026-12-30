@@ -90,15 +90,18 @@ import ring from './carte_ring.js';
 import manoir from './carte_manoir.js';
 import nuages from './carte_nuages.js';
 import foire from './carte_foire.js';
+// Nouvel An : la Place de la Grande Horloge, carte du mode 🕛 2026 contre 2027 (copie du Hameau, sans le lot de Noël)
+import horloge from './carte_horloge.js';
 
 // Augmenté à CHAQUE publication qui change une carte prête, une règle de mode, ou qui rend une carte ou un mode prêt.
 // L'hôte et les invités doivent avoir le même (sinon refus avec le bon message : voir le plan § 4.8).
-export const VERSION_CONTENU = 1;
+// (2 : la Place de la Grande Horloge et le mode 2026 contre 2027, Nouvel An 2027)
+export const VERSION_CONTENU = 2;
 
 // L'île de la saison : la classe Monde elle-même, inchangée
 const ILE = { id: 'ile', nom: 'Île du Grand Réveil', version: 1, graine: GRAINE_ILE, pret: true, Classe: Monde };
 
-export const CARTES = { ile: ILE, canyon, ilot, tourbillon, gorges, lune, camp, boomerang, gare, labo, chateaux, vergers, ring, manoir, nuages, foire };
+export const CARTES = { ile: ILE, canyon, ilot, tourbillon, gorges, lune, camp, boomerang, gare, labo, chateaux, vergers, ring, manoir, nuages, foire, horloge };
 export const IDS_CARTES = Object.keys(CARTES);
 
 // Une fiche n'est prête que si elle est complète (sinon : message en console, et la carte retombe sur l'île)

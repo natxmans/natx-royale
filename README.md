@@ -22,6 +22,7 @@ Une bataille royale cartoon à jouer entre potes, directement dans le navigateur
   l'onglet dès que l'équipe du jeu les ouvre.
 - **Nouveaux modes et nouvelles cartes, en test** : ils sont essayés par l'équipe du jeu et ne sont pas encore ouverts
   à tout le monde.
+  - 🕛 2026 contre 2027, mode du Nouvel An (staff seulement, jusqu'au 3 janvier)
 - **Tenues corrigées** : les tenues en image s'affichent maintenant dans le bon sens (certains dessins étaient à l'envers).
 
 ## 🎆 Nouvel An 2027 : la Nuit des Étincelles

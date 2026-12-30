@@ -20,7 +20,7 @@
 //   du mode s'applique.
 // - regles : champs OBLIGATOIRES (sinon le module est refusé avec un message en console) : nom, icone, court (liste du
 //   salon), regle (bannière de début et salon), taille, zone, bots, botsMax, carte, categorie.
-//   Champs nouveaux : categorie ('evenement', 'royale', 'combat', 'fun', 'entrainement') ; evenement ('noel') ;
+//   Champs nouveaux : categorie ('evenement', 'royale', 'combat', 'fun', 'entrainement') ; evenement ('noel', 'nouvel_an') ;
 //   equipes (nombre d'équipes, réparties en alternance), nomsEquipes, couleursEquipes ; objectifEquipe, duree,
 //   prolongation ; delaiReapparition, protection ; construction (false) ; butin ('aucun', 'carte', 'normal') ;
 //   esprits (false ou un nombre) ; ravitos (false) ; cargaison (false) ; munitionsInfinies ; plafondKills ;
@@ -42,8 +42,10 @@ import caisses from './mode_caisses.js';
 import cachecache from './mode_cachecache.js';
 import parcours from './mode_parcours.js';
 import kermesse from './mode_kermesse.js';
+// Nouvel An 2027 : 🕛 2026 contre 2027 (réservé au staff, et seulement pendant l'event : voir modeDisponible dans partage.js)
+import reveillon from './mode_reveillon.js';
 
-export const MODULES = { rouges_bleus, boomerang, valse, contagion, fanion, baladeuse, caisses, cachecache, parcours, kermesse };
+export const MODULES = { rouges_bleus, boomerang, valse, contagion, fanion, baladeuse, caisses, cachecache, parcours, kermesse, reveillon };
 export const IDS_MODULES = Object.keys(MODULES);
 export const CHAMPS_OBLIGATOIRES = ['nom', 'icone', 'court', 'regle', 'taille', 'zone', 'bots', 'botsMax', 'carte', 'categorie'];
 export const CATEGORIES_MODES = ['evenement', 'royale', 'combat', 'fun', 'entrainement'];

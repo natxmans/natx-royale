@@ -3,6 +3,7 @@ import { CASE, DEMI, ECHELLE } from './monde.js';
 import { borner } from './outils.js';
 import { moduleDe } from './modes.js'; // Modes : les nouveaux modes (js/mode_*.js)
 import { cartePrete } from './cartes.js'; // Modes : les cartes des modes (js/carte_*.js)
+import { nouvelAnActif } from './nouvel_an.js'; // Nouvel An 2027 : un mode de l'event (2026 contre 2027) n'existe que pendant l'event (ce module n'importe rien)
 
 // ---------- Zone qui rétrécit ----------
 // [attente, durée du rétrécissement, rayon visé, dégâts par seconde]
@@ -201,7 +202,7 @@ export const MODES = {
 // Les nouveaux modes proposés cette saison (PAS de Bataille Flocon : gardée pour l'an prochain). Un mode n'est ajouté à
 // MODES que si son module (js/mode_*.js) ET sa carte sont prêts ; il est marqué « reserve » : seuls le staff (badge
 // vérifié par le serveur) et les joueurs à qui l'espace admin l'a ouvert (modes_ouverts) le voient dans le menu.
-export const MODES_RESERVES = ['rouges_bleus'];
+export const MODES_RESERVES = ['rouges_bleus', 'reveillon']; // Nouvel An 2027 : 🕛 2026 contre 2027 (reveillon)
 for (const id of MODES_RESERVES) {
   const mod = moduleDe(id);
   if (mod && cartePrete(mod.regles.carte)) MODES[id] = { ...mod.regles, reserve: true };
@@ -214,7 +215,9 @@ export const accesOuvert = (cle, acces) => !!(acces && (acces.staff === true || 
 export const modeValide = m => (MODES[m] ? m : 'br');
 export const modeConnu = modeValide;
 // mode proposé dans le menu / lancé par l'hôte : un mode réservé seulement avec l'accès
-export const modeDisponible = (id, acces) => !!MODES[id] && (!MODES[id].reserve || accesOuvert(id, acces));
+// Nouvel An 2027 : un mode de l'event (evenement 'nouvel_an') seulement pendant l'event. JAMAIS dans la création de MODES
+// ni dans modeValide : l'invité doit connaître le mode (il vérifie seulement le badge de l'hôte, pas la date).
+export const modeDisponible = (id, acces) => !!MODES[id] && (!MODES[id].reserve || accesOuvert(id, acces)) && (MODES[id].evenement !== 'nouvel_an' || nouvelAnActif());
 export const modeChoisi = (id, acces) => (modeDisponible(id, acces) ? id : 'br');
 // La nouvelle carte qu'on PEUT choisir pour ce mode (null s'il n'y en a pas, ou si elle n'est pas prête ou pas ouverte)
 export function carteProposee(mode, acces) {
