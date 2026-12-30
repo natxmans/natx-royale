@@ -369,6 +369,9 @@ const coequipier = id => { const e = monEquipe(), i = etat.infos.get(id); return
 const sujetVue = () => { const moi = etat.moi; return moi.ph === 'mort' && etat.spectate ? etat.autres.get(etat.spectate) || moi : moi; };
 const touches = new Set();
 let tirAppuye = false, viseeAppuye = false;
+// Manette (Xbox, PlayStation…) : actif = on s'en est servi dans cette partie ; pause = Start ; x/y/force = stick gauche ;
+// prec = boutons appuyés à l'image d'avant (pour voir ce qui vient d'être appuyé ou relâché)
+const pad = { actif: false, pause: false, sprint: false, x: 0, y: 0, force: 0, prec: [], index: null };
 
 // ---------- Monde ----------
 function creerDirigeableMesh() {
@@ -2255,7 +2258,18 @@ function aideHTML() {
   <tr><td>${k('KeyM')}</td><td>Grande carte (clique dessus pour poser un repère)</td></tr>
   <tr><td><kbd>Tab</kbd> · <kbd>Entrée</kbd> ${k('KeyT')}</td><td>Classement · discuter</td></tr>
   <tr><td><kbd>7</kbd> <kbd>8</kbd> <kbd>9</kbd> <kbd>0</kbd></td><td>Messages rapides</td></tr>
-  </table><p>🪵 Frappe les arbres et les rochers avec la pioche pour avoir des matériaux. ⌨️ Tu peux changer les touches dans ⚙️ Paramètres → Touches.</p>`;
+  </table>
+  <h3>🎮 Manette (Xbox, PlayStation…)</h3><table>
+  <tr><td>Stick gauche · L3</td><td>Se déplacer · courir</td></tr>
+  <tr><td>Stick droit</td><td>Regarder autour</td></tr>
+  <tr><td>RT · LT</td><td>Tirer, poser · viser</td></tr>
+  <tr><td>A · B</td><td>Sauter, deltaplane · s'accroupir</td></tr>
+  <tr><td>X · Y</td><td>Ramasser, ouvrir, capturer · recharger</td></tr>
+  <tr><td>LB · RB</td><td>Objet d'avant · d'après</td></tr>
+  <tr><td>Croix ↑ ← ↓</td><td>Construire un mur, une rampe, un sol</td></tr>
+  <tr><td>Croix → · R3</td><td>Émote · pouvoir de l'esprit</td></tr>
+  <tr><td>Select · Start</td><td>Classement · pause</td></tr>
+  </table><p>🎮 Branche la manette et appuie sur un bouton pendant la partie. Les menus se font à la souris.</p><p>🪵 Frappe les arbres et les rochers avec la pioche pour avoir des matériaux. ⌨️ Tu peux changer les touches dans ⚙️ Paramètres → Touches.</p>`;
 }
 function remplirAides() {
   $('#aideMenu').innerHTML = aideHTML();
@@ -2269,8 +2283,11 @@ function majAideConstr() {
 }
 
 const enJeu = () => etat.ecran === 'jeu' && etat.moi;
-const verrouille = () => tactile || document.pointerLockElement === canvas;
+// souris bloquée dans le jeu (ou téléphone) ; verrouille() = on joue (souris bloquée, téléphone ou manette hors pause)
+const sourisVerrouillee = () => tactile || document.pointerLockElement === canvas;
+const verrouille = () => sourisVerrouillee() || (pad.actif && !pad.pause);
 function verrouiller() {
+  pad.pause = false;
   if (tactile) { etat.pauseTactile = false; majPause(); return; }
   try {
     const p = canvas.requestPointerLock();
@@ -2305,7 +2322,7 @@ function actionTouche(c, e = { key: '', preventDefault() {} }) {
     if (etat.grandeCarte) document.exitPointerLock?.(); else verrouiller();
     majPause();
   }
-  else if (c === 'KeyH') { if (verrouille()) document.exitPointerLock(); }
+  else if (c === 'KeyH') { if (sourisVerrouillee()) document.exitPointerLock(); }
   else if (c === 'KeyX') { if (moi.ph === 'sol' && moi.auSol) { moi.accroupi = !moi.accroupi; son('clic', 0.4); } }
   else if (c === 'Tab') { etat.tableau = true; majTableau(); $('#tableau').classList.remove('cache'); }
   else if (c === 'Enter' || c === 'KeyT') { e.preventDefault(); ouvrirChat(); }
@@ -2333,14 +2350,14 @@ canvas.addEventListener('mousedown', e => {
   initSons();
   const moi = etat.moi;
   if (moi.ph === 'mort') { if (e.button === 0) changerSpectateur(); return; }
-  if (!verrouille()) { verrouiller(); return; }
+  if (!sourisVerrouillee()) { verrouiller(); return; }
   if (e.button === 0) { tirAppuye = true; moi.emote = null; }
   if (e.button === 2) { viseeAppuye = true; moi.emote = null; }
 });
 addEventListener('mouseup', e => { if (e.button === 0) tirAppuye = false; if (e.button === 2) viseeAppuye = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousemove', e => {
-  if (!enJeu() || tactile || !verrouille()) return;
+  if (!enJeu() || tactile || !sourisVerrouillee()) return;
   tourner(e.movementX, e.movementY, 0.0022 * reglages.sensi);
 });
 // Tourner la vue (souris ou doigt)
@@ -2353,7 +2370,7 @@ function tourner(dx, dy, kBase) {
   moi.rx = borner(moi.rx - dy * k * (reglages.inverserY ? -1 : 1), -1.45, 1.45);
 }
 addEventListener('wheel', e => {
-  if (!enJeu() || !verrouille()) return;
+  if (!enJeu() || !sourisVerrouillee()) return;
   const moi = etat.moi;
   if (moi.construction) {
     const t = ['mur', 'rampe', 'sol'];
@@ -2365,6 +2382,7 @@ addEventListener('wheel', e => {
 }, { passive: true });
 document.addEventListener('pointerlockchange', () => {
   if (!verrouille()) { tirAppuye = false; viseeAppuye = false; touches.clear(); }
+  else if (pad.actif && !sourisVerrouillee() && etat.ecran === 'jeu') { pad.pause = true; tirAppuye = false; viseeAppuye = false; touches.clear(); } // Échap avec la manette : pause
   majPause();
 });
 function majPause() {
@@ -2741,6 +2759,7 @@ function majMoi(dt) {
   if (touches.has('KeyA') || touches.has('ArrowLeft')) cote -= 1;
   if (touches.has('KeyD') || touches.has('ArrowRight')) cote += 1;
   if (joy.actif && joy.force > 0) { av -= joy.y; cote += joy.x; }
+  if (pad.actif && pad.force > 0) { av -= pad.y; cote += pad.x; } // stick gauche de la manette
   const fx = -Math.sin(moi.ry), fz = -Math.cos(moi.ry);
   const rx = Math.cos(moi.ry), rz = -Math.sin(moi.ry);
   let dx = fx * av + rx * cote, dz = fz * av + rz * cote;
@@ -4234,7 +4253,91 @@ function synchroReglages() {
 
 // ---------- Commandes tactiles (téléphone, tablette) ----------
 const joy = { actif: false, id: null, cx: 0, cy: 0, x: 0, y: 0, force: 0 };
-const sprintActif = () => touches.has('ShiftLeft') || (joy.actif && joy.force > 0.92); // Maj droite = même action tant que « courir » n'a pas été changé (touches.js)
+const sprintActif = () => touches.has('ShiftLeft') || (joy.actif && joy.force > 0.92) || (pad.actif && pad.sprint);
+
+// ---------- Manette (Xbox, PlayStation, Switch Pro… : la disposition « standard » des navigateurs) ----------
+// Stick gauche : bouger (L3 : courir) · stick droit : regarder · RT : tirer, poser · LT : viser · A : sauter, deltaplane
+// B : s'accroupir · X : ramasser, ouvrir, capturer · Y : recharger · LB / RB : objet d'avant / d'après (en construction :
+// mur, rampe, sol) · croix : mur ↑, sol ↓, rampe ←, émote → · R3 : pouvoir de l'esprit · Select : classement · Start : pause.
+// Les menus restent à la souris. On réutilise les touches de base du clavier (touches + actionTouche), comme le clavier.
+const PAD_TOUCHES = { 0: 'Space', 1: 'KeyX', 2: 'KeyE', 3: 'KeyR', 8: 'Tab', 11: 'KeyQ', 12: 'KeyF', 13: 'KeyV', 14: 'KeyC', 15: 'KeyB' };
+const PAD_ZONE_MORTE = 0.18;
+// stick droit : rien près du centre, puis une courbe douce (précis en bougeant un peu, rapide à fond)
+function axeManette(v) {
+  const a = Math.abs(v);
+  if (!(a > PAD_ZONE_MORTE)) return 0;
+  const t = Math.min(1, (a - PAD_ZONE_MORTE) / (1 - PAD_ZONE_MORTE));
+  return Math.sign(v) * t * t;
+}
+function trouverManette() {
+  let L = [];
+  try { L = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return null; }
+  const g = pad.index !== null ? L[pad.index] : null;
+  if (g && g.connected) return g;
+  for (const m of L) if (m && m.connected && m.buttons.length >= 12 && m.axes.length >= 4) { pad.index = m.index; return m; }
+  pad.index = null;
+  return null;
+}
+function relacherManette() {
+  for (const c of Object.values(PAD_TOUCHES)) touches.delete(c);
+  tirAppuye = false; viseeAppuye = false;
+  pad.x = pad.y = pad.force = 0; pad.sprint = false;
+  if (etat.tableau) { etat.tableau = false; $('#tableau').classList.add('cache'); }
+}
+function lireManette(dt) {
+  const g = trouverManette();
+  if (!g) { if (pad.actif) { relacherManette(); pad.actif = false; pad.pause = false; majPause(); } pad.prec = []; return; }
+  const b = Array.from(g.buttons, x => !!(x && (x.pressed || x.value > 0.35)));
+  const appui = i => b[i] && !pad.prec[i], lache = i => !b[i] && pad.prec[i];
+  const lx = g.axes[0] || 0, ly = g.axes[1] || 0, rx = g.axes[2] || 0, ry = g.axes[3] || 0;
+  const fin = () => { pad.prec = b; };
+  if (!enJeu() || chatOuvert() || etat.grandeCarte) { if (pad.actif && !enJeu()) relacherManette(); return fin(); }
+  // la manette se réveille au premier bouton ou au premier coup de stick (ce geste-là ne fait rien d'autre)
+  if (!pad.actif) {
+    if (b.some(Boolean) || Math.hypot(lx, ly) > 0.5 || Math.hypot(rx, ry) > 0.5) {
+      pad.actif = true; pad.pause = false; majPause(); annonceObjet('🎮 Manette prête : Start = pause');
+    }
+    return fin();
+  }
+  // Start : pause (A ou Start pour reprendre)
+  if (appui(9) || (pad.pause && appui(0))) {
+    pad.pause = !pad.pause;
+    if (pad.pause) { relacherManette(); if (document.pointerLockElement === canvas) document.exitPointerLock?.(); }
+    majPause();
+    return fin();
+  }
+  if (pad.pause) return fin();
+  const moi = etat.moi;
+  if (moi.ph === 'mort') { relacherManette(); if (appui(7) || appui(5) || appui(0)) changerSpectateur(); return fin(); }
+  // stick gauche : se déplacer (L3 : courir, jusqu'à ce qu'on lâche le stick)
+  const f = Math.hypot(lx, ly);
+  if (f > PAD_ZONE_MORTE) { pad.force = Math.min(1, f); pad.x = lx; pad.y = ly; } else { pad.force = 0; pad.x = pad.y = 0; }
+  if (appui(10)) pad.sprint = !pad.sprint;
+  if (f < 0.25) pad.sprint = false;
+  // stick droit : regarder autour (même réglage de sensibilité que la souris ; 1,2 = normal)
+  const vx = axeManette(rx), vy = axeManette(ry);
+  if (vx || vy) tourner(vx * 3.2 * dt, vy * 2.4 * dt, (reglages.sensi || 1.2) / 1.2);
+  // gâchettes : RT tirer, LT viser
+  if (appui(7)) { initSons(); tirAppuye = true; moi.emote = null; } else if (lache(7)) tirAppuye = false;
+  if (appui(6)) { viseeAppuye = true; moi.emote = null; } else if (lache(6)) viseeAppuye = false;
+  // LB / RB : objet d'avant / d'après (en construction : mur → rampe → sol)
+  if (appui(4) || appui(5)) {
+    const apres = appui(5);
+    if (moi.construction) {
+      const t = ['mur', 'rampe', 'sol'];
+      moi.construction = t[(t.indexOf(moi.construction) + (apres ? 1 : 2)) % 3];
+      majAideConstr();
+    } else choisirSlot((moi.slot + (apres ? 1 : 5)) % 6);
+  }
+  // les autres boutons : comme les touches du clavier
+  for (const [i, c] of Object.entries(PAD_TOUCHES)) {
+    if (appui(+i)) { touches.add(c); actionTouche(c); }
+    else if (lache(+i)) { touches.delete(c); if (c === 'Tab') { etat.tableau = false; $('#tableau').classList.add('cache'); } }
+  }
+  fin();
+}
+addEventListener('gamepadconnected', () => { if (enJeu()) annonceObjet('🎮 Manette branchée : appuie sur un bouton'); });
+addEventListener('gamepaddisconnected', () => { if (enJeu() && pad.actif) annonceObjet('🎮 Manette débranchée'); }); // Maj droite = même action tant que « courir » n'a pas été changé (touches.js)
 function pleinEcranMobile() {
   if (!tactile) return;
   try {
@@ -4385,6 +4488,7 @@ function cadrerApercu() {
   if (apercu.camera.fov !== fov) { apercu.camera.fov = fov; apercu.camera.updateProjectionMatrix(); }
 }
 function uneImage(dt) {
+  lireManette(dt);
   miseAJour(dt);
   ciel.position.copy(camera.position);
   // rien au-delà de la brume (la grande île est découpée en blocs : ceux qui sont trop loin ne sont pas dessinés)
