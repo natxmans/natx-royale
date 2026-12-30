@@ -71,6 +71,7 @@ if (!/^#[0-9a-f]{6}$/i.test(reglages.cheveux || '')) reglages.cheveux = cheveuxP
 const monLook = () => ({ ...profil.equipe, peau: reglages.peau, coiffure: reglages.coiffure, cheveux: reglages.cheveux });
 reglages.musique ??= 0.5; reglages.fov ??= 72; reglages.inverserY ??= false; reglages.sensiVisee ??= 0.7;
 reglages.sensiManette ??= 1; // 🎮 vitesse du stick droit (1 = normal)
+if (!reglages.boutonsManette || typeof reglages.boutonsManette !== 'object') reglages.boutonsManette = {}; // 🎮 boutons changés (action → numéro)
 reglages.couleurViseur ??= '#ffffff'; reglages.distance ??= 'normale'; reglages.chiffresDegats ??= true; reglages.fps ??= false; reglages.visuSons ??= true;
 const DISTANCES = { courte: 0.65, normale: 1, loin: 1.45 };
 const brumeLoin = () => 640 * (DISTANCES[reglages.distance] || 1);
@@ -2271,7 +2272,7 @@ function aideHTML() {
   <tr><td>Croix → · R3</td><td>Émote · pouvoir de l'esprit</td></tr>
   <tr><td>Select · Start</td><td>Classement · pause</td></tr>
   <tr><td>Dans les menus</td><td>Croix : choisir · A : appuyer · B : retour · LB / RB : changer de page · stick droit : défiler</td></tr>
-  </table><p>🎮 Branche la manette et appuie sur un bouton. La vitesse du stick droit se règle dans ⚙️ Paramètres → Sensibilité manette.</p><p>🪵 Frappe les arbres et les rochers avec la pioche pour avoir des matériaux. ⌨️ Tu peux changer les touches dans ⚙️ Paramètres → Touches.</p>`;
+  </table><p>🎮 Branche la manette et appuie sur un bouton. La vitesse du stick droit se règle dans ⚙️ Paramètres → Contrôles, et les boutons se changent dans ⚙️ Paramètres → Touches (ci-dessus : les boutons de base).</p><p>🪵 Frappe les arbres et les rochers avec la pioche pour avoir des matériaux. ⌨️ Tu peux changer les touches dans ⚙️ Paramètres → Touches.</p>`;
 }
 function remplirAides() {
   $('#aideMenu').innerHTML = aideHTML();
@@ -4157,6 +4158,10 @@ function construireReglages(el) {
   <div id="listeTouches" class="liste-touches"></div>
   <p id="touchesMsg" class="petit-texte" role="status"></p>
   <button type="button" class="petit" id="touchesDefaut">↺ Remettre les touches de base</button>
+  <h4>🎮 Boutons de la manette</h4>
+  <div id="listeBoutonsManette" class="liste-touches"></div>
+  <p id="manetteMsg" class="petit-texte" role="status"></p>
+  <button type="button" class="petit" id="manetteDefaut">↺ Remettre les boutons de base</button>
   </div>
   <div class="groupe-param" data-g="son">
   <label>Volume <span class="valeur" data-v="volume"></span><input data-r="volume" type="range" min="0" max="1" step="0.05"></label>
@@ -4186,6 +4191,7 @@ function construireReglages(el) {
     });
   }
   for (const b of el.querySelectorAll('[data-c]')) b.onclick = () => { reglages.couleurViseur = b.dataset.c; sauverReglages(); synchroReglages(); };
+  el.querySelector('#manetteDefaut').onclick = () => { ecouteManette = null; reglages.boutonsManette = {}; sauverReglages(); dessinerBoutonsManette(); $('#manetteMsg').textContent = '✅ Boutons de base remis.'; };
   el.querySelector('#touchesDefaut').onclick = () => {
     arreterEcoute(); touchesParDefaut(); reglages.touches = {}; sauverReglages();
     dessinerTouches(); remplirAides(); $('#touchesMsg').textContent = '✅ Touches de base remises.';
@@ -4196,6 +4202,7 @@ function construireReglages(el) {
 
 // ---------- Touches personnalisables (Paramètres → ⌨️ Touches) ----------
 function dessinerTouches() {
+  dessinerBoutonsManette();
   const zone = $('#listeTouches');
   if (!zone) return;
   zone.innerHTML = '';
@@ -4264,7 +4271,71 @@ const sprintActif = () => touches.has('ShiftLeft') || (joy.actif && joy.force > 
 // B : s'accroupir · X : ramasser, ouvrir, capturer · Y : recharger · LB / RB : objet d'avant / d'après (en construction :
 // mur, rampe, sol) · croix : mur ↑, sol ↓, rampe ←, émote → · R3 : pouvoir de l'esprit · Select : classement · Start : pause.
 // Les menus restent à la souris. On réutilise les touches de base du clavier (touches + actionTouche), comme le clavier.
-const PAD_TOUCHES = { 0: 'Space', 1: 'KeyX', 2: 'KeyE', 3: 'KeyR', 8: 'Tab', 11: 'KeyQ', 12: 'KeyF', 13: 'KeyV', 14: 'KeyC', 15: 'KeyB' };
+// Les boutons se changent dans Paramètres → Touches (reglages.boutonsManette : action → numéro de bouton).
+// Start reste toujours la pause ; dans les menus, la croix, A, B, LB et RB gardent leur rôle.
+const ACTIONS_MANETTE = [
+  { id: 'tirer', nom: 'Tirer · poser', def: 7 }, { id: 'viser', nom: 'Viser', def: 6 },
+  { id: 'sauter', nom: 'Sauter · deltaplane', def: 0, touche: 'Space' }, { id: 'accroupir', nom: "S'accroupir", def: 1, touche: 'KeyX' },
+  { id: 'ramasser', nom: 'Ramasser · ouvrir · capturer', def: 2, touche: 'KeyE' }, { id: 'recharger', nom: 'Recharger', def: 3, touche: 'KeyR' },
+  { id: 'avant', nom: "Objet d'avant", def: 4 }, { id: 'apres', nom: "Objet d'après", def: 5 },
+  { id: 'courir', nom: 'Courir', def: 10 }, { id: 'pouvoir', nom: "Pouvoir de l'esprit", def: 11, touche: 'KeyQ' },
+  { id: 'mur', nom: 'Construire un mur', def: 12, touche: 'KeyF' }, { id: 'sol', nom: 'Construire un sol', def: 13, touche: 'KeyV' },
+  { id: 'rampe', nom: 'Construire une rampe', def: 14, touche: 'KeyC' }, { id: 'emote', nom: 'Émote (danse)', def: 15, touche: 'KeyB' },
+  { id: 'classement', nom: 'Classement', def: 8, touche: 'Tab' }, { id: 'jeter', nom: "Jeter l'objet", def: -1, touche: 'KeyG' },
+];
+const NOMS_BOUTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', 'Croix ↑', 'Croix ↓', 'Croix ←', 'Croix →', 'Home'];
+const nomBouton = i => (i < 0 ? '—' : NOMS_BOUTONS[i] || 'Bouton ' + i);
+function bm(id) { // numéro du bouton de cette action (-1 = aucun)
+  const v = reglages.boutonsManette && reglages.boutonsManette[id];
+  if (Number.isInteger(v) && v >= -1 && v <= 31 && v !== 9) return v;
+  const a = ACTIONS_MANETTE.find(x => x.id === id);
+  return a ? a.def : -1;
+}
+let ecouteManette = null; // { a, b } : on attend le prochain bouton pour cette action
+function dessinerBoutonsManette() {
+  const zone = $('#listeBoutonsManette');
+  if (!zone) return;
+  zone.innerHTML = '';
+  for (const a of ACTIONS_MANETTE) {
+    const ligne = document.createElement('div');
+    ligne.className = 'ligne-touche';
+    const nom = document.createElement('span');
+    nom.textContent = a.nom;
+    const b = document.createElement('button');
+    b.type = 'button';
+    const i = bm(a.id);
+    b.className = 'touche-perso' + (i !== a.def ? ' changee' : '');
+    b.textContent = nomBouton(i);
+    b.title = i !== a.def ? 'Bouton changé (de base : ' + nomBouton(a.def) + ')' : 'Bouton de base';
+    b.onclick = () => {
+      dessinerBoutonsManette();
+      const nb = [...zone.querySelectorAll('button')][ACTIONS_MANETTE.indexOf(a)];
+      ecouteManette = { a, b: nb };
+      nb.textContent = '…';
+      try { nb.scrollIntoView({ block: 'nearest' }); } catch (e) { /* rien */ }
+      if (focusManette === b) poserFocusManette(nb);
+      $('#manetteMsg').textContent = `« ${a.nom} » : appuie sur un bouton de la manette (Start pour annuler).`;
+    };
+    ligne.append(nom, b);
+    zone.append(ligne);
+  }
+}
+function finirEcouteManette(i) {
+  const { a } = ecouteManette;
+  ecouteManette = null;
+  if (i === 9) { dessinerBoutonsManette(); $('#manetteMsg').textContent = 'Annulé (Start reste toujours la pause).'; return; }
+  const m = { ...(reglages.boutonsManette || {}) };
+  const ancien = bm(a.id), autre = ACTIONS_MANETTE.find(x => x.id !== a.id && bm(x.id) === i);
+  m[a.id] = i;
+  if (autre) m[autre.id] = ancien;
+  for (const x of ACTIONS_MANETTE) if (m[x.id] === x.def) delete m[x.id];
+  reglages.boutonsManette = m;
+  sauverReglages();
+  dessinerBoutonsManette();
+  const nb = [...$('#listeBoutonsManette').querySelectorAll('button')][ACTIONS_MANETTE.indexOf(a)];
+  if (nb) poserFocusManette(nb);
+  $('#manetteMsg').textContent = `✅ ${a.nom} : ${nomBouton(i)}` + (autre ? ` (échangé avec « ${autre.nom} », qui prend ${nomBouton(ancien)})` : '');
+}
 const PAD_ZONE_MORTE = 0.18;
 // stick droit : rien près du centre, puis une courbe douce (précis en bougeant un peu, rapide à fond)
 function axeManette(v) {
@@ -4283,7 +4354,7 @@ function trouverManette() {
   return null;
 }
 function relacherManette() {
-  for (const c of Object.values(PAD_TOUCHES)) touches.delete(c);
+  for (const a of ACTIONS_MANETTE) if (a.touche) touches.delete(a.touche);
   tirAppuye = false; viseeAppuye = false;
   pad.x = pad.y = pad.force = 0; pad.sprint = false;
   if (etat.tableau) { etat.tableau = false; $('#tableau').classList.add('cache'); }
@@ -4295,6 +4366,13 @@ function lireManette(dt) {
   const appui = i => b[i] && !pad.prec[i], lache = i => !b[i] && pad.prec[i];
   const lx = g.axes[0] || 0, ly = g.axes[1] || 0, rx = g.axes[2] || 0, ry = g.axes[3] || 0;
   const fin = () => { pad.prec = b; };
+  // Paramètres → Touches : on attend le bouton à donner à une action
+  if (ecouteManette) {
+    if (!ecouteManette.b.isConnected || ecouteManette.b.closest('.cache, [hidden]')) { ecouteManette = null; return fin(); } // paramètres fermés
+    const i = b.findIndex((x, k) => x && !pad.prec[k]);
+    if (i >= 0) finirEcouteManette(i);
+    return fin();
+  }
   if (chatOuvert() || etat.grandeCarte) return fin();
   // menus, salon, fin de partie : la manette déplace le cadre jaune de bouton en bouton
   if (!enJeu() || etat.fini) { if (pad.actif) relacherManette(); menuManette(b, appui, lx, ly, rx, ry, dt); return fin(); }
@@ -4319,21 +4397,21 @@ function lireManette(dt) {
     return fin();
   }
   const moi = etat.moi;
-  if (moi.ph === 'mort') { relacherManette(); if (appui(7) || appui(5) || appui(0)) changerSpectateur(); return fin(); }
+  if (moi.ph === 'mort') { relacherManette(); if (appui(bm('tirer')) || appui(bm('apres')) || appui(bm('sauter'))) changerSpectateur(); return fin(); }
   // stick gauche : se déplacer (L3 : courir, jusqu'à ce qu'on lâche le stick)
   const f = Math.hypot(lx, ly);
   if (f > PAD_ZONE_MORTE) { pad.force = Math.min(1, f); pad.x = lx; pad.y = ly; } else { pad.force = 0; pad.x = pad.y = 0; }
-  if (appui(10)) pad.sprint = !pad.sprint;
+  if (appui(bm('courir'))) pad.sprint = !pad.sprint;
   if (f < 0.25) pad.sprint = false;
   // stick droit : regarder autour (Paramètres → Sensibilité manette ; 1 = normal)
   const vx = axeManette(rx), vy = axeManette(ry);
   if (vx || vy) tourner(vx * 3.2 * dt, vy * 2.4 * dt, +reglages.sensiManette || 1);
   // gâchettes : RT tirer, LT viser
-  if (appui(7)) { initSons(); tirAppuye = true; moi.emote = null; } else if (lache(7)) tirAppuye = false;
-  if (appui(6)) { viseeAppuye = true; moi.emote = null; } else if (lache(6)) viseeAppuye = false;
+  if (appui(bm('tirer'))) { initSons(); tirAppuye = true; moi.emote = null; } else if (lache(bm('tirer'))) tirAppuye = false;
+  if (appui(bm('viser'))) { viseeAppuye = true; moi.emote = null; } else if (lache(bm('viser'))) viseeAppuye = false;
   // LB / RB : objet d'avant / d'après (en construction : mur → rampe → sol)
-  if (appui(4) || appui(5)) {
-    const apres = appui(5);
+  if (appui(bm('avant')) || appui(bm('apres'))) {
+    const apres = appui(bm('apres'));
     if (moi.construction) {
       const t = ['mur', 'rampe', 'sol'];
       moi.construction = t[(t.indexOf(moi.construction) + (apres ? 1 : 2)) % 3];
@@ -4341,9 +4419,11 @@ function lireManette(dt) {
     } else choisirSlot((moi.slot + (apres ? 1 : 5)) % 6);
   }
   // les autres boutons : comme les touches du clavier
-  for (const [i, c] of Object.entries(PAD_TOUCHES)) {
-    if (appui(+i)) { touches.add(c); actionTouche(c); }
-    else if (lache(+i)) { touches.delete(c); if (c === 'Tab') { etat.tableau = false; $('#tableau').classList.add('cache'); } }
+  for (const a of ACTIONS_MANETTE) {
+    const i = bm(a.id), c = a.touche;
+    if (!c || i < 0) continue;
+    if (appui(i)) { touches.add(c); actionTouche(c); }
+    else if (lache(i)) { touches.delete(c); if (c === 'Tab') { etat.tableau = false; $('#tableau').classList.add('cache'); } }
   }
   fin();
 }
