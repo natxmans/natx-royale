@@ -6,7 +6,7 @@ import { hasard, creerBruit, borner } from './outils.js';
 import { construireLieu, construireSecrets, rampe } from './lieux.js';
 import { modeleBlender } from './armes.js';
 import { modeleGlb, geometrieGlb, objetLivre, partiesGlb, aModele, INTEGRATION } from './modeles.js';
-import { COLLAB_ACTIVE, indicesCollabActifs } from './saison.js';
+import { COLLAB_ACTIVE, indicesDuMoment } from './saison.js';
 import { materiauSol, materiauRocher, materiauTronc, patcherFeuillage, patcherHerbe, patcherMaisons, creerHerbeProche, HERBE, FORET, CHEMIN, SABLE, NEIGE, ROCHE, UNI } from './realisme.js';
 
 // Poids des textures du sol (realisme.js) : on glisse vers la couche i avec la force k (comme Color.lerp pour les couleurs)
@@ -2124,8 +2124,8 @@ export class Monde {
 
     this.creerVegetation(r, herbe, ombres, vegetationFine);
     if (S2) this.poserReveil(S2, physique, ombres); // objets du « Grand Réveil » (saison 2), purement décoratifs
-    if (indicesCollabActifs()) { // indices de la prochaine collab (js/saison.js), purement décoratifs : jamais bloquants
-      try { this.poserIndicesCollab(); } catch (e) { console.warn('Indices de la collab pas posés', e); }
+    if (indicesDuMoment()) { // indices de la prochaine collab (js/saison.js), purement décoratifs : jamais bloquants
+      try { this.poserIndicesCollab(indicesDuMoment()); } catch (e) { console.warn('Indices de la collab pas posés', e); }
     }
     // herbe dense autour du joueur (realisme.js) : un tapis qui suit la caméra (haute : plus dense et plus loin)
     if (masqueHerbe && this.matHerbe) {
@@ -2383,7 +2383,8 @@ export class Monde {
       dessin.pub = (g, w, h) => { g.fillStyle = P.nuit; g.fillRect(0, 0, w, h); etoiles(g, w, h, 0); part(g, w * 0.5, h * 0.36, 78); g.font = '900 16px Orbitron, system-ui'; g.fillStyle = P.fromage; g.textAlign = 'center'; g.fillText('COLLAB · VIENS À LA PIZZERIA ORBITALE !', w / 2, h * 0.84); g.strokeStyle = P.flamme; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6); };
     }
     // Indices de la prochaine collab : toutes les ~14 s, l'écran géant « bugge » 0,45 s et laisse voir une part de pizza-fusée
-    if (indicesCollabActifs()) {
+    const indices = indicesDuMoment();
+    if (indices) {
       const normal = dessin.geant;
       dessin.geant = (g, w, h, t) => {
         normal(g, w, h, t);
@@ -2392,11 +2393,21 @@ export class Monde {
         g.fillStyle = 'rgba(10, 8, 30, 0.86)'; g.fillRect(0, 0, w, h);
         for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? 'rgba(255, 122, 26, 0.35)' : 'rgba(94, 243, 255, 0.25)'; g.fillRect(((i * 97 + t * 900) % w), (i * 31) % h, 60 + i * 9, 3 + (i % 3) * 3); }
         const x = w / 2 + Math.sin(t * 90) * 6, y = h * 0.46, s = 70;
+        if (indices.collab === 'collab_0303') { // un œuf de dinosaure tacheté et une empreinte à 3 doigts
+          g.shadowColor = '#7bd36a'; g.shadowBlur = 16; g.fillStyle = '#f3ead2';
+          g.beginPath(); g.ellipse(x - 40, y + 4, s * 0.34, s * 0.46, 0, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+          g.fillStyle = '#4f9a45'; for (const [px, py, r] of [[-12, -14, 7], [8, 4, 6], [-4, 20, 5], [12, -22, 4]]) { g.beginPath(); g.arc(x - 40 + px, y + 4 + py, r, 0, Math.PI * 2); g.fill(); }
+          g.strokeStyle = '#3a2a1a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 62, y - 6); g.lineTo(x - 50, y + 2); g.lineTo(x - 42, y - 8); g.lineTo(x - 30, y + 2); g.lineTo(x - 18, y - 6); g.stroke();
+          g.fillStyle = '#8b5a2b'; g.beginPath(); g.ellipse(x + 50, y + 12, 14, 18, 0, 0, Math.PI * 2); g.fill();
+          for (const d of [-1, 0, 1]) { g.beginPath(); g.ellipse(x + 50 + d * 16, y - 14 - (d ? 0 : 6), 6, 14, d * 0.45, 0, Math.PI * 2); g.fill(); }
+          g.font = "900 22px Orbitron, system-ui"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.fillText(indices.date, x, h - 22);
+          return;
+        }
         g.shadowColor = '#ff7a1a'; g.shadowBlur = 18; g.fillStyle = '#ffc53d';
         g.beginPath(); g.moveTo(x, y - s * 0.62); g.lineTo(x + s * 0.32, y + s * 0.36); g.lineTo(x - s * 0.32, y + s * 0.36); g.closePath(); g.fill();
         g.fillStyle = '#ff7a1a'; g.beginPath(); g.moveTo(x - s * 0.2, y + s * 0.5); g.quadraticCurveTo(x, y + s * 1.05, x + s * 0.2, y + s * 0.5); g.fill();
         g.shadowBlur = 0; g.fillStyle = '#d8893b'; g.fillRect(x - s * 0.36, y + s * 0.34, s * 0.72, s * 0.16);
-        g.font = "900 22px Orbitron, system-ui"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.fillText('01 · 01', x, h - 22);
+        g.font = "900 22px Orbitron, system-ui"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.fillText(indices.date, x, h - 22);
       };
     }
     const tailles = { geant: [512, 224], cote: [256, 144], logo: [512, 64], drapeau: [96, 200], pub: [400, 200] };
@@ -2567,9 +2578,10 @@ export class Monde {
   // INDICES de la prochaine collab (js/saison.js, INDICES_COLLAB) : sur CHAQUE carte, des boîtes à pizza mystérieuses
   // près des lieux et une petite fusée de livraison écrasée près de l'arène (ou du 1er lieu). Places choisies par HACHAGE,
   // sans collision ni butin : rien ne change dans le jeu (même carte chez l'hôte et les invités). Partent à minuit.
-  poserIndicesCollab() {
+  poserIndicesCollab(indices) {
     const lieux = (this.lieux || []).filter(l => l && Number.isFinite(l.x) && Number.isFinite(l.z));
     if (!lieux.length) return;
+    if (indices && indices.collab === 'collab_0303') return this.poserIndices0303(lieux);
     const toile = document.createElement('canvas'); toile.width = toile.height = 128;
     const g = toile.getContext('2d');
     g.fillStyle = '#c9a26b'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#a57f4c'; g.lineWidth = 6; g.strokeRect(3, 3, 122, 122);
@@ -2635,6 +2647,60 @@ export class Monde {
     }
     this.groupe.add(groupe);
     this.indicesCollab = groupe; // (pour les tests : natx.etat.monde.indicesCollab)
+  }
+
+  // Indices de la collab du 3 mars 2027 (nom secret) : des traces de pas géantes à 3 doigts qui traversent les cartes
+  // et un gros œuf tacheté fêlé, à moitié enterré dans un nid près de l'arène. Purement décoratif, posé par HACHAGE.
+  poserIndices0303(lieux) {
+    const groupe = new THREE.Group(); groupe.name = 'indices_collab';
+    const sol = (x, z) => this.hauteurTerrain(x, z);
+    const ok = (x, z) => { const h = sol(x, z); return h > 0.3 && !this.dansLieu(x, z, 0.3) && this.libreDeMaison(x, z, 1); };
+    // empreinte : 3 doigts pointus + talon, brun foncé, sur fond transparent
+    const tp = document.createElement('canvas'); tp.width = tp.height = 128;
+    const g = tp.getContext('2d'); g.fillStyle = 'rgba(58, 38, 20, 0.85)';
+    g.beginPath(); g.ellipse(64, 86, 22, 26, 0, 0, Math.PI * 2); g.fill();
+    for (const d of [-1, 0, 1]) { g.save(); g.translate(64 + d * 26, 52 - (d ? 0 : 8)); g.rotate(d * 0.45); g.beginPath(); g.moveTo(-10, 14); g.quadraticCurveTo(-8, -22, 0, -34); g.quadraticCurveTo(8, -22, 10, 14); g.closePath(); g.fill(); g.restore(); }
+    const texP = new THREE.CanvasTexture(tp); texP.colorSpace = THREE.SRGBColorSpace;
+    const matP = new THREE.MeshLambertMaterial({ map: texP, transparent: true, alphaTest: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const geoP = new THREE.PlaneGeometry(1.7, 1.7);
+    // 1) une piste de 8 pas près de 6 lieux (le dino passe, on suit ses traces)
+    for (const [i, l] of lieux.slice(0, 6).entries()) {
+      const a = hacher(l.x, l.z, 1300 + i) * Math.PI * 2, d = (l.rayon || 10) + 4;
+      let x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d;
+      const dir = a + Math.PI / 2 + (hacher(l.x, l.z, 1350 + i) - 0.5);
+      for (let k = 0; k < 8; k++) {
+        const cote = k % 2 ? 0.7 : -0.7;
+        const px = x + Math.cos(dir + Math.PI / 2) * cote, pz = z + Math.sin(dir + Math.PI / 2) * cote;
+        if (ok(px, pz)) {
+          const p = new THREE.Mesh(geoP, matP);
+          p.rotation.set(-Math.PI / 2, 0, -dir - Math.PI / 2); p.position.set(px, sol(px, pz) + 0.04, pz);
+          groupe.add(p);
+        }
+        x += Math.cos(dir) * 2.6; z += Math.sin(dir) * 2.6;
+      }
+    }
+    // 2) l'œuf géant dans son nid, près de l'arène (ou du 1er lieu)
+    const ref = lieux.find(l => l.type === 'arene') || lieux[0];
+    for (let essai = 0; essai < 12; essai++) {
+      const a = hacher(ref.x, ref.z, 1400 + essai) * Math.PI * 2, d = (ref.rayon || 10) + 7 + hacher(ref.x, ref.z, 1450 + essai) * 8;
+      const x = ref.x + Math.cos(a) * d, z = ref.z + Math.sin(a) * d;
+      if (!ok(x, z) || !this.libreDeMaison(x, z, 3)) continue;
+      const h = sol(x, z);
+      const te = document.createElement('canvas'); te.width = 256; te.height = 128;
+      const ge = te.getContext('2d'); ge.fillStyle = '#f3ead2'; ge.fillRect(0, 0, 256, 128);
+      ge.fillStyle = '#4f9a45'; for (let k = 0; k < 26; k++) { ge.beginPath(); ge.arc(hacher(k, 3, 1500) * 256, 12 + hacher(k, 5, 1501) * 104, 4 + hacher(k, 7, 1502) * 9, 0, Math.PI * 2); ge.fill(); }
+      ge.strokeStyle = '#3a2a1a'; ge.lineWidth = 3; ge.beginPath(); ge.moveTo(20, 50); for (let k = 1; k <= 10; k++) ge.lineTo(20 + k * 22, 50 + (k % 2 ? -9 : 7)); ge.stroke();
+      const texE = new THREE.CanvasTexture(te); texE.colorSpace = THREE.SRGBColorSpace;
+      const oeuf = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshLambertMaterial({ map: texE }));
+      oeuf.scale.set(1.05, 1.45, 1.05); oeuf.position.set(x, h + 0.75, z); oeuf.rotation.set(0.12, a, 0.08); oeuf.castShadow = true;
+      const nid = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.38, 6, 16), new THREE.MeshLambertMaterial({ color: '#7a5a34' }));
+      nid.rotation.x = -Math.PI / 2; nid.position.set(x, h + 0.18, z);
+      groupe.add(oeuf, nid);
+      this.fuseeIndice = { x, z }; // (pour les tests : même nom que pour Pizza Fusée)
+      break;
+    }
+    this.groupe.add(groupe);
+    this.indicesCollab = groupe;
   }
 
   // Objets du « Grand Réveil » (l'île vient de remonter de la mer) : coquillages, étoiles de mer, algues, laisse de mer,

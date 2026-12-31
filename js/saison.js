@@ -54,16 +54,31 @@ export const COLLAB_ACTIVE = COLLABS[collabTest() || collabDuMoment()];
 // INDICES de la prochaine collab (demande du 31 déc. : « à chaque nouvelle collab, des petits indices sur les cartes pour
 // prédire ») : tant que la collab annoncée n'a pas commencé, chaque carte cache quelques indices (js/monde.js,
 // poserIndicesCollab) et l'écran géant de l'arène « bugge » de temps en temps. Purement décoratif : rien ne compte dans le jeu.
-// Pour la prochaine collab : changer « collab » et « fin », puis dessiner ses indices dans monde.js.
-export const INDICES_COLLAB = { collab: 'pizza_fusee', fin: DEBUT_PIZZA_FUSEE };
+// Chaque entrée : la collab annoncée, quand ses indices apparaissent (debut) et disparaissent (fin = début de la collab),
+// et la date montrée par l'écran qui « bugge ». Les indices se dessinent dans monde.js (poserIndicesCollab).
+// Collab d'après Pizza Fusée (choisie le 31 déc., à la même date que la saison suivante de Fortnite, prévue le 3 mars 2027
+// sans confirmation d'Epic) : son nom reste SECRET jusque-là (partenaire inventé). Pour l'instant, seulement ses indices.
+export const DEBUT_COLLAB_0303 = Date.UTC(2027, 2, 2, 23, 0, 0); // minuit à Paris le 3 mars 2027 (heure d'hiver, UTC+1)
+export const INDICES_COLLAB = [
+  { collab: 'pizza_fusee', debut: 0, fin: DEBUT_PIZZA_FUSEE, date: '01 · 01' },
+  { collab: 'collab_0303', debut: DEBUT_PIZZA_FUSEE, fin: DEBUT_COLLAB_0303, date: '03 · 03' },
+];
+// Test (SEULEMENT sur localhost) : ?indices=pizza_fusee, ?indices=collab_0303, ?indices=0 (aucun)
 function indicesTest() {
   try {
     if (typeof location === 'undefined' || !['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname)) return null;
     const v = new URLSearchParams(location.search).get('indices');
-    return v === '1' ? true : v === '0' ? false : null;
+    if (v === null) return null;
+    return INDICES_COLLAB.find(i => i.collab === v) || false;
   } catch (e) { return null; }
 }
-export const indicesCollabActifs = () => indicesTest() ?? (COLLAB_ACTIVE.rarete !== INDICES_COLLAB.collab && Date.now() < INDICES_COLLAB.fin);
+// les indices à montrer maintenant (ou null) : jamais ceux de la collab déjà commencée
+export function indicesDuMoment(t = Date.now()) {
+  const test = indicesTest();
+  if (test !== null) return test || null;
+  return INDICES_COLLAB.find(i => t >= i.debut && t < i.fin && COLLAB_ACTIVE.rarete !== i.collab) || null;
+}
+export const indicesCollabActifs = () => !!indicesDuMoment();
 
 // vrai si la collab a changé depuis le chargement de la page (le jeu propose alors de recharger)
 export const collabAChange = () => !collabTest() && COLLABS[collabDuMoment()] !== COLLAB_ACTIVE;
