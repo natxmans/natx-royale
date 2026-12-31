@@ -9,18 +9,50 @@ export const GRAINE_ILE = 202612;
 
 // Collab de la saison : ses objets ont la rareté `rarete` (js/boutique.js). La collab 2K27 de la saison 1 est terminée :
 // ses objets ne sont plus en vente, mais ceux qui les ont les gardent.
-export const COLLAB_ACTIVE = {
-  rarete: 'linkcode',
-  nom: 'LinkCode',
-  logo: ['NATX', '×', 'LINKCODE'],
-  couleurs: { fond: '#120a2a', bord: '#7c4dff', croix: '#5ef3ff', nom: '#b79bff', lueur: '#5ef3ff' },
-  bandeau: 'Collab avec LinkCode, le jeu pour apprendre à coder avec Bip le robot : le Labo de Bip est sur l\'île + objets exclusifs en boutique !',
-  entete: 'Événement collab : les objets exclusifs de LinkCode et de Bip le robot',
-  lieu: 'Labo de Bip',
-  // les objets de la collab (js/boutique.js) et leur fichier 3D, chargé à la demande (js/modeles.js)
-  fichier: 'collab_linkcode_v001.glb',
-  objets: ['chapeau:antenne_de_bip', 'chapeau:casquette_code', 'dos:mini_bip', 'pioche:loupe_a_bugs', 'deltaplane:ecran_de_bip'],
+// Nouvel An 2027 : la collab change TOUTE SEULE à minuit (heure de Paris, horloge du joueur) : LinkCode → Pizza Fusée
+// (partenaire inventé : une pizzeria de l'espace). Les objets LinkCode ne sont plus en vente, ceux qui les ont les gardent.
+export const COLLABS = {
+  linkcode: {
+    rarete: 'linkcode',
+    nom: 'LinkCode',
+    logo: ['NATX', '×', 'LINKCODE'],
+    couleurs: { fond: '#120a2a', bord: '#7c4dff', croix: '#5ef3ff', nom: '#b79bff', lueur: '#5ef3ff' },
+    bandeau: 'Collab avec LinkCode, le jeu pour apprendre à coder avec Bip le robot : le Labo de Bip est sur l\'île + objets exclusifs en boutique !',
+    entete: 'Événement collab : les objets exclusifs de LinkCode et de Bip le robot',
+    lieu: 'Labo de Bip',
+    // les objets de la collab (js/boutique.js) et leur fichier 3D, chargé à la demande (js/modeles.js)
+    fichier: 'collab_linkcode_v001.glb',
+    objets: ['chapeau:antenne_de_bip', 'chapeau:casquette_code', 'dos:mini_bip', 'pioche:loupe_a_bugs', 'deltaplane:ecran_de_bip'],
+    // ce que dit Bip dans la cinématique de la saison (js/histoire.js)
+    repliques: ['Bip bip ! C’est moi, Bip le robot de LinkCode ! J’ai apporté des objets exclusifs.', 'Et après la partie… viens apprendre à coder avec moi !'],
+  },
+  pizza_fusee: {
+    rarete: 'pizza_fusee',
+    nom: 'Pizza Fusée',
+    logo: ['NATX', '×', 'PIZZA FUSÉE'],
+    couleurs: { fond: '#1b1f4a', bord: '#e8432e', croix: '#ffc53d', nom: '#ffc53d', lueur: '#ff7a1a' },
+    bandeau: 'Nouvelle collab avec Pizza Fusée, la pizzeria de l\'espace : la Pizzeria Orbitale est sur l\'île + objets exclusifs en boutique !',
+    entete: 'Événement collab : les objets exclusifs de Pizza Fusée, la pizzeria de l\'espace',
+    lieu: 'Pizzeria Orbitale',
+    fichier: 'collab_pizza_fusee_v001.glb',
+    objets: ['chapeau:part_de_pizza', 'chapeau:casque_de_livreur', 'dos:fusee_a_pizza', 'pioche:pelle_a_pizza', 'deltaplane:boite_volante'],
+    repliques: ['Bip bip ! Mon labo est devenu une pizzeria de l’espace : bienvenue chez Pizza Fusée !', 'Ils ont apporté des objets exclusifs… et des pizzas toutes chaudes !'],
+  },
 };
+// Minuit à Paris le 1er janvier 2027 = 31 décembre 2026 à 23 h UTC
+export const DEBUT_PIZZA_FUSEE = Date.UTC(2026, 11, 31, 23, 0, 0);
+// Test (SEULEMENT sur localhost) : ?collab=pizza_fusee ou ?collab=linkcode
+function collabTest() {
+  try {
+    if (typeof location === 'undefined' || !['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname)) return null;
+    const c = new URLSearchParams(location.search).get('collab');
+    return COLLABS[c] ? c : null;
+  } catch (e) { return null; }
+}
+export const collabDuMoment = (t = Date.now()) => (t >= DEBUT_PIZZA_FUSEE ? 'pizza_fusee' : 'linkcode');
+export const COLLAB_ACTIVE = COLLABS[collabTest() || collabDuMoment()];
+// vrai si la collab a changé depuis le chargement de la page (le jeu propose alors de recharger)
+export const collabAChange = () => !collabTest() && COLLABS[collabDuMoment()] !== COLLAB_ACTIVE;
 
 // Banderole de la collab (dirigeable, écrans du Labo) : dessinée dans un canvas de 512 × 128
 export function dessinerBanderole(gb, l = 512, h = 128) {

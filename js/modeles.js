@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { activerCosmetiques } from './boutique.js';
 import { LIVRAISONS_JOUR } from './livraisons_jour.js';
-import { COLLAB_ACTIVE } from './saison.js';
+import { COLLABS } from './saison.js';
 
 const VERSION = 2; // à augmenter quand un .glb change (évite le vieux cache du navigateur)
 const BIBLIO = {};           // nom de l'objet → Object3D (modèle d'origine, jamais affiché)
@@ -221,7 +221,8 @@ const FICHES = { tenue: new Map(), emote: new Map(), trainee: new Map() };
 const fichierDe = new Map(); // « chapeau:capuche_nuageuse » → « cosm250_chapeaux_v001.glb »
 // Livraisons quotidiennes : chaque objet est dans le .glb de son jour (modeles/jour/…), chargé à la demande comme les 250
 // Collab de la saison (js/saison.js) : tous ses objets sont dans un seul fichier, chargé à la demande
-for (const cle of COLLAB_ACTIVE.objets || []) if (CATEGORIES_MODELE.has(cle.split(':')[0])) fichierDe.set(cle, COLLAB_ACTIVE.fichier);
+// toutes les collabs de la saison (LinkCode, puis Pizza Fusée) : ceux qui ont les objets d'une collab finie les portent toujours
+for (const c of Object.values(COLLABS)) for (const cle of c.objets || []) if (CATEGORIES_MODELE.has(cle.split(':')[0])) fichierDe.set(cle, c.fichier);
 for (const l of LIVRAISONS_JOUR) for (const e of (l && l.objets) || []) if (e && CATEGORIES_MODELE.has(e.cat) && typeof e.fichier === 'string' && /^jour\/[\w-]+\.glb$/.test(e.fichier)) fichierDe.set(e.cat + ':' + e.id, e.fichier);
 const textures = new Map();
 const chargeurTex = new THREE.TextureLoader();

@@ -2291,7 +2291,7 @@ export class Monde {
     for (const s of this.sources || []) if (s.mesh) this.distants.push({ mesh: s.mesh, x: s.x, z: s.z, d: 260 });
   }
 
-  // Écrans de la collab de la saison (le Labo de Bip, collab LinkCode), drapeaux, panneaux, phares et projecteurs
+  // Écrans de la collab de la saison (le Labo de Bip, collab LinkCode ; la Pizzeria Orbitale, collab Pizza Fusée, dès le 1er janvier 2027), drapeaux, panneaux, phares et projecteurs
   creerAnimations() {
     const NEON = { cyan: '#5ef3ff', violet: '#7c4dff', lavande: '#b79bff', nuit: '#120a2a' };
     const toile = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
@@ -2336,6 +2336,49 @@ export class Monde {
       drapeau: (g, w, h) => { const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, NEON.violet); d.addColorStop(1, NEON.nuit); g.fillStyle = d; g.fillRect(0, 0, w, h); bip(g, w / 2, h * 0.32, 34); g.save(); g.translate(w / 2, h * 0.72); g.rotate(-Math.PI / 2); titre(g, '</>', 0, 0, 30, NEON.cyan); g.restore(); },
       pub: (g, w, h) => { g.fillStyle = NEON.nuit; g.fillRect(0, 0, w, h); bip(g, w * 0.5, h * 0.36, 62); g.font = '900 17px Orbitron, system-ui'; g.fillStyle = NEON.lavande; g.textAlign = 'center'; g.fillText('COLLAB · VIENS AU LABO DE BIP !', w / 2, h * 0.8); g.strokeStyle = NEON.cyan; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6); },
     };
+    // Collab Pizza Fusée (à partir du 1er janvier 2027, js/saison.js) : mêmes écrans, aux couleurs de la pizzeria de l'espace
+    if (COLLAB_ACTIVE.rarete === 'pizza_fusee') {
+      const P = { nuit: '#1b1f4a', tomate: '#e8432e', fromage: '#ffc53d', croute: '#d8893b', basilic: '#3fae49', flamme: '#ff7a1a' };
+      // le logo : une part de pizza en forme de fusée (pointe en haut, flamme en bas)
+      const part = (g, x, y, t, temps = 0) => {
+        const fl = 0.75 + Math.sin(temps * 18) * 0.12;
+        g.save(); g.translate(x, y);
+        g.shadowColor = P.flamme; g.shadowBlur = t / 4;
+        g.fillStyle = P.flamme; g.beginPath(); g.moveTo(-t * 0.22, t * 0.5); g.quadraticCurveTo(0, t * (0.5 + 0.55 * fl), t * 0.22, t * 0.5); g.fill();
+        g.fillStyle = P.fromage; g.beginPath(); g.moveTo(-t * 0.11, t * 0.5); g.quadraticCurveTo(0, t * (0.5 + 0.3 * fl), t * 0.11, t * 0.5); g.fill();
+        g.shadowBlur = 0;
+        g.fillStyle = P.croute; g.beginPath(); g.roundRect(-t * 0.36, t * 0.34, t * 0.72, t * 0.18, t * 0.08); g.fill();
+        g.fillStyle = P.fromage; g.beginPath(); g.moveTo(0, -t * 0.62); g.lineTo(t * 0.32, t * 0.36); g.lineTo(-t * 0.32, t * 0.36); g.closePath(); g.fill();
+        g.fillStyle = P.tomate;
+        for (const [px, py, r] of [[0, -0.18, 0.08], [-0.12, 0.14, 0.07], [0.13, 0.2, 0.065]]) { g.beginPath(); g.arc(px * t, py * t, r * t, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = P.basilic; g.beginPath(); g.ellipse(0.04 * t, 0.02 * t, 0.05 * t, 0.025 * t, 0.6, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#ffffff'; for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(sx * t * 0.3, t * 0.2); g.lineTo(sx * t * 0.46, t * 0.46); g.lineTo(sx * t * 0.3, t * 0.4); g.fill(); }
+        g.restore();
+      };
+      const titreP = (g, txt, x, y, t, couleur = P.fromage) => {
+        g.font = `900 ${t}px Orbitron, 'Lilita One', system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.shadowColor = P.flamme; g.shadowBlur = t / 4; g.fillStyle = couleur; g.fillText(txt, x, y); g.shadowBlur = 0;
+      };
+      const etoiles = (g, w, h, t) => { for (let i = 0; i < 40; i++) { const x = ((i * 97 + t * (8 + (i % 5) * 6)) % (w + 10)) - 5, y = (i * 53) % h; g.fillStyle = i % 3 ? '#ffffffaa' : P.fromage + 'cc'; g.fillRect(x, y, 2, 2); } };
+      dessin.geant = (g, w, h, t) => {
+        const d = g.createLinearGradient(0, 0, w, h);
+        d.addColorStop(0, P.nuit); d.addColorStop(1, `hsl(${(240 + Math.sin(t * 0.4) * 12)}, 55%, 12%)`);
+        g.fillStyle = d; g.fillRect(0, 0, w, h);
+        etoiles(g, w, h, t);
+        part(g, w * 0.22, h * 0.42 + Math.sin(t * 2.2) * 6, 92, t);
+        titreP(g, 'PIZZA FUSÉE', w * 0.64, h * 0.32, 40);
+        g.font = '900 15px Orbitron, system-ui'; g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.fillText('LA PIZZERIA DE L\'ESPACE', w * 0.64, h * 0.54);
+        const msg = '★ COLLAB NATX ROYALE × PIZZA FUSÉE ★ BIENVENUE À LA PIZZERIA ORBITALE ★ LIVRAISON EN FUSÉE ★ ';
+        g.font = '700 16px Orbitron, system-ui'; g.fillStyle = P.fromage; g.textAlign = 'left';
+        const dec = (t * 60) % (msg.length * 11);
+        g.fillText(msg + msg, 10 - dec, h - 14);
+        g.strokeStyle = P.tomate; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
+      };
+      dessin.cote = (g, w, h) => { g.fillStyle = P.nuit; g.fillRect(0, 0, w, h); etoiles(g, w, h, 0); part(g, w / 2, h * 0.38, 60); g.font = '900 15px Orbitron, system-ui'; g.fillStyle = P.fromage; g.textAlign = 'center'; g.fillText('NATX × PIZZA FUSÉE', w / 2, h * 0.86); g.strokeStyle = P.tomate; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); };
+      dessin.logo = (g, w, h) => { g.fillStyle = P.nuit; g.fillRect(0, 0, w, h); part(g, w * 0.14, h * 0.48, 40); g.font = '900 22px Orbitron, system-ui'; g.fillStyle = P.fromage; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PIZZERIA ORBITALE', w * 0.58, h / 2); };
+      dessin.drapeau = (g, w, h) => { const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, P.tomate); d.addColorStop(1, P.nuit); g.fillStyle = d; g.fillRect(0, 0, w, h); part(g, w / 2, h * 0.3, 46); g.save(); g.translate(w / 2, h * 0.74); g.rotate(-Math.PI / 2); titreP(g, 'PIZZA', 0, 0, 22); g.restore(); };
+      dessin.pub = (g, w, h) => { g.fillStyle = P.nuit; g.fillRect(0, 0, w, h); etoiles(g, w, h, 0); part(g, w * 0.5, h * 0.36, 78); g.font = '900 16px Orbitron, system-ui'; g.fillStyle = P.fromage; g.textAlign = 'center'; g.fillText('COLLAB · VIENS À LA PIZZERIA ORBITALE !', w / 2, h * 0.84); g.strokeStyle = P.flamme; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6); };
+    }
     const tailles = { geant: [512, 224], cote: [256, 144], logo: [512, 64], drapeau: [96, 200], pub: [400, 200] };
     this.texturesEcrans = [];
     for (const e of this.anim.ecrans) {

@@ -293,6 +293,9 @@ body.demarrage #menu { visibility: hidden; }
 .carte.r-linkcode { --rarete: #7c4dff; background: radial-gradient(circle at 50% 30%, rgba(94, 243, 255, .45), transparent 60%), linear-gradient(160deg, #7c4dff 0%, #4b1fb8 55%, #120a2a 100%); border-color: #5ef3ff; box-shadow: 0 8px 18px rgba(0, 0, 0, .35), 0 0 14px rgba(124, 77, 255, .45); }
 .carte.r-linkcode .carte-bas b { font-family: 'Orbitron', system-ui; font-weight: 900; font-size: 15px; letter-spacing: .3px; }
 .carte.r-linkcode .carte-cat::after { content: ' · LinkCode'; color: #5ef3ff; }
+.carte.r-pizza_fusee { --rarete: #e8432e; background: radial-gradient(circle at 50% 30%, rgba(255, 197, 61, .5), transparent 60%), linear-gradient(160deg, #ff7a1a 0%, #e8432e 50%, #1b1f4a 100%); border-color: #ffc53d; box-shadow: 0 8px 18px rgba(0, 0, 0, .35), 0 0 14px rgba(255, 122, 26, .45); }
+.carte.r-pizza_fusee .carte-bas b { font-family: 'Orbitron', system-ui; font-weight: 900; font-size: 15px; letter-spacing: .3px; }
+.carte.r-pizza_fusee .carte-cat::after { content: ' · Pizza Fusée'; color: #ffc53d; }
 .carte.r-staff { --rarete: #14e0a2; background: radial-gradient(circle at 50% 30%, rgba(20, 224, 162, .45), transparent 62%), linear-gradient(160deg, #1b2a33 0%, #11161c 70%); border-color: #14e0a2; box-shadow: 0 8px 18px rgba(0, 0, 0, .35), 0 0 14px rgba(20, 224, 162, .35); }
 .carte.r-staff .carte-cat::after { content: ' · 🛡️ Staff'; color: #14e0a2; }
 .bandeau-collab { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(92%, 440px); padding: 10px 14px; border-radius: 16px; text-align: center; font-weight: 800; font-size: 13px; color: #d9dcff; background: rgba(10, 10, 20, .82); border: 2px solid #b026ff; box-shadow: 0 0 22px rgba(176, 38, 255, .45); animation: lueur 2.4s ease-in-out infinite; }

@@ -1,5 +1,14 @@
 // La liste des 100 nouveautés de la grosse mise à jour (affichée dans l'onglet 📰 Nouveautés).
+import { COLLAB_ACTIVE } from './saison.js';
 export const NOUVEAUTES = [
+  // Nouvel An 2027 : la collab Pizza Fusée (montrée en premier dès qu'elle a commencé, js/saison.js)
+  ...(COLLAB_ACTIVE.rarete === 'pizza_fusee' ? [['🍕 Collab NATX × Pizza Fusée (janvier)', [
+    'La collab LinkCode est terminée : merci Bip ! Si tu as ses objets, tu les gardes',
+    'Nouvelle collab avec Pizza Fusée, la pizzeria de l’espace qui livre en fusée',
+    'Le Labo de Bip devient la Pizzeria Orbitale, avec de nouveaux écrans animés',
+    'Objets exclusifs : Casque de Livreur Spatial, Fusée à Pizza (dans ton dos), Pelle à Pizza, Boîte à Pizza Volante (deltaplane), skin d’arme Pizza Fusée et traînée Flammes de Fusée',
+    'Cadeau pour tout le monde : la Part de Pizza (un chapeau)',
+  ]]] : []),
   ['🚀 La grosse mise à jour', [
     'Nouvel accueil : ton perso en grand dans un lobby, les places de tes potes autour, le gros bouton JOUER à droite',
     'Deux nouveaux onglets, Passe et Tournois ; Nouveautés et Idées sont rangées dans « ⋯ Plus »',

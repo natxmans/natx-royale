@@ -126,6 +126,7 @@ export const SKINS_ARMES = {
   galaxie:  { corps2: '#3a2390', corps: '#140c33', metal: '#ff6ef0', poignee: '#0c0722', lueur: '#ff6ef0' },
   or:       { corps2: '#e8b923', corps: '#b8860b', metal: '#fff1a8', poignee: '#5a4210', metallique: 0.95, rugosite: 0.22 },
   natx2k27: { corps2: '#1d1d33', corps: '#0a0a14', metal: '#ff2e88', poignee: '#07070d', lueur: '#ff2e88' },
+  pizza_fusee: { corps2: '#e8432e', corps: '#1b1f4a', metal: '#ffc53d', poignee: '#d8893b', lueur: '#ff7a1a' }, // collab Pizza Fusée
   staff:    { corps2: '#11161c', corps: '#0b0f13', metal: '#14e0a2', poignee: '#07090c', lueur: '#14e0a2' },
 };
 const PARTIES_SKIN = { rarete: 'corps2', arme_sombre: 'corps', bois: 'corps2', bois_fonce: 'corps', caoutchouc: 'poignee', metal_clair: 'metal', acier: 'metal' };

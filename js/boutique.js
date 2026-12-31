@@ -13,6 +13,7 @@ export const RARETES_COSM = {
   legendaire: { nom: 'Légendaire', couleur: '#ffad1f', prix: 1600 },
   collab:     { nom: 'Collab 2K27', couleur: '#ff2e88', prix: 1200 },
   linkcode:   { nom: 'Collab LinkCode', couleur: '#7c4dff', prix: 1200 },
+  pizza_fusee: { nom: 'Collab Pizza Fusée', couleur: '#e8432e', prix: 1200 }, // Nouvel An 2027 (js/saison.js)
   nouvel_an:  { nom: 'Nouvel An', couleur: '#ffe066', prix: 1000 }, // Nouvel An 2027 (prix de secours : chaque objet a le sien)
   staff:      { nom: 'Staff', couleur: '#14e0a2', prix: 0 }, // jamais en vente : seulement pour les comptes liés au staff
   // Passe : sans « prix » (extraire_catalogue.py l'accepte) : ces objets ne se vendent jamais (RARETES_EXCLUSIVES plus bas)
@@ -225,6 +226,22 @@ export function appliquerStaff(p, estStaff) {
   return 'retiree';
 }
 
+// Collab Pizza Fusée (à partir de minuit le 1er janvier 2027, js/saison.js) : modèles dans modeles/collab_pizza_fusee_v001.glb ;
+// la Part de Pizza est offerte à tous. Avant minuit, ces objets n'existent pas encore dans le jeu.
+if (COLLAB_ACTIVE.rarete === 'pizza_fusee') {
+  CATALOGUE.push(
+    L('part_de_pizza', 'chapeau', 'Part de Pizza', 'pizza_fusee', 'Cadeau de la collab : une part de pizza toute chaude… posée sur ta tête.', true),
+    L('casque_de_livreur', 'chapeau', 'Casque de Livreur Spatial', 'pizza_fusee', 'Le casque des livreurs de Pizza Fusée : visière, antenne et logo.'),
+    L('fusee_a_pizza', 'dos', 'Fusée à Pizza', 'pizza_fusee', 'Une petite fusée sur le dos, avec la pizza sanglée dessus. Livraison en 30 secondes !'),
+    L('pelle_a_pizza', 'pioche', 'Pelle à Pizza', 'pizza_fusee', 'La pelle du four à pizza… pour casser des murs.'),
+    L('boite_volante', 'deltaplane', 'Boîte à Pizza Volante', 'pizza_fusee', 'Une grande boîte à pizza ouverte, avec deux réacteurs-fusées.'),
+    L('pizza_fusee', 'arme', 'Pizza Fusée', 'pizza_fusee', 'Rouge tomate, jaune fromage et flammes de fusée sur tes armes.'),
+    L('flammes_fusee', 'trainee', 'Flammes de Fusée', 'pizza_fusee', 'Des flammes de fusée et des miettes de fromage derrière toi.'),
+  );
+  // la collab LinkCode est finie : plus en vente, plus offerte aux nouveaux joueurs ; ceux qui ont ses objets les gardent
+  for (const o of CATALOGUE) if (o.rarete === 'linkcode') { o.archive = true; o.gratuit = false; }
+}
+
 // Collab 2K27 terminée (saison 2) : plus en vente, plus offerte aux nouveaux joueurs, plus portée par les bots,
 // mais les joueurs qui ont ces objets les gardent et peuvent toujours les porter (visibles dans leur casier).
 const COLLAB_FINIE = new Set(['tenue:tee2k27', 'tenue:sweat2k27', 'chapeau:casque2k27', 'dos:manette', 'pioche:clavier',
@@ -232,7 +249,7 @@ const COLLAB_FINIE = new Set(['tenue:tee2k27', 'tenue:sweat2k27', 'chapeau:casqu
 for (const o of CATALOGUE) if (COLLAB_FINIE.has(o.cat + ':' + o.id)) o.archive = true;
 // les objets de la collab de la saison en cours (js/saison.js), montrés à part dans la boutique
 export const COLLAB = CATALOGUE.filter(o => o.rarete === COLLAB_ACTIVE.rarete && !o.archive);
-export const RARETES_COLLAB = new Set(['collab', COLLAB_ACTIVE.rarete, 'nouvel_an']); // Nouvel An 2027 : jamais dans la rotation du jour
+export const RARETES_COLLAB = new Set(['collab', 'linkcode', 'pizza_fusee', COLLAB_ACTIVE.rarete, 'nouvel_an']); // Nouvel An 2027 : jamais dans la rotation du jour
 // Passe : raretés du Passe Royal et des tournois : jamais en vente, jamais en promotion, jamais portées par les bots
 export const RARETES_EXCLUSIVES = new Set(['passe', 'tournoi']);
 export const objet = (cat, id) => CATALOGUE.find(o => o.cat === cat && o.id === id);

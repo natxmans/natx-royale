@@ -86,8 +86,8 @@ export class Histoire {
       [30.8, 'vision', 'J’en vois, des coins secrets… et des coffres partout !', 3.8],
       [35.5, '', 'Au milieu de l’île, un drôle de laboratoire est apparu.', 3.8],
       [41.4, 'soin', 'Mais… qui a construit ça ?', 3.4],
-      [50.8, 'bip', `Bip bip ! C’est moi, Bip le robot de ${COLLAB_ACTIVE.nom} ! J’ai apporté des objets exclusifs.`, 5],
-      [56.5, 'bip', 'Et après la partie… viens apprendre à coder avec moi !', 3.8],
+      [50.8, 'bip', COLLAB_ACTIVE.repliques[0], 5], // js/saison.js : les répliques changent avec la collab
+      [56.5, 'bip', COLLAB_ACTIVE.repliques[1], 3.8],
       [61, '', `La ${NOM_SAISON} commence. Le dirigeable est prêt…`, 3.6],
       [64.9, '', 'Saute, explore la nouvelle île… et sois le dernier debout !', 3.3],
     ];

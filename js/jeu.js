@@ -25,7 +25,7 @@ import { creerCiel, creerMer, materiauZone, Particules, SOLEIL, COULEURS_CIEL } 
 import { chargerTextures, majSoleilRealisme, PasseAO } from './realisme.js';
 import { Apercu } from './apercu.js';
 import { htmlRegles, VERSION_REGLES } from './regles.js';
-import { SAISON, COLLAB_ACTIVE, dessinerBanderole, GRAINE_ILE } from './saison.js';
+import { SAISON, COLLAB_ACTIVE, dessinerBanderole, GRAINE_ILE, collabAChange, COLLABS } from './saison.js';
 import { Histoire, histoireAJouer } from './histoire.js';
 import { ACTIONS, chargerTouches, touchesPerso, traduire, toucheDe, choisirTouche, touchesParDefaut, nomTouche, chargerDisposition } from './touches.js';
 import { Menus, toast } from './menus.js';
@@ -2974,6 +2974,7 @@ const COULEURS_TRAINEE = {
   fumee: ['#ffffff', '#e1e8f0'], etincelles: ['#ffd23f', '#ffae1f', '#fff3b0'], coeurs: ['#ff5d8f', '#ff8fb1'],
   etoiles: ['#ffe27a', '#ffffff', '#9fe0ff'], arcenciel: ['#ff4d4d', '#ff9a1f', '#ffe14d', '#4fe06f', '#4aa8ff', '#b552ff'], neon2k27: ['#22e8ff', '#ff2e88', '#b026ff'],
   staff: ['#14e0a2', '#ffffff', '#0b8f68'], // ensemble Staff
+  flammes_fusee: ['#ff7a1a', '#ffc53d', '#e8432e', '#fff3b0'], // collab Pizza Fusée
   pluie_d_etincelles: TRAINEE_NOUVEL_AN.couleurs, // Nouvel An 2027 (cadeau de minuit)
 };
 // Traînées des 250 : une case de l'atlas livré (trainees_250_v001.png) + les réglages de la fiche
@@ -3003,7 +3004,7 @@ function trainee(e, type, dt) {
   e.traineeT = (e.traineeT || 0) - dt;
   if (e.traineeT > 0) return;
   e.traineeT = type === 'arcenciel' ? 0.015 : 0.035;
-  const forme = { fumee: 0, etincelles: 3, coeurs: 1, etoiles: 2, arcenciel: 0, neon2k27: 3, staff: 3, pluie_d_etincelles: TRAINEE_NOUVEL_AN.forme }[type];
+  const forme = { fumee: 0, etincelles: 3, coeurs: 1, etoiles: 2, arcenciel: 0, neon2k27: 3, staff: 3, flammes_fusee: 3, pluie_d_etincelles: TRAINEE_NOUVEL_AN.forme }[type];
   const n = type === 'arcenciel' ? 1 : 2;
   for (let i = 0; i < n; i++) {
     e.traineeIdx = ((e.traineeIdx || 0) + 1) % cs.length;
@@ -4549,6 +4550,14 @@ function menuManette(b, appui, lx, ly, rx, ry, dt) {
   const vx = axeManette(rx), vy = axeManette(ry);
   if (vx || vy) defilerManette(vx, vy, dt);
 }
+// Nouvel An 2027 : la collab change à minuit ; si la page était déjà ouverte, on propose de la recharger (une seule fois)
+let collabAnnoncee = false;
+setInterval(() => {
+  if (collabAnnoncee || !collabAChange()) return;
+  collabAnnoncee = true;
+  son('cadeau');
+  toast(`🍕🚀 Nouvelle collab : ${COLLABS.pizza_fusee.nom} est arrivée ! Recharge la page (F5) pour la voir.`, 12000);
+}, 20000);
 addEventListener('gamepadconnected', () => { if (enJeu()) annonceObjet('🎮 Manette branchée : appuie sur un bouton'); });
 addEventListener('gamepaddisconnected', () => { if (enJeu() && pad.actif) annonceObjet('🎮 Manette débranchée'); }); // Maj droite = même action tant que « courir » n'a pas été changé (touches.js)
 function pleinEcranMobile() {

@@ -58,6 +58,7 @@ Du 30 décembre 2026 au 3 janvier 2027 (heure de Paris) :
 
 - **Saison 2 : Le Grand Réveil** : une cinématique raconte l'histoire de la saison à la première ouverture du jeu, et la
   collab **NATX × LinkCode** (Bip le robot) remplace la collab 2K27 (ceux qui ont ses objets les gardent).
+  À minuit le 1er janvier 2027, la collab change toute seule : **NATX × Pizza Fusée**, la pizzeria de l'espace (partenaire inventé) — la Pizzeria Orbitale remplace le Labo de Bip, 5 objets 3D exclusifs + un skin d'arme + une traînée, et la Part de Pizza offerte à tous (ceux qui ont les objets LinkCode les gardent).
 - **Nouveaux sons et vraies musiques** (20 décembre) : tous les bruitages refaits, et des musiques pour l'accueil, le
   dirigeable et la cinématique. Dans la cinématique, on voit maintenant chaque personnage quand il parle (gros plans,
   portrait à côté du sous-titre, Bip le robot en 3D).

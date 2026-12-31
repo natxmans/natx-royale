@@ -19,6 +19,7 @@ const $ = s => document.querySelector(s);
 const DESSIN_TRAINEE = {
   aucune: ['#ffffff00'], fumee: ['#e8eef5', '#cfd8e3'], etincelles: ['#ffd23f', '#ffae1f', '#fff6c8'],
   coeurs: ['#ff5d8f', '#ff8fb1'], etoiles: ['#ffe27a', '#ffffff'], arcenciel: ['#e74c3c', '#ff8c1a', '#f1c40f', '#2ecc71', '#3d8dff', '#8e44ad'], neon2k27: ['#22e8ff', '#ff2e88', '#b026ff'],
+  flammes_fusee: ['#ff7a1a', '#ffc53d', '#e8432e'], // collab Pizza Fusée
   pluie_d_etincelles: TRAINEE_NOUVEL_AN.couleurs, // Nouvel An 2027
 };
 // Image d'une traînée dessinée en 2D
@@ -380,7 +381,7 @@ export class Menus {
 
   // Tout le catalogue en vente (tous les objets disponibles, filtrés, par pages de 24)
   dessinerCatalogue() {
-    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, nouvel_an: 4, passe: 5, tournoi: 5, staff: 6 }; // Passe / Tournois (+ Nouvel An 2027)
+    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, pizza_fusee: 4, nouvel_an: 4, passe: 5, tournoi: 5, staff: 6 }; // Passe / Tournois (+ Nouvel An 2027)
     const liste = CATALOGUE.filter(o => !o.gratuit && (enVente(o) || possede(this.profil, o)) && this.passeFiltre(o, this.filtres))
       .sort((a, b) => (estRecentJour(b) ? 1 : 0) - (estRecentJour(a) ? 1 : 0) || (b.nouveau250 ? 1 : 0) - (a.nouveau250 ? 1 : 0) || ordre[a.rarete] - ordre[b.rarete] || a.nom.localeCompare(b.nom));
     const parPage = 24, pages = Math.max(1, Math.ceil(liste.length / parPage));
@@ -508,7 +509,7 @@ export class Menus {
     const tous = CATALOGUE.filter(o => o.cat === this.categorie && ((!o.reserve && !o.archive && (!o.nouvelAn || nouvelAnActif())) || possede(this.profil, o))); // (Nouvel An 2027 : objets de l'event visibles pendant l'event ou si on les a) // Tenue Staff, collab terminée : visibles seulement si on les a
     const f = this.filtresCasier;
     const liste = tous.filter(o => this.passeFiltre(o, { texte: f.texte, rarete: f.rarete, serie: f.serie, possede: f.mes ? 'oui' : '' }));
-    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, nouvel_an: 4, passe: 5, tournoi: 5, staff: 6 }; // Passe / Tournois (+ Nouvel An 2027)
+    const ordre = { commun: 0, rare: 1, epique: 2, legendaire: 3, collab: 4, linkcode: 4, pizza_fusee: 4, nouvel_an: 4, passe: 5, tournoi: 5, staff: 6 }; // Passe / Tournois (+ Nouvel An 2027)
     liste.sort((a, b) => (possede(this.profil, b) - possede(this.profil, a)) || ordre[a.rarete] - ordre[b.rarete]);
     for (const o of liste) {
       const c = this.carte(o);
