@@ -6,7 +6,7 @@ import { hasard, creerBruit, borner } from './outils.js';
 import { construireLieu, construireSecrets, rampe } from './lieux.js';
 import { modeleBlender } from './armes.js';
 import { modeleGlb, geometrieGlb, objetLivre, partiesGlb, aModele, INTEGRATION } from './modeles.js';
-import { COLLAB_ACTIVE } from './saison.js';
+import { COLLAB_ACTIVE, indicesCollabActifs } from './saison.js';
 import { materiauSol, materiauRocher, materiauTronc, patcherFeuillage, patcherHerbe, patcherMaisons, creerHerbeProche, HERBE, FORET, CHEMIN, SABLE, NEIGE, ROCHE, UNI } from './realisme.js';
 
 // Poids des textures du sol (realisme.js) : on glisse vers la couche i avec la force k (comme Color.lerp pour les couleurs)
@@ -2124,6 +2124,9 @@ export class Monde {
 
     this.creerVegetation(r, herbe, ombres, vegetationFine);
     if (S2) this.poserReveil(S2, physique, ombres); // objets du « Grand Réveil » (saison 2), purement décoratifs
+    if (indicesCollabActifs()) { // indices de la prochaine collab (js/saison.js), purement décoratifs : jamais bloquants
+      try { this.poserIndicesCollab(); } catch (e) { console.warn('Indices de la collab pas posés', e); }
+    }
     // herbe dense autour du joueur (realisme.js) : un tapis qui suit la caméra (haute : plus dense et plus loin)
     if (masqueHerbe && this.matHerbe) {
       const haute = qualite === 'haute';
@@ -2379,6 +2382,23 @@ export class Monde {
       dessin.drapeau = (g, w, h) => { const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, P.tomate); d.addColorStop(1, P.nuit); g.fillStyle = d; g.fillRect(0, 0, w, h); part(g, w / 2, h * 0.3, 46); g.save(); g.translate(w / 2, h * 0.74); g.rotate(-Math.PI / 2); titreP(g, 'PIZZA', 0, 0, 22); g.restore(); };
       dessin.pub = (g, w, h) => { g.fillStyle = P.nuit; g.fillRect(0, 0, w, h); etoiles(g, w, h, 0); part(g, w * 0.5, h * 0.36, 78); g.font = '900 16px Orbitron, system-ui'; g.fillStyle = P.fromage; g.textAlign = 'center'; g.fillText('COLLAB · VIENS À LA PIZZERIA ORBITALE !', w / 2, h * 0.84); g.strokeStyle = P.flamme; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6); };
     }
+    // Indices de la prochaine collab : toutes les ~14 s, l'écran géant « bugge » 0,45 s et laisse voir une part de pizza-fusée
+    if (indicesCollabActifs()) {
+      const normal = dessin.geant;
+      dessin.geant = (g, w, h, t) => {
+        normal(g, w, h, t);
+        const u = t % 14;
+        if (u > 0.45) return;
+        g.fillStyle = 'rgba(10, 8, 30, 0.86)'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? 'rgba(255, 122, 26, 0.35)' : 'rgba(94, 243, 255, 0.25)'; g.fillRect(((i * 97 + t * 900) % w), (i * 31) % h, 60 + i * 9, 3 + (i % 3) * 3); }
+        const x = w / 2 + Math.sin(t * 90) * 6, y = h * 0.46, s = 70;
+        g.shadowColor = '#ff7a1a'; g.shadowBlur = 18; g.fillStyle = '#ffc53d';
+        g.beginPath(); g.moveTo(x, y - s * 0.62); g.lineTo(x + s * 0.32, y + s * 0.36); g.lineTo(x - s * 0.32, y + s * 0.36); g.closePath(); g.fill();
+        g.fillStyle = '#ff7a1a'; g.beginPath(); g.moveTo(x - s * 0.2, y + s * 0.5); g.quadraticCurveTo(x, y + s * 1.05, x + s * 0.2, y + s * 0.5); g.fill();
+        g.shadowBlur = 0; g.fillStyle = '#d8893b'; g.fillRect(x - s * 0.36, y + s * 0.34, s * 0.72, s * 0.16);
+        g.font = "900 22px Orbitron, system-ui"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.fillText('01 · 01', x, h - 22);
+      };
+    }
     const tailles = { geant: [512, 224], cote: [256, 144], logo: [512, 64], drapeau: [96, 200], pub: [400, 200] };
     this.texturesEcrans = [];
     for (const e of this.anim.ecrans) {
@@ -2542,6 +2562,79 @@ export class Monde {
     }
     iTiges.construire(this.groupe, this.distants); iPetales.construire(this.groupe, this.distants);
     for (const L of lotsF || []) { if (L.t) L.t.construire(this.groupe, this.distants); L.p.construire(this.groupe, this.distants); }
+  }
+
+  // INDICES de la prochaine collab (js/saison.js, INDICES_COLLAB) : sur CHAQUE carte, des boîtes à pizza mystérieuses
+  // près des lieux et une petite fusée de livraison écrasée près de l'arène (ou du 1er lieu). Places choisies par HACHAGE,
+  // sans collision ni butin : rien ne change dans le jeu (même carte chez l'hôte et les invités). Partent à minuit.
+  poserIndicesCollab() {
+    const lieux = (this.lieux || []).filter(l => l && Number.isFinite(l.x) && Number.isFinite(l.z));
+    if (!lieux.length) return;
+    const toile = document.createElement('canvas'); toile.width = toile.height = 128;
+    const g = toile.getContext('2d');
+    g.fillStyle = '#c9a26b'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#a57f4c'; g.lineWidth = 6; g.strokeRect(3, 3, 122, 122);
+    g.fillStyle = '#1b1f4a'; g.beginPath(); g.arc(64, 62, 40, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffc53d'; g.beginPath(); g.moveTo(64, 32); g.lineTo(80, 78); g.lineTo(48, 78); g.closePath(); g.fill();
+    g.fillStyle = '#ff7a1a'; g.beginPath(); g.moveTo(56, 82); g.quadraticCurveTo(64, 100, 72, 82); g.fill();
+    g.font = '900 20px Orbitron, system-ui'; g.textAlign = 'center'; g.fillStyle = '#e8432e'; g.fillText('?', 64, 118);
+    const tex = new THREE.CanvasTexture(toile); tex.colorSpace = THREE.SRGBColorSpace;
+    const carton = new THREE.MeshLambertMaterial({ color: '#c9a26b' });
+    const dessus = new THREE.MeshLambertMaterial({ map: tex });
+    const geoBoite = new THREE.BoxGeometry(0.62, 0.09, 0.62);
+    const matsBoite = [carton, carton, dessus, carton, carton, carton];
+    const groupe = new THREE.Group(); groupe.name = 'indices_collab';
+    const sol = (x, z) => this.hauteurTerrain(x, z);
+    const ok = (x, z) => { const h = sol(x, z); return h > 0.3 && !this.dansLieu(x, z, 0.5) && this.libreDeMaison(x, z, 1.2) && this.distanceRoute(x, z) > 1.5; };
+    const pile = (x, z, n, cap) => {
+      const h = sol(x, z);
+      for (let k = 0; k < n; k++) {
+        const b = new THREE.Mesh(geoBoite, matsBoite);
+        b.position.set(x + (k % 2) * 0.05, h + 0.045 + k * 0.09, z - (k % 2) * 0.04); b.rotation.y = cap + k * 0.35;
+        b.castShadow = k === n - 1; groupe.add(b);
+      }
+    };
+    // 1) des piles de boîtes à pizza au bord de 8 lieux
+    for (const [i, l] of lieux.slice(0, 8).entries()) {
+      for (let essai = 0; essai < 6; essai++) {
+        const a = hacher(l.x, l.z, 900 + i * 7 + essai) * Math.PI * 2, d = (l.rayon || 10) + 2 + hacher(l.x, l.z, 950 + essai) * 6;
+        const x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d;
+        if (!ok(x, z)) continue;
+        pile(x, z, 1 + Math.floor(hacher(l.x, l.z, 990 + i) * 3), a);
+        break;
+      }
+    }
+    // 2) une fusée de livraison écrasée (rouge et blanche, à moitié plantée dans le sol) + des boîtes tombées autour
+    const ref = lieux.find(l => l.type === 'arene') || lieux[0];
+    for (let essai = 0; essai < 12; essai++) {
+      const a = hacher(ref.x, ref.z, 1100 + essai) * Math.PI * 2, d = (ref.rayon || 10) + 6 + hacher(ref.x, ref.z, 1150 + essai) * 8;
+      const x = ref.x + Math.cos(a) * d, z = ref.z + Math.sin(a) * d;
+      if (!ok(x, z) || !this.libreDeMaison(x, z, 3)) continue;
+      const h = sol(x, z);
+      const fusee = new THREE.Group();
+      const rouge = new THREE.MeshLambertMaterial({ color: '#e8432e' }), blanc = new THREE.MeshLambertMaterial({ color: '#f4f1ea' });
+      const corps = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 2.2, 14), blanc); corps.position.y = 1.1;
+      const nez = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.9, 14), rouge); nez.position.y = 2.65;
+      const bande = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.3, 14), rouge); bande.position.y = 1.6;
+      const hublot = new THREE.Mesh(new THREE.CircleGeometry(0.18, 14), new THREE.MeshBasicMaterial({ color: '#ffc53d' })); hublot.position.set(0, 1.15, 0.47);
+      fusee.add(corps, nez, bande, hublot);
+      for (let k = 0; k < 3; k++) {
+        const aile = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.55), rouge);
+        aile.position.set(Math.cos(k * 2.09) * 0.5, 0.3, Math.sin(k * 2.09) * 0.5); aile.rotation.y = -k * 2.09; fusee.add(aile);
+      }
+      fusee.position.set(x, h + 1.9, z); fusee.rotation.set(0.15, a, 2.6); // (penchée tête en bas : nez planté ~0,7 m dans le sol, tuyère en l'air)
+      fusee.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      groupe.add(fusee);
+      const brulure = new THREE.Mesh(new THREE.CircleGeometry(2.2, 20), new THREE.MeshBasicMaterial({ color: '#1a1410', transparent: true, opacity: 0.55, depthWrite: false }));
+      brulure.rotation.x = -Math.PI / 2; brulure.position.set(x, h + 0.03, z); groupe.add(brulure);
+      for (let k = 0; k < 4; k++) {
+        const bx = x + Math.cos(a + k * 1.6) * (2 + k * 0.4), bz = z + Math.sin(a + k * 1.6) * (2 + k * 0.4);
+        if (sol(bx, bz) > 0.3) pile(bx, bz, 1, k);
+      }
+      this.fuseeIndice = { x, z }; // (pour les tests)
+      break;
+    }
+    this.groupe.add(groupe);
+    this.indicesCollab = groupe; // (pour les tests : natx.etat.monde.indicesCollab)
   }
 
   // Objets du « Grand Réveil » (l'île vient de remonter de la mer) : coquillages, étoiles de mer, algues, laisse de mer,

@@ -51,6 +51,20 @@ function collabTest() {
 }
 export const collabDuMoment = (t = Date.now()) => (t >= DEBUT_PIZZA_FUSEE ? 'pizza_fusee' : 'linkcode');
 export const COLLAB_ACTIVE = COLLABS[collabTest() || collabDuMoment()];
+// INDICES de la prochaine collab (demande du 31 déc. : « à chaque nouvelle collab, des petits indices sur les cartes pour
+// prédire ») : tant que la collab annoncée n'a pas commencé, chaque carte cache quelques indices (js/monde.js,
+// poserIndicesCollab) et l'écran géant de l'arène « bugge » de temps en temps. Purement décoratif : rien ne compte dans le jeu.
+// Pour la prochaine collab : changer « collab » et « fin », puis dessiner ses indices dans monde.js.
+export const INDICES_COLLAB = { collab: 'pizza_fusee', fin: DEBUT_PIZZA_FUSEE };
+function indicesTest() {
+  try {
+    if (typeof location === 'undefined' || !['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname)) return null;
+    const v = new URLSearchParams(location.search).get('indices');
+    return v === '1' ? true : v === '0' ? false : null;
+  } catch (e) { return null; }
+}
+export const indicesCollabActifs = () => indicesTest() ?? (COLLAB_ACTIVE.rarete !== INDICES_COLLAB.collab && Date.now() < INDICES_COLLAB.fin);
+
 // vrai si la collab a changé depuis le chargement de la page (le jeu propose alors de recharger)
 export const collabAChange = () => !collabTest() && COLLABS[collabDuMoment()] !== COLLAB_ACTIVE;
 
