@@ -94,6 +94,7 @@ Du 30 décembre 2026 au 3 janvier 2027 (heure de Paris) :
   (PeerJS), avec un relais pour les connexions en 4G.
 - **Ordinateur et téléphone** (commandes tactiles). L'accueil tient sur un seul écran.
 - 🎮 **Manette** (Xbox, PlayStation…) : en partie, stick gauche pour bouger, stick droit pour viser, RT pour tirer, Start pour la pause ; dans les menus, la croix déplace un cadre jaune, A appuie, B revient, LB / RB changent de page. Sensibilité réglable (Paramètres → Contrôles) et boutons modifiables (Paramètres → Touches).
+- 🎁 Le compte joueur du créateur du jeu (super admin) reçoit automatiquement tous les cosmétiques, et chaque nouveau dès qu'il sort.
 - **Avis, idées et cadeaux** : à la fin d'une partie tu peux donner ton avis, signaler un bug ou proposer une
   idée. Les idées validées vont dans l'onglet 💡 Idées, où tout le monde vote. La Boutique accepte les
   **codes cadeaux**, et les cadeaux arrivent dans la boîte 🎁.

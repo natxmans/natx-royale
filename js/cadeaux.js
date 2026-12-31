@@ -3,7 +3,7 @@
 // Le SERVEUR décide de ce qui est livré à qui et note chaque ouverture une seule fois ;
 // le profil garde en plus la liste des cadeaux déjà ouverts (un cadeau n'est jamais donné deux fois).
 // Sans serveur joignable, rien ne change dans le jeu.
-import { objet, sauverProfil, RARETES_COSM, CATEGORIES, appliquerConfigBoutique, ajouterCosmetiquesAdmin, appliquerStaff, CLES_STAFF, brancherBonus, completerBonusDuJour, jourCle } from './boutique.js';
+import { CATALOGUE, objet, sauverProfil, RARETES_COSM, CATEGORIES, appliquerConfigBoutique, ajouterCosmetiquesAdmin, appliquerStaff, CLES_STAFF, brancherBonus, completerBonusDuJour, jourCle } from './boutique.js';
 import { enregistrerAjouts } from './modeles.js';
 import { ESPRITS, reglerEspritsDisponibles } from './esprits.js';
 import { MODES } from './partage.js';
@@ -348,8 +348,25 @@ function montrerAvertissement() {
 
 // ---------- Liaison staff (demandée dans l'espace admin, acceptée ici) ----------
 // La Tenue Staff suit ce que dit le serveur : donnée si ce compte est lié à un compte admin actif, retirée sinon.
+// Le serveur dit si ce compte est celui du super admin : il reçoit alors tous les cosmétiques, et chaque nouveau dès qu'il sort.
+function donnerToutCosmetique(p) {
+  if (!boite.staff || !boite.staff.tout_cosmetique) return;
+  const nouveaux = [];
+  for (const o of CATALOGUE) {
+    const cle = o.cat + ':' + o.id;
+    if (o.reserve || p.possedes.includes(cle)) continue;
+    p.possedes.push(cle);
+    nouveaux.push(cle);
+  }
+  if (!nouveaux.length) return;
+  if (nouveaux.length <= 30) p.nouveautes.push(...nouveaux); // le premier gros lot ne remplit pas le Casier de « Nouveau »
+  sauverProfil(p);
+  synchroniserProfil(true);
+  ctx.toast(nouveaux.length === 1 ? `🎁 Nouveau cosmétique dans ton Casier : ${objet(...nouveaux[0].split(':')).nom} !` : `🎁 ${nouveaux.length} cosmétiques ajoutés à ton Casier (compte du super admin).`, 6000);
+}
 function majStaff() {
   const p = ctx.profil;
+  donnerToutCosmetique(p);
   const r = appliquerStaff(p, !!boite.staff);
   if (!r) return;
   // il vient d'accepter la liaison : on lui met tout l'ensemble tout de suite
