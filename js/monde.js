@@ -2382,14 +2382,16 @@ export class Monde {
       dessin.drapeau = (g, w, h) => { const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, P.tomate); d.addColorStop(1, P.nuit); g.fillStyle = d; g.fillRect(0, 0, w, h); part(g, w / 2, h * 0.3, 46); g.save(); g.translate(w / 2, h * 0.74); g.rotate(-Math.PI / 2); titreP(g, 'PIZZA', 0, 0, 22); g.restore(); };
       dessin.pub = (g, w, h) => { g.fillStyle = P.nuit; g.fillRect(0, 0, w, h); etoiles(g, w, h, 0); part(g, w * 0.5, h * 0.36, 78); g.font = '900 16px Orbitron, system-ui'; g.fillStyle = P.fromage; g.textAlign = 'center'; g.fillText('COLLAB · VIENS À LA PIZZERIA ORBITALE !', w / 2, h * 0.84); g.strokeStyle = P.flamme; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6); };
     }
-    // Indices de la prochaine collab : toutes les ~14 s, l'écran géant « bugge » 0,45 s et laisse voir une part de pizza-fusée
+    // Indices de la prochaine collab : toutes les 14 s, l'écran géant « bugge » 1,6 s et laisse voir une part de pizza-fusée
     const indices = indicesDuMoment();
     if (indices) {
       const normal = dessin.geant;
       dessin.geant = (g, w, h, t) => {
         normal(g, w, h, t);
-        const u = t % 14;
-        if (u > 0.45) return;
+        if (t % 14 < 1.6) this.dessinIndice(g, w, h, t); // (1,6 s : demande du 31 déc. « un peu plus longtemps »)
+      };
+      // l'image de l'indice (aussi montrée en grand quand on appuie sur E devant un indice, js/jeu.js montrerIndice)
+      this.dessinIndice = (g, w, h, t) => {
         g.fillStyle = 'rgba(10, 8, 30, 0.86)'; g.fillRect(0, 0, w, h);
         for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? 'rgba(255, 122, 26, 0.35)' : 'rgba(94, 243, 255, 0.25)'; g.fillRect(((i * 97 + t * 900) % w), (i * 31) % h, 60 + i * 9, 3 + (i % 3) * 3); }
         const x = w / 2 + Math.sin(t * 90) * 6, y = h * 0.46, s = 70;
@@ -2580,6 +2582,7 @@ export class Monde {
   // sans collision ni butin : rien ne change dans le jeu (même carte chez l'hôte et les invités). Partent à minuit.
   poserIndicesCollab(indices) {
     const lieux = (this.lieux || []).filter(l => l && Number.isFinite(l.x) && Number.isFinite(l.z));
+    this.pointsIndices = []; // (là où le joueur peut appuyer sur E pour voir l'indice en grand)
     if (!lieux.length) return;
     if (indices && indices.collab === 'collab_0303') return this.poserIndices0303(lieux);
     const toile = document.createElement('canvas'); toile.width = toile.height = 128;
@@ -2599,6 +2602,7 @@ export class Monde {
     const ok = (x, z) => { const h = sol(x, z); return h > 0.3 && !this.dansLieu(x, z, 0.5) && this.libreDeMaison(x, z, 1.2) && this.distanceRoute(x, z) > 1.5; };
     const pile = (x, z, n, cap) => {
       const h = sol(x, z);
+      this.pointsIndices.push({ x, y: h, z, r: 2 });
       for (let k = 0; k < n; k++) {
         const b = new THREE.Mesh(geoBoite, matsBoite);
         b.position.set(x + (k % 2) * 0.05, h + 0.045 + k * 0.09, z - (k % 2) * 0.04); b.rotation.y = cap + k * 0.35;
@@ -2643,6 +2647,7 @@ export class Monde {
         if (sol(bx, bz) > 0.3) pile(bx, bz, 1, k);
       }
       this.fuseeIndice = { x, z }; // (pour les tests)
+      this.pointsIndices.push({ x, y: h, z, r: 3.8 });
       break;
     }
     this.groupe.add(groupe);
@@ -2668,6 +2673,7 @@ export class Monde {
       const a = hacher(l.x, l.z, 1300 + i) * Math.PI * 2, d = (l.rayon || 10) + 4;
       let x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d;
       const dir = a + Math.PI / 2 + (hacher(l.x, l.z, 1350 + i) - 0.5);
+      let premier = true;
       for (let k = 0; k < 8; k++) {
         const cote = k % 2 ? 0.7 : -0.7;
         const px = x + Math.cos(dir + Math.PI / 2) * cote, pz = z + Math.sin(dir + Math.PI / 2) * cote;
@@ -2675,6 +2681,7 @@ export class Monde {
           const p = new THREE.Mesh(geoP, matP);
           p.rotation.set(-Math.PI / 2, 0, -dir - Math.PI / 2); p.position.set(px, sol(px, pz) + 0.04, pz);
           groupe.add(p);
+          if (premier) { premier = false; this.pointsIndices.push({ x: px, y: sol(px, pz), z: pz, r: 2.2 }); }
         }
         x += Math.cos(dir) * 2.6; z += Math.sin(dir) * 2.6;
       }
@@ -2697,6 +2704,7 @@ export class Monde {
       nid.rotation.x = -Math.PI / 2; nid.position.set(x, h + 0.18, z);
       groupe.add(oeuf, nid);
       this.fuseeIndice = { x, z }; // (pour les tests : même nom que pour Pizza Fusée)
+      this.pointsIndices.push({ x, y: h, z, r: 3.2 });
       break;
     }
     this.groupe.add(groupe);

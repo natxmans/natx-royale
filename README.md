@@ -59,6 +59,7 @@ Du 30 décembre 2026 au 3 janvier 2027 (heure de Paris) :
 - **Saison 2 : Le Grand Réveil** : une cinématique raconte l'histoire de la saison à la première ouverture du jeu, et la
   collab **NATX × LinkCode** (Bip le robot) remplace la collab 2K27 (ceux qui ont ses objets les gardent).
   Avant chaque nouvelle collab, des **indices** sont cachés sur toutes les cartes (pour Pizza Fusée : boîtes à pizza mystérieuses, fusée de livraison écrasée, écran du Labo qui « bugge »).
+  Devant un indice, appuie sur **E** (ou touche l'écran) pour voir l'écran de l'indice en grand.
   Pendant Pizza Fusée, les indices annoncent déjà la collab suivante, prévue le 3 mars 2027 (le jour de la nouvelle saison de Fortnite) : traces de pas géantes et un gros œuf tacheté…
   À minuit le 1er janvier 2027, la collab change toute seule : **NATX × Pizza Fusée**, la pizzeria de l'espace (partenaire inventé) — la Pizzeria Orbitale remplace le Labo de Bip, 5 objets 3D exclusifs + un skin d'arme + une traînée, et la Part de Pizza offerte à tous (ceux qui ont les objets LinkCode les gardent).
 - **Nouveaux sons et vraies musiques** (20 décembre) : tous les bruitages refaits, et des musiques pour l'accueil, le

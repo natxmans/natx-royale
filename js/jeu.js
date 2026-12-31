@@ -2420,6 +2420,39 @@ function recharger() {
   son('recharge', 0.7);
 }
 
+// Indice de la prochaine collab en grand (le même écran que celui qui « bugge » au-dessus de l'arène).
+// Se ferme avec E, un clic, Échap ou tout seul après 6 s. Rien ne change dans la partie.
+let vueIndice = null;
+function montrerIndice() {
+  if (vueIndice) { vueIndice.fermer(); return; }
+  const dessiner = etat.monde && etat.monde.dessinIndice;
+  if (!dessiner) return;
+  const fond = document.createElement('div');
+  Object.assign(fond.style, { position: 'fixed', inset: '0', zIndex: 60, display: 'grid', placeItems: 'center', background: 'rgba(4, 6, 20, 0.55)', pointerEvents: 'auto' });
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 224;
+  Object.assign(cv.style, { width: 'min(92vw, 820px)', borderRadius: '14px', border: '3px solid #5ef3ff', boxShadow: '0 0 40px rgba(94, 243, 255, 0.45)', background: '#0a081e' });
+  const txt = document.createElement('div'); txt.textContent = '🔍 Un indice de la prochaine collab… (E pour fermer)';
+  Object.assign(txt.style, { color: '#fff', font: '700 15px system-ui', marginTop: '10px', textAlign: 'center', textShadow: '0 2px 6px #000' });
+  const boite = document.createElement('div'); boite.append(cv, txt); fond.append(boite);
+  document.body.append(fond);
+  const g = cv.getContext('2d'), debut = performance.now();
+  let id = 0;
+  const image = () => {
+    const t = (performance.now() - debut) / 1000;
+    g.clearRect(0, 0, 512, 224);
+    try { dessiner(g, 512, 224, t); } catch (e) {}
+    id = requestAnimationFrame(image);
+  };
+  const touche = e => { if (performance.now() - debut > 250 && (e.code === 'Escape' || e.code === 'KeyE')) { e.stopPropagation(); fermer(); } };
+  const fermer = () => { cancelAnimationFrame(id); clearTimeout(minuteur); fond.remove(); removeEventListener('keydown', touche, true); vueIndice = null; };
+  fond.addEventListener('pointerdown', e => { e.stopPropagation(); fermer(); });
+  addEventListener('keydown', touche, true);
+  const minuteur = setTimeout(() => fermer(), 6000);
+  vueIndice = { fermer };
+  son('clic');
+  image();
+}
+
 function interagir() {
   const moi = etat.moi;
   if (moi.ph !== 'sol') return;
@@ -2428,6 +2461,7 @@ function interagir() {
   if (it.type === 'coffre') { etat.mesCoffres.add('c' + it.c.id); reseau.versHote({ t: 'ouvrir', id: it.c.id }); }
   else if (it.type === 'ravito') { etat.mesCoffres.add('r' + it.r.id); reseau.versHote({ t: 'ouvrirRavito', id: it.r.id }); }
   else if (it.type === 'cargo') reseau.versHote({ t: 'ouvrirCargo', id: it.c.id });
+  else if (it.type === 'indice') montrerIndice();
   else if (it.type === 'esprit') reseau.versHote({ t: 'esprit', id: it.s.id, x: arrondi(moi.x), y: arrondi(moi.y), z: arrondi(moi.z) });
   else if (it.type === 'export') { if (!moi.export) { moi.export = { s: it.s.id, t: 0 }; moi.conso = null; son('clic'); } }
   else if (it.type === 'passage') prendrePassage(it.p);
@@ -3076,6 +3110,10 @@ function chercherInteraction() {
     const d = Math.hypot(p.x - moi.x, p.y - moi.y, p.z - moi.z);
     if (p.vers >= 0 && d < 2.1 && d < bd + 0.3) { bd = d; best = { type: 'passage', p }; }
   }
+  // indices de la prochaine collab (js/monde.js poserIndicesCollab) : E pour voir l'écran de l'indice en grand
+  if (!best && etat.monde.dessinIndice) for (const p of etat.monde.pointsIndices || []) {
+    if (Math.hypot(p.x - moi.x, p.z - moi.z) < p.r && Math.abs(p.y - moi.y) < 3) { best = { type: 'indice' }; break; }
+  }
   etat.interaction = best;
 }
 // ---------- Éclats d'esprit : gardés sur le serveur d'une partie à l'autre ----------
@@ -3646,6 +3684,7 @@ function majHUD(dt) {
     if (ia.type === 'coffre') inv.innerHTML = `${kE} Ouvrir le coffre${ia.c.dore ? ' <b style="color:#ffd23f">doré</b> 🌟' : ' ✨'}`;
     else if (ia.type === 'ravito') inv.innerHTML = `${kE} Ouvrir le <b style="color:#d18bff">ravitaillement</b> 📦`;
     else if (ia.type === 'cargo') inv.innerHTML = `${kE} Ouvrir la <b style="color:#ffad1f">cargaison</b> 📦✨`;
+    else if (ia.type === 'indice') inv.innerHTML = `${kE} Regarder l'<b style="color:#5ef3ff">indice</b> 🔍`;
     else if (ia.type === 'export' || ia.type === 'exportAilleurs') {
       const d = ESPRITS[moi.esprit && moi.esprit.type] || ESPRITS.soin, nom = `<b style="color:${d.couleur}">${d.icone} ${d.nom}</b>`;
       inv.innerHTML = ia.type === 'exportAilleurs' ? `✨ Pour exporter ${nom}, va sur un <b>autre</b> autel`
